@@ -226,10 +226,29 @@ function Runtime.Perf() return perf, Runtime.frames end
 local steps = {}
 for _, phase in ipairs(PHASES) do steps[phase] = {} end
 
+-- A shownOnly frame's IsVisible, read once and again only after its OnShow or OnHide (each change of what's seen fires
+-- one): a dozen steps share the window's, and each read is a widget call a frame.
+local visible, watched = {}, {} -- frame -> its IsVisible (nil: to be read); frames whose OnShow and OnHide are hooked
+local function Visible(f)
+	local v = visible[f]
+	if v == nil then
+		v = f:IsVisible()
+		visible[f] = v
+	end
+	return v
+end
+
 -- fn(elapsed) every frame; opts.shownOnly = frame: only while it's visible; opts.budgetMs.
 function Runtime.Step(phase, name, fn, opts)
 	local list = assert(steps[phase], "Runtime.Step: no phase " .. tostring(phase))
-	list[#list + 1] = { fn = Runtime.Wrap(name, fn, opts and opts.budgetMs), shown = opts and opts.shownOnly }
+	local f = opts and opts.shownOnly
+	if f and not watched[f] then
+		watched[f] = true
+		local Changed = Runtime.Wrap("runtime: " .. name .. " shown", function() visible[f] = nil end)
+		f:HookScript("OnShow", Changed)
+		f:HookScript("OnHide", Changed)
+	end
+	list[#list + 1] = { fn = Runtime.Wrap(name, fn, opts and opts.budgetMs), shown = f }
 end
 
 -- Events: dispatched at once between frames; one fired during a frame (by an API call
@@ -636,7 +655,7 @@ local function Frame(_, elapsed)
 		local list = steps[PHASES[p]]
 		for i = 1, #list do -- one added meanwhile runs from the next frame
 			local s = list[i]
-			if not s.shown or s.shown:IsVisible() then s.fn(elapsed) end
+			if not s.shown or Visible(s.shown) then s.fn(elapsed) end
 		end
 	end
 	RunJobs()
