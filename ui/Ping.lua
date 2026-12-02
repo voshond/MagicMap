@@ -40,8 +40,11 @@ Ping.ring = ring
 local name = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmallOutline")
 Ping.name = name
 
+local shown = false -- frame's, as last set here (only this file shows or hides it)
 local function Hide()
-	if frame:IsShown() then frame:Hide() end
+	if not shown then return end
+	shown = false
+	frame:Hide()
 end
 
 Runtime.Step("ui", "map: ping", function()
@@ -65,6 +68,9 @@ Runtime.Step("ui", "map: ping", function()
 		if c then name:SetTextColor(c.r, c.g, c.b, 1) else name:SetTextColor(1, 1, 1, 1) end
 	end
 	name:SetPoint("TOP", frame, "TOPLEFT", x, -(y + MAX / 2 + NAME_GAP))
-	if not frame:IsShown() then frame:Show() end
+	if not shown then
+		shown = true
+		frame:Show()
+	end
 end, { shownOnly = Window.frame })
 Window.frame:HookScript("OnHide", Runtime.Wrap("map: ping hidden", Hide))

@@ -226,10 +226,29 @@ function Runtime.Perf() return perf, Runtime.frames end
 local steps = {}
 for _, phase in ipairs(PHASES) do steps[phase] = {} end
 
+-- A shownOnly frame's IsVisible, read once and again only after its OnShow or OnHide (each change of what's seen fires
+-- one): a dozen steps share the window's, and each read is a widget call a frame.
+local visible, watched = {}, {} -- frame -> its IsVisible (nil: to be read); frames whose OnShow and OnHide are hooked
+local function Visible(f)
+	local v = visible[f]
+	if v == nil then
+		v = f:IsVisible()
+		visible[f] = v
+	end
+	return v
+end
+
 -- fn(elapsed) every frame; opts.shownOnly = frame: only while it's visible; opts.budgetMs.
 function Runtime.Step(phase, name, fn, opts)
 	local list = assert(steps[phase], "Runtime.Step: no phase " .. tostring(phase))
-	list[#list + 1] = { fn = Runtime.Wrap(name, fn, opts and opts.budgetMs), shown = opts and opts.shownOnly }
+	local f = opts and opts.shownOnly
+	if f and not watched[f] then
+		watched[f] = true
+		local Changed = Runtime.Wrap("runtime: " .. name .. " shown", function() visible[f] = nil end)
+		f:HookScript("OnShow", Changed)
+		f:HookScript("OnHide", Changed)
+	end
+	list[#list + 1] = { fn = Runtime.Wrap(name, fn, opts and opts.budgetMs), shown = f }
 end
 
 -- Events: dispatched at once between frames; one fired during a frame (by an API call
@@ -445,7 +464,7 @@ local states, state = {}, nil -- state: the one now (nil until UI sets one)
 for i = 1, STATES do
 	local h, c = {}, {}
 	for j = 1, NB do h[j], c[j] = 0, 0 end
-	states[i] = { name = false, frames = 0, max = 0, hist = h, client = c, clientN = 0, clientMax = 0 }
+	states[i] = { name = false, frames = 0, max = 0, hist = h, client = c, clientN = 0, clientMax = 0, kb = 0, kbSecs = 0 }
 end
 local ended -- the state the last frame ended in (nil: a grace's): its whole frame is the next OnUpdate's elapsed
 
@@ -495,6 +514,7 @@ local function Count(cost, kb, elapsed)
 		local k = math.floor(kb / KB_BUCKET) + 1
 		kbHist[k < NB and k or NB] = kbHist[k < NB and k or NB] + 1
 		if kb > s.kbMaxFrame then s.kbMaxFrame = kb end
+		if state then state.kb, state.kbSecs = state.kb + kb, state.kbSecs + elapsed end
 	end
 	if cost > FRAME_MS then
 		s.overruns = s.overruns + 1
@@ -528,8 +548,8 @@ end
 -- alloc = the 5 names making most KB/s { name, kbPerSec, kbMax (one call), calls (measured) };
 -- gaps = each job's { job, ms (longest), n, stack (its first) }, longest first;
 -- ledger = the 5 worst frames { frame, ms, top, topMs, events = the trace around it }, worst first;
--- byState = { [state] = { frames, p50, p95, p99, max, client = { p50, p95, p99, max } } }: client, the
--- client's whole frame (ms between OnUpdates).
+-- byState = { [state] = { frames, p50, p95, p99, max, kb, kbSecs, kbPerSec, client = { p50, p95, p99, max } } }:
+-- client, the client's whole frame (ms between OnUpdates); kb over kbSecs, the state's allocation (as the session's).
 function Runtime.FrameStats()
 	local s = stats
 	local mx = R1(s.max)
@@ -580,6 +600,7 @@ function Runtime.FrameStats()
 			local cm = R1(st.clientMax)
 			out.byState[st.name] = { frames = st.frames, p50 = Pct(0.5, st.hist, st.frames, BUCKET, m),
 				p95 = Pct(0.95, st.hist, st.frames, BUCKET, m), p99 = Pct(0.99, st.hist, st.frames, BUCKET, m), max = m,
+				kb = st.kb, kbSecs = st.kbSecs, kbPerSec = st.kbSecs > 0 and R1(st.kb / st.kbSecs) or nil, -- /: never 0 (kbSecs > 0: checked)
 				client = { p50 = Pct(0.5, st.client, st.clientN, CLIENT_BUCKET, cm), p95 = Pct(0.95, st.client, st.clientN, CLIENT_BUCKET, cm),
 					p99 = Pct(0.99, st.client, st.clientN, CLIENT_BUCKET, cm), max = cm } }
 		end
@@ -634,7 +655,7 @@ local function Frame(_, elapsed)
 		local list = steps[PHASES[p]]
 		for i = 1, #list do -- one added meanwhile runs from the next frame
 			local s = list[i]
-			if not s.shown or s.shown:IsVisible() then s.fn(elapsed) end
+			if not s.shown or Visible(s.shown) then s.fn(elapsed) end
 		end
 	end
 	RunJobs()

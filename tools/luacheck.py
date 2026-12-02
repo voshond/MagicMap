@@ -81,7 +81,7 @@ NS_RULES = {
     "model": ({"Model", "Atlas", "Runtime"}, {}),
     "ui": ({"UI", "Atlas", "Runtime"}, {"Game": {"Command"},
                                        "Model": {"Known", "Target", "Route", "you", "hooked", "minimap", "addons", "levels", "build",
-                                                 "waypointSet", "explored", "exploredCells", "interior", "tracking", "skills", "buttons", "clock", "questlog", "questdetails", "party", "PartyOnQuest", "ping", "Focus", "QuestColor", "FOLLOW", "Reroute"}}),  # types/model.lua, focus.lua
+                                                 "waypointSet", "explored", "exploredCells", "interior", "tracking", "skills", "buttons", "clock", "questlog", "questdetails", "party", "PartyOnQuest", "ping", "Focus", "QuestColor", "ZoneColor", "FOLLOW", "Reroute"}}),  # types/model.lua, focus.lua
     "game": ({"Game", "Atlas", "Runtime"}, {"UI": {"View"}, "Model": {"Observe", "Load", "SAVED"}}),
     "game/parts": ({"Game", "Atlas", "Runtime"}, {}),
     "game/commands": ({"Game", "Atlas", "Runtime"}, {}),
@@ -103,7 +103,7 @@ HOOKS = {("Runtime", "onError"), ("Runtime", "onTrace")}
 # The only named frames (globals; docs/structure.md "Namespace"): the client keeps a moved frame's
 # place by its name; the Minimap's children wait on the stand-in, named as the spike's was;
 # Escape closes what UISpecialFrames names (game/Hooks.lua's catcher).
-FRAME_NAMES = {"MagicMapFrame", "MagicMapMinimapStandIn", "MagicMapWorldMapEscape", "MagicMapFeel", "MagicMapWelcome", "MagicMapPopup", "MagicMapBlipScan", "MagicMapMinimapButton", "MagicMapBadge"}
+FRAME_NAMES = {"MagicMapFrame", "MagicMapMinimapStandIn", "MagicMapWorldMapEscape", "MagicMapFeel", "MagicMapWelcome", "MagicMapPopup", "MagicMapBlipScan", "MagicMapMinimapButton"}
 # The only files that make a QuestPOIFrame or call its DrawBlob, UpdateMouseOverTooltip (the client draws
 # and hit-tests its quest areas on one):
 # Game's sensor (Inside), and UI's quest areas, the one game read UI makes (architecture.md "Rules",

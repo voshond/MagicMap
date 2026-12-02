@@ -61,12 +61,17 @@ function MapPin.Press(mouseButton)
 	return true
 end
 
+local shown = false -- button's, as last set here (only this file shows or hides it)
 Runtime.Step("ui", "map: map pin", function()
 	local big = UI.BigMap.big == true
-	if button:IsShown() ~= big then button:SetShown(big) end
+	if shown ~= big then
+		shown = big
+		button:SetShown(big)
+	end
 	if not big then Arm(false) end
 end, { shownOnly = Window.frame })
 Window.frame:HookScript("OnHide", Runtime.Wrap("map: map pin hidden", function()
+	shown = false
 	button:Hide()
 	Arm(false)
 end))

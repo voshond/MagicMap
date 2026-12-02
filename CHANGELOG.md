@@ -4,6 +4,56 @@ Each release's notes, newest first. The zips are on [GitHub](https://github.com/
 
 ## Unreleased
 
+- **A download half the size.** The repainted map patches carried colour data under their see-through parts, which
+  no zip could shrink; it's gone, and the zip is about 13 MB, down from 24. What the patches draw is unchanged.
+- **No more hitch ten seconds after logging in.** MagicMap measured its own memory 10 seconds after every login and
+  `/reload`, and again at logout, by making the game collect all of its garbage at once: a freeze of a tenth to a
+  fifth of a second each time. It's now off unless you ask for it (`/mm telemetry memory on`; `/mm perf mem` still
+  reads it once, when you type it).
+- **Standing still costs less.** Three timers made garbage for the game to clean up every second the map was
+  shown, whether or not anything had changed. Other addons' pins are still checked each second, without the
+  garbage; the AddOns button's list of minimap buttons is looked for when you point at the button, not every 3
+  seconds; Blizzard's own flight master, quest and point-of-interest tracking is put right when something changes
+  it, not every 2 seconds; and the time-of-day tint is worked out again when you move or the game's minute turns.
+- **What you've explored is read when the big map opens**, not at every login and after every discovery: only the
+  big map's right-click header shows it. It's read more gently too, over a few seconds, so for that long after the
+  big map first opens the header shows the spot's coordinates alone.
+- The check that the game has every icon and font MagicMap draws with no longer runs at each login: `/mm check art`
+  runs it.
+- **Zone names in one treatment.** On the big map every zone's name is now the same size at a given zoom and
+  outlined. Before, a name's size went with how much land it named and only the smallest were outlined, so
+  neighbours could look like they came from two maps.
+- **Zone levels show how hard a zone is for you.** With Zone levels on (Settings › Map › Names), each zone's
+  "Level 10-20" is coloured as a quest of that level would be: grey, green, yellow, orange or red. The big map's
+  right-click header uses the same colours. A capital, whose data had one level for all of it, shows none.
+- **The zone you're in stands out.** On the big map its name is gold, so you can find yourself at a glance from
+  far out. Settings › Map › Names › Zone names › Your zone turns it off, or sets its colour, size and outline.
+- **A golden glow on the zone you point at.** On the big map the name of the zone under your pointer now glows
+  gold, where it used to turn a brighter colour. The glow answers at once and comes and goes with a snap.
+- **Zone names your way.** Settings › Map › Names: under the Zone names size row, their colour and their outline
+  (none, thin or thick); under the Zone names switch, whether names fade in, and Glow on hover with the glow's
+  colour and strength and the name's size and outline meanwhile; under Zone levels, Colour by difficulty.
+- Fixed: with Zone levels on, a zone's name stayed lit after the pointer left it, until the map next moved.
+
+## 3.4.2 (build 1.60.1.71139)
+
+- **No more "MagicMap has been blocked from an action only available to the Blizzard UI" in combat.** The game
+  blames an addon for whatever its code sets off, and MagicMap was setting off Blizzard's map (a quest's Open in
+  quest log) and other addons' code (a click from the AddOns button's menu, their pins coming and going on the map)
+  in the middle of a fight. Now those wait for combat to end: chat says "... when combat ends" for the quest log
+  and a clicked button, and other addons' pins already on the map stay where they are until then.
+
+## 3.4.1 (build 1.60.1.71139)
+
+- **Blizzard's minimap look is gone.** Settings › General › Minimap look, which drew MagicMap's map inside Blizzard's
+  own minimap (new in 3.3.0), is removed. If you had it on, the map is back in MagicMap's frame, where you left it.
+- **Orgrimmar's first open area is whole.** Just inside the gate, copies of the Valley of Strength's streets were
+  drawn out of place over the real ones (and the Valley of Honor's east of the city): the game's data lists those
+  street pictures under a few shops' and halls' rooms as well, and the map drew them there. Each room now draws only
+  its own pictures; Stormwind, Dalaran and Eldre'Thalas had the same and are fixed with it.
+
+## 3.4.0 (build 1.60.1.71037)
+
 - **City tints.** Each capital lays its own colour over the whole map while the map shows it: Undercity a cold dim
   blue, Ironforge forge amber, Orgrimmar a warm dust, Darnassus violet, Stormwind a light blue, Thunder Bluff a light
   gold. Settings › Advanced › City tints turns each off or sets its Colour, Opacity, Blend (Wash, Multiply or Glow)
@@ -17,6 +67,8 @@ Each release's notes, newest first. The zips are on [GitHub](https://github.com/
   away, rooms stacked over each other are no longer lit together, and going underground (the Cleft of Shadow,
   Undercity) or back up changes the layer. Outdoors in a capital, everything underground is faded; in a building on
   the surface with the map small (a gate of the Ruins of Lordaeron), nothing underground is drawn.
+- **No see-through rooms over other rooms.** A storey above a lit room is no longer ghosted over it, and of faded
+  rooms stacked on each other only one is drawn.
 - **Buildings on a city's streets are found.** Walking into Orgrimmar's auction house (or any building standing on
   a street) now switches the map to it. The small map dims the ground only under a roof or underground, not on a
   city's streets or through a gate.

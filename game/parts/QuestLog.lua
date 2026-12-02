@@ -5,7 +5,7 @@
 -- failed, watched (Blizzard's tracker) and followed (super-tracked), its zone's map (GetQuestUiMapID) and its
 -- objectives' lines (done: the log's completion text, else QUEST_WATCH_QUEST_READY) and its rewards (as its details'); with how many quests are in
 -- the log and how many it holds (QuestLogQuests_ShowQuestCount, Camelot's). Read only while the big map is up
--- (Game.bigShown: the sidebar's), again 1 s after a burst of the log's events, on the next frame once it's up or
+-- (Game.shownBig: the sidebar's), again 1 s after a burst of the log's events, on the next frame once it's up or
 -- after a watch changed (our track Command, QUEST_WATCH_LIST_CHANGED) or the super-tracked quest did. Each row is compared with its last as it's read and kept
 -- if the same (a header by its name, a quest by its id), and the list too: a read that finds nothing new makes nothing.
 
@@ -114,7 +114,7 @@ local function Same(a, b)
 end
 
 Game.Part("questlog", function()
-	local big = Game.bigShown == true
+	local big = Game.shownBig == true
 	if big and not wasBig then dirty = true end -- (what came while it wasn't up)
 	wasBig = big
 	if not big then return list end

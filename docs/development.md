@@ -39,6 +39,7 @@ their GPLv3 terms (NOTICE.md); they're committed like the rest.
     .venv/bin/python tools/gen_interiors.py local "$W" wowf -o Data/Interiors.lua   # reads Data/Tiles.lua's maps
     .venv/bin/python tools/gen_base.py      local "$W" wowf   # Textures/Base*.blp and Data/Base.lua; reads Tiles, TileColor, Areas, AreaGrid (--preview DIR: PNGs)
     .venv/bin/python tools/gen_sea.py       local "$W" wowf   # Textures/Sea*.tga and Data/Sea.lua, from the terrain (--bake demo/sea: the demo's)
+    .venv/bin/python tools/gen_light.py     local "$W" wowf -o Data/Light.lua   # the time-of-day tint's light tables (no build in its header: compare the diff)
 
 The map art repairs aren't regenerated with the rest: a new run gives new pictures, and each costs money
 (OpenAI's image edits; the key is `OPENAI_API_KEY` or the repo's `.env`). `tools/ai_regions.json` holds the
@@ -48,6 +49,11 @@ changes tiles under a place, repaint it or the setting's build check keeps the p
 the stamped build and later builds of the same version (Atlas.RepaintFits: builds within a version haven't touched
 their tiles so far); still run `tools/ai_map.py check` on each new build, and `stamp` once it's clean. See
 [ADR 0011](decisions/0011-ai-map-art.md).
+
+The chrome's art (the atlases, files and fonts ui/Art.lua lists) is the client's own, and a name a build drops
+draws nothing, silently. Nothing looks at login (about 100 probes a session, for an answer only a build changes), and
+the tests check against the sim's list, not the client: on each new build, type `/mm check art` in game. It prints
+the names the client lacks and traces each (`art`: `tools/telemetry.py --trace`).
 
 The demo's assets, after the above: [demo/README.md](../demo/README.md).
 

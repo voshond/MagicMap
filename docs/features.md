@@ -43,15 +43,6 @@ another addon has loaded LibDataBroker and LibDBIcon, it's a launcher LibDBIcon 
 *The minimap zoomed out over the Barrens and Durotar, the hover buttons showing: the gear and the
 big-map button by the zone name, reset, + and − on the right.*
 
-**Blizzard's look (Settings > General > Minimap look).** Blizzard's: Blizzard's own minimap stays where Edit Mode
-puts it, with its ring, zone name, tracking, calendar, clock, mail and other addons' rim buttons, and MagicMap's map is
-drawn inside it in place of Blizzard's ground: round, panned and zoomed as ever (Blizzard's + and − zoom it, and the
-wheel; they show while you point at the map). MagicMap's border, title line, buttons, rim button and quest pill
-go; a small MagicMap badge under the tracking button (in Blizzard's addon-compartment box, "MagicMap" beside it)
-opens the gear's menu, whose Minimap look switches back. The reset and pin stand round the ring past Blizzard's +. The small map
-takes the minimap's spot and size (no moving or resizing it then). Quest areas aren't drawn there (the client draws
-them in a way a round map can't clip). The big map is the same in both looks.
-
 **The big map (M).** M or the red button grows it into a big map, centred on you; M, the button
 or Escape shrinks it. Move or resize the big map and it opens there next time, as the small one does
 (`/mm reset` puts both back). The quest log (L) still opens Blizzard's map unless Replace quest log is on in Settings (so does M, with
@@ -59,7 +50,7 @@ Replace world map off). The title over the map says what you choose (Settings > 
 the pointer on the map, in your order: the zone, subzone, coordinates (the pointer's on the big map), the
 tracked target and its distance, the local or server time, each time led by the minimap's own day or night picture in its gold ring (no AM or PM); by
 default the zone and the local time, and on hover the zone, subzone, target and its distance. Click the zone name to pick a
-continent, another map or an instance; with several zones in view, hover one to light it and click
+continent, another map or an instance; with several zones in view, hover one (its name glows) and click
 to fly there. `/mm map` and `/mm zone` do the same by name.
 
 **The quest log on the big map.** Grown, the big map lists your quests down its right side, as Blizzard's world
@@ -92,7 +83,7 @@ members have, not the rest of a raid.
 to it from the Crossroads.*
 
 **The ground.** The game's minimap tiles at any zoom, as Blizzard drew them, on each map's own dark
-backdrop; zone and subzone names on the big map (none at the minimap's size; no zone borders: [ADR 0012](decisions/0012-no-borders.md)); your arrow (the Minimap's own player arrow), with a denser shadow. Every pin is Blizzard's art (an atlas, a texture of the client's or its tinted circle); the addon's own files are the map art alone. Under the tiles, a one-picture stand-in for each continent
+backdrop; zone and subzone names on the big map (none at the minimap's size; every zone's name in one treatment, the same size at a zoom and outlined, but the name of the zone you're in, gold, and the one you point at, which glows golden (the glow comes and goes with a snap); no zone borders: [ADR 0012](decisions/0012-no-borders.md)); your arrow (the Minimap's own player arrow), with a denser shadow. Every pin is Blizzard's art (an atlas, a texture of the client's or its tinted circle); the addon's own files are the map art alone. Under the tiles, a one-picture stand-in for each continent
 (Eastern Kingdoms, Kalimdor: zone colours, a crisp coast) shows through wherever the tiles aren't
 there yet, so a fast zoom out or a flick never shows bare backdrop. It's never switched over to:
 the tiles are the map at every zoom. **The ocean** (Settings > Map > Ocean, on): a coloured sea round
@@ -109,7 +100,7 @@ stays the game's own. Off, or on a game build they weren't made for, you see Bli
 **Indoors.** In a building, Blizzard's own indoor minimap pictures, placed on our map over the
 terrain (dimmed on the small map while the ground is over you: where you can't mount, or underground; not on a
 city's street or through a gate): the rooms you can walk to from yours lit (through
-doorways, on your side of the ground), the rest faded, a storey over a lit room ghosted, the room you're in on top:
+doorways, on your side of the ground), the rest faded where nothing else is drawn (never one see-through picture over another), the room you're in on top:
 a doorway changes little, a change of layer (upstairs, down into the Cleft of Shadow) what's lit. Your pins, zoom and pan work as outdoors; a
 small building (a house, an inn) zooms the small map all the way in as you walk in, and back out as you
 leave (Settings > Map > Indoor auto-zoom). The big map has no dimming veil over the terrain. **City
@@ -253,8 +244,8 @@ only then; a row with more under it (Pins' families and types) has a plus that o
 
 | Page | Settings (default) |
 | --- | --- |
-| General | Window: Replace minimap, Replace world map (what the welcome chose), Replace quest log (off: L opens our big map with its quest log, and closes it), Minimap look (MagicMap's square frame / Blizzard's: ours under Blizzard's own minimap), Buttons at rest (0%: the buttons show while you point at the map), Border (Metal: the client's frame, the default; Tooltip: Blizzard's chamfered tooltip edge, grey, over a dark backing, as unit-frames draws; switched live, the map, its buttons and the grip move to its edge), Lock window (off: on, no dragging or resizing it), Reset window position, Minimap button (on). Movement: Follow you (on), Return to default (on: the small map glides back to you at the default zoom when left alone), Return after (3 s), Zoom per notch (+30%: where Blizzard's minimap has no zoom of its own), Default zoom (Blizzard's widest: any of Blizzard's minimap zooms, by the yards across) |
-| Map | Look: Ocean (on), Repair broken map art (on), Time of day (on; under it Strength 30%, Night darkening 25%). Names: Zone names (on; under it Zone levels, off: "Level 10-20" small under each zone's name), Subzone names (on; also the gear's two rows), Zone names size (100%; under it their opacity, 95%), Subzone names size (80%; under it their opacity, 45%). You: Your marker (100%). Indoors: Indoor dimming (65%), Indoor auto-zoom (on) |
+| General | Window: Replace minimap, Replace world map (what the welcome chose), Replace quest log (off: L opens our big map with its quest log, and closes it), Buttons at rest (0%: the buttons show while you point at the map), Border (Metal: the client's frame, the default; Tooltip: Blizzard's chamfered tooltip edge, grey, over a dark backing, as unit-frames draws; switched live, the map, its buttons and the grip move to its edge), Lock window (off: on, no dragging or resizing it), Reset window position, Minimap button (on). Movement: Follow you (on), Return to default (on: the small map glides back to you at the default zoom when left alone), Return after (3 s), Zoom per notch (+30%: where Blizzard's minimap has no zoom of its own), Default zoom (Blizzard's widest: any of Blizzard's minimap zooms, by the yards across) |
+| Map | Look: Ocean (on), Repair broken map art (on), Time of day (on; under it Strength 30%, Night darkening 25%). Names: Zone names (on; under it Zone levels, off: "Level 10-20" small under each zone's name, and under that Colour by difficulty, on: grey, green, yellow, orange or red for your level, as a quest's; Fade in, on; Your zone, on: the zone you're in has its name in a look of its own, under it its colour, Gold, its size, 100%, and its outline, as the other names; Glow on hover, on: a golden glow round the name of the zone you point at, and under it the glow's colour, Gold, and strength, 100%, and the name's size, 100%, and outline, as the other names, meanwhile), Subzone names (on; also the gear's two rows), Zone names size (100%; under it their opacity, 95%, their colour, Parchment, and their outline, Thin of None, Thin and Thick), Subzone names size (80%; under it their opacity, 45%). You: Your marker (100%). Indoors: Indoor dimming (65%), Indoor auto-zoom (on) |
 | Header | The line above the map. At rest (Local time, Zone), On hover (Coordinates, Zone), each chosen and ordered from Zone, Subzone, Coordinates, Tracked target, Distance to target, Local time, Server time (each time led by the day or night picture). Format: Clock (as Blizzard's clock / 24-hour / 12-hour; shown while a time is chosen) |
 | Pins | Show pins (on; under it Pin opacity 100%, On the big map, Zoomed in from), Pin size (120%). By type: each family (Quests, Rares & treasures, Party, Places, Addons, Other) shown or not, and opened (+) its Size (Pin size's; Party's 100%, its own) and Opacity (Pin opacity's); each pin type under its family, with its icon drawn as on the map: shown or not, and opened its Size, Opacity, Icon (Blizzard's other art for it, today's by default) and Group (whether it may stand in a group's pill); Graveyards and Landmarks off until turned on; under Addons, each addon with world pins (Questie...). The gear's Map rows are these same switches. Each follows the level above until set; its undo hands it back. Grouping: Group icons (on; under it Distance, Reach, Smallest group, Icons in a pill, Pill backing, Open group backing). Resources: Keep tracking (your gathering tracker) |
 | Quests | Quest pill: Shows (off / what you track), Says (Objective progress, Distance; chosen and ordered from those, Name and Time to arrive), Progress bar (on), Bar opacity (60%), Bar colour (Gold), Backing (35%), Size (90%). On the map: Names on big map (off), Names on small map (off). Areas: Followed quest (100%), Other quests (100%): how strongly their areas are drawn. Quest log: Tracked quests only (on: an untracked quest's icons, area and Questie's icons off the map), Quest log on the big map (on; the chevron on the big map too) |
@@ -283,14 +274,17 @@ only then; a row with more under it (Pins' families and types) has a plus that o
 ## Limits in detail
 
 - **WoW Forever only** (installed under `World of Warcraft/_forever_/`), the client build `Data/` was
-  generated from, 1.60.1.70938 (a patch means regenerating).
+  generated from, 1.60.1.71139 (a patch means regenerating).
 - **Blizzard's blips** show only around you, as far as Blizzard's Minimap sees (about 230 yards at its widest),
   and not on the big map or while a path's line is drawn. If a game update changes the minimap's zoom sizes, or
   putting the blips over the map fails, MagicMap says so once in chat and leaves Blizzard's minimap as it was
   (`/mm overlay` for details).
 - **In combat** Blizzard's map can't be hidden, so M and L leave it open unseen under ours, and the key again
   closes both. Shrinking ours another way in combat shows Blizzard's again; it's hidden once combat ends.
-  With ours already big, M and L open Blizzard's over it as usual.
+  With ours already big, M and L open Blizzard's over it as usual. A click from the AddOns button's menu and a
+  quest's Open in quest log wait for combat to end (chat says so), and other addons' pins neither come nor go until
+  then (the ones on the map stay): the game blocks addons from some things in combat and blames MagicMap for what
+  another addon's code, or Blizzard's map, does when MagicMap started it.
 - **Indoors** only buildings with Blizzard's indoor minimap pictures get them; elsewhere the terrain.
 - **Instances** that hide your position show Blizzard's own minimap, ground and all.
 - **Rotate Minimap**: MagicMap stays north up, and other addons' minimap pins hide while it's on.

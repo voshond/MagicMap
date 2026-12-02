@@ -1,8 +1,9 @@
 -- The Minimap's buttons, for the gear's Minimap buttons submenu (ui/Menus.lua): the takeover (game/Minimap.lua)
 -- hides them with the Minimap and its cluster, so they're offered there, one row each; none on the map's edge.
 -- Game.MinimapButtons() is obs.buttons (game/parts/Buttons.lua; types/observation.lua MM.ObsButton): { id, name,
--- icon, blizzard? } by name, Blizzard's last; looked for again every SCAN s and on entering the world, a new list
--- only when one comes, goes or changes its name or icon:
+-- icon, blizzard? } by name, Blizzard's last; looked for on entering the world and when the menu's button asks
+-- (Game.ScanButtons, the buttons command: its only reader is about to open; a look walks the Minimap's children and
+-- makes ~10 KB of tables, so never on a timer), a new list only when one comes, goes or changes its name or icon:
 --   LibDBIcon-1.0's (LibStub): each registered launcher's label (else its name) and icon
 --   the addon compartment's (AddonCompartmentFrame.registeredAddons): its text and icon; not MagicMap's own, nor a
 --     LibDBIcon launcher's copy there (its name or label, compared without colours, case, spaces or punctuation)
@@ -13,14 +14,14 @@
 --   Blizzard's the takeover hides: the calendar (GameTimeFrame, while it's enabled) and the clock
 --     (TimeManagerClockButton)
 -- Game.ClickButton(id, button): the button command's, what a click on it does: the launcher's OnClick(its LibDBIcon
--- button, button), the entry's func as the compartment's menu calls it, the button's Click(button).
+-- button, button), the entry's func as the compartment's menu calls it, the button's Click(button). All another
+-- addon's code (or Blizzard's) run from ours, so in combat the click waits for its end (Game.AfterCombat).
 -- Game.ButtonTooltip(owner, anchor, id): the tooltip command's: the launcher's OnTooltipShow on GameTooltip (else
 -- its OnEnter(owner)), the entry's funcOnEnter(owner); false: the one shown goes (OnLeave, funcOnLeave).
 
 local ADDON, ns = ...
 local Game, Runtime = ns.Game, ns.Runtime
 
-local SCAN = 3 -- s
 local LDB_PREFIX = "LibDBIcon10_"
 local CLOCK_ICON = "Interface\\Icons\\INV_Misc_PocketWatch_01"
 local CALENDAR_ICON = "Interface\\Icons\\INV_Misc_Note_06"
@@ -29,8 +30,9 @@ local list -- the last handed over
 local acts = {} -- id -> what a click does: { obj, frame } (a launcher), { entry }, { button }
 local dirty = true
 
-Runtime.Every(SCAN, "game.buttons scan", function() dirty = true end)
-Runtime.On("PLAYER_ENTERING_WORLD", "game.buttons", function() dirty = true end)
+-- Looked for again at the next observe step.
+function Game.ScanButtons() dirty = true end
+Runtime.On("PLAYER_ENTERING_WORLD", "game.buttons", Game.ScanButtons)
 
 local function Plain(s) return (tostring(s):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 -- A name as two rows for one addon compare it: no colours, case, spaces or punctuation ("Leatrix_Plus", "Leatrix Plus").
@@ -154,13 +156,19 @@ function Game.ClickButton(id, button)
 	local a = acts[id]
 	if not a then return end
 	button = button or "LeftButton"
-	if a.obj then
-		a.obj.OnClick(a.frame, button)
-	elseif a.entry then
-		a.entry.func(nil, { buttonName = button }, nil) -- (as the compartment's own menu calls it: MenuUtil's callback)
-	else
-		a.button:Click(button)
+	local name = id
+	for _, b in ipairs(list or {}) do
+		if b.id == id then name = Plain(b.name) end
 	end
+	Game.AfterCombat("button " .. id, name .. ": clicked", function()
+		if a.obj then
+			a.obj.OnClick(a.frame, button)
+		elseif a.entry then
+			a.entry.func(nil, { buttonName = button }, nil) -- (as the compartment's own menu calls it: MenuUtil's callback)
+		else
+			a.button:Click(button)
+		end
+	end)
 end
 
 local tip -- the one whose tooltip is shown: { act, owner }

@@ -51,7 +51,7 @@ local function Read(rows)
 end
 
 Game.Part("party", function(obs)
-	local big = Game.bigShown == true
+	local big = Game.shownBig == true
 	if big and not wasBig then dirty = true end -- (what came while it wasn't up)
 	wasBig = big
 	local rows = obs.questlog

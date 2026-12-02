@@ -1,6 +1,7 @@
 """The ground layers at the spike's look and cost (ui/Labels.lua, Tiles.lua, You.lua) on the
-simulated client. Labels: zones in capitals, 10 pt, up to zoom 450; subzones 7 pt (9 at Subzone size 80%), by size from 120, 220 and 400;
-none touching another; a name new to the view fades in. Tiles: an open-sea tile isn't drawn (the backdrop shows).
+simulated client. Labels: zones in Morpheus, every zone one size at a zoom (12 to 22 pt) and outlined, up to zoom 450; subzones 7 pt
+(9 at Subzone size 80%), by size from 120, 220 and 400; none touching another; a name new to the view fades in; a zone's
+level line in its difficulty's colour for your level. Tiles: an open-sea tile isn't drawn (the backdrop shows).
 You: the arrow, on your map only.
 """
 from test_addon import boot, errors
@@ -53,7 +54,7 @@ def test_labels():
     font = L.globals().GameFontNormal.GetFont(None)[0]
     title = "Fonts\\MORPHEUS.TTF"
     counts = []
-    for zoom in (100, 200, 500):
+    for zoom in (40, 100, 200, 500):
         look(sim, ns, KHARANOS, zoom)
         got = placed(sim, labels.front)
         pool = labels.front.pools.label
@@ -62,10 +63,13 @@ def test_labels():
         zones = [t for (t, *_), z in zip(got, zone) if z]
         subs = [w for (_, _, w, *_), z in zip(got, zone) if not z]
         assert len(zones) + len(subs) == len(got)
-        # Zones in Morpheus, mixed case, 11.5 to 22 pt, an outline at 12 or less; subzones in the body face, 7 pt, no outline.
-        assert all(t != t.upper() for t in zones) and all(11.5 <= f[2] <= 22 for f, z in zip(faces, zone) if z)
+        # Zones in Morpheus, mixed case, one treatment: every zone the zoom's size (0.34 a px a tile, 12 to 22 pt) and
+        # outlined; subzones in the body face, 7 pt, no outline.
+        assert all(t != t.upper() for t in zones)
+        assert {(f[2], f[3]) for f, z in zip(faces, zone) if z} <= {({40: 14}.get(zoom, 22), "OUTLINE")}
         assert all(f[1] == font and f[2] == 7 and f[3] == "" for f, z in zip(faces, zone) if not z)  # (9 pt at Subzone size 80%)
-        assert all(f[3] == ("OUTLINE" if f[2] <= 12 else "") for f, z in zip(faces, zone) if z)
+        if zoom == 40:  # further out: more zones in view, still one size, and no subzone
+            assert len(zones) > 1 and not subs
         if zoom == 100:  # zones, no subzone yet (from 120)
             assert zones and not subs
         if zoom == 200:  # zones, and the subzones of weight 40 or more
@@ -95,6 +99,17 @@ def test_labels():
     assert fresh and all(alphas[t] < 0.45 for t in fresh) and all(near(alphas[t], 0.45) for t in alphas if t in before)
     sim.Run(0.25)
     assert all(near(S[pool[i]].alpha, 0.45) for i in range(1, pool.n + 1))
+    ns.UI.Feel.Set("labels.fade", False)  # Fade in off: a name new to the view shows at once
+    before = {t for t, *_ in placed(sim, labels.front)}
+    cam.cx = cam.cx + 3
+    for _ in range(30):
+        sim.Step()
+        if not labels.busy and labels.front.zoom == 500 and {t for t, *_ in placed(sim, labels.front)} != before:
+            break
+    pool = labels.front.pools.label
+    assert any(S[pool[i]].text not in before for i in range(1, pool.n + 1))
+    assert all(near(S[pool[i]].alpha, 0.45) for i in range(1, pool.n + 1))
+    ns.UI.Feel.Set("labels.fade", True)
     ns.UI.Feel.Set("labels.subAlpha", 0.3)  # (laid out again: the names at their new opacity)
     sim.Run(0.5)
     pool = labels.front.pools.label
@@ -129,6 +144,33 @@ def test_labels():
             assert lv[1] < n[1] and lv[4] >= n[6] - 1 and abs((lv[3] + lv[5]) - (n[3] + n[5])) < 1  # under it, centred
             checked += 1
     assert checked
+    # A level line in its difficulty's colour for your level, as a quest's: Dun Morogh's 1-10 yellow while you're in
+    # it (level 1), grey once long outgrown (30: laid out again as your level changes), its name's colour untouched.
+    def colours(text):
+        fs = next(f for f in labels.front.pools.label.values() if getattr(f, "text", None) == text)
+        return [round(v, 2) for v in list(fs.color.values())[:3]]
+    assert colours("Level 1-10") == [1, 0.82, 0] and colours("Dun Morogh") == [1, 0.89, 0.63]
+    sim.units.player.level = 30
+    sim.Run(1)
+    assert colours("Level 1-10") == [0.5, 0.5, 0.5] and colours("Dun Morogh") == [1, 0.89, 0.63]
+    # The zone names' look, each a setting: their colour, their outline (a level line's never thick), and the level
+    # lines' difficulty colours off (the names' colour then).
+    def flags():
+        pool = labels.front.pools.label
+        return {S[pool[i]].text: S[pool[i]].font[3] for i in range(1, pool.n + 1)}
+    ns.UI.Feel.Set("labels.color", "White")
+    ns.UI.Feel.Set("labels.outline", "thick")
+    ns.UI.Feel.Set("labels.levelColors", False)
+    sim.Run(1)
+    assert colours("Dun Morogh") == [1, 1, 1] and colours("Level 1-10") == [1, 1, 1]
+    assert flags()["Dun Morogh"] == "THICKOUTLINE" and flags()["Level 1-10"] == "OUTLINE"
+    ns.UI.Feel.Set("labels.outline", "none")
+    sim.Run(1)
+    assert set(flags().values()) == {""}
+    for key in ("labels.color", "labels.outline", "labels.levelColors"):
+        ns.UI.Feel.Set(key, ns.UI.Feel.Default(key))
+    sim.Run(1)
+    assert flags()["Dun Morogh"] == "OUTLINE" and colours("Dun Morogh") == [1, 0.89, 0.63]
     ns.UI.Feel.Set("labels.zones", False)
     sim.Run(1)
     got = faces()
@@ -261,6 +303,37 @@ def test_dxt5_round_trip():
     shows = a[..., 3] > 0
     assert np.abs(back[..., :3] - a[..., :3])[shows].mean() < 4, "the colours"
     assert struct.unpack_from("<BBBB", write_blp([(1, 1, bytes(3))]), 8) == (2, 0, 0, 1), "DXT1's as it was"
+
+
+def test_repaint_tiles_trimmed():
+    """A clear block away from anything that shows is zeroed (what a zip can shrink), every other block kept as encoded:
+    so the trim changes no texel that shows at any mip, and every committed repaint has had it."""
+    import glob
+    import os
+
+    import numpy as np
+
+    from mmtools.blp import _blp2, blp_levels, decode_dxt5, encode_dxt5, half, same_where_shown, trim_blp_dxt5, write_blp_dxt5
+    y, x = np.mgrid[0:64, 0:64]
+    rgba = np.dstack((x * 4, y * 4, np.full_like(x, 90), np.clip((x - 40) * 16, 0, 255))).astype(np.uint8)
+    levels, lv = [rgba], rgba
+    while lv.shape[0] > 1:
+        lv = half(lv)
+        levels.append(lv)
+    raw = _blp2(64, 64, (2, 8, 7, 1), [encode_dxt5(lv) for lv in levels])
+    blp = write_blp_dxt5(rgba)
+    assert blp == trim_blp_dxt5(raw) != raw and same_where_shown(raw, blp)
+    top = decode_dxt5(blp_levels(blp)[0][2], 64, 64)
+    assert not top[:, :36].any() and top[:, 36:40, :3].any() and not top[:, 36:40, 3].any(), "zeroed, but for the ring round what shows"
+    other = bytearray(blp)
+    other[-8:] = bytes(8)  # the 1x1 level's colour, which shows
+    assert not same_where_shown(blp, bytes(other))
+    tiles = sorted(glob.glob(os.path.join(os.path.dirname(__file__), "..", "..", "Textures", "Repaint*.blp")))
+    assert tiles
+    for path in tiles:
+        with open(path, "rb") as f:
+            b = f.read()
+        assert trim_blp_dxt5(b) == b, f"{os.path.basename(path)} isn't trimmed"
 
 
 def test_arrow():

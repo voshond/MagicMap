@@ -177,16 +177,8 @@ def test_zone_hover():
     ns.UI.Feel.Set("questlog.sidebar", False)  # (the spots below are the whole big window's)
     UI, S, view = ns.UI, sim.state, ns.UI.Window.view
     L.execute("""local Sim, ns = ...
-        -- The zone names lit.
-        function Lit()
-            local lit = {}
-            local names = ns.UI.Labels.front and ns.UI.Labels.front.pools.label
-            if not names then return "" end -- (no names at the minimap's size)
-            for i = 1, names.n do
-                if names[i].color[4] == 1 then lit[#lit + 1] = names[i].text end
-            end
-            return table.concat(lit, ",")
-        end""", sim, ns)
+        -- The zone name glowing (the pointed-at zone's: ui/ZoneInfo.lua's own account), "" for none.
+        function Lit() return (ns.UI.ZoneInfo.Lit()) or "" end""", sim, ns)
     sim.FireScript(view, "OnEnter", False)
     G.Over(32.6, 49.9)  # Elwynn, your map at the minimap's size: no zone to click
     sim.Run(0.3)
@@ -197,11 +189,100 @@ def test_zone_hover():
     G.Over(32.6, 49.9)
     sim.Run(0.3)
     assert G.Lit() == "Elwynn Forest"
+    # Its name glows, golden, come and at rest 0.3 s on; the name itself stays as it's dressed (your zone's Gold:
+    # you're in it), the hover no colour of its own. The glow: 32 copies of the name behind it, in its colour.
     label = next(fs for fs in UI.Labels.front.pools.label.values() if getattr(fs, "text", None) == "Elwynn Forest")
-    assert list(label.color.values()) == [1, 1, 0.9, 1]  # (its colour, as ui/Labels.lua keeps it)
-    G.Over(35.9, 51.3)  # Deadwind Pass: Elwynn back as it was
+    _, lit, spread, rgb = UI.ZoneInfo.Lit()
+    assert (lit, spread) == (1, 1) and [round(v, 2) for v in rgb.values()] == [1, 0.78, 0.1]
+    assert list(label.color.values()) == [1, 0.82, 0, 0.95]
+    glow = next(g for g in UI.ZoneInfo.Glows().values() if g.name is not None)
+    copies = [glow[i] for i in range(1, 33)]
+    assert all(S[c].shown and S[c].text == "Elwynn Forest" and S[c].font[3] == "" for c in copies)
+
+    def glowing(text):  # (the zone under the pointer is looked for each frame on the big map: the next frame's)
+        sim.Step()
+        assert G.Lit() == text, G.Lit()
+    # It comes and goes with a snap: left, most of its light is gone in 4 frames and it's hidden within 0.3 s; come
+    # to, most of its light is there in 4 frames, never dimming, its rings springing a little past their place and
+    # back to rest.
+    G.Over(35.9, 51.3)  # Deadwind Pass: its name glows, Elwynn's glow goes; Elwynn's name as it was throughout
+    glowing("Deadwind Pass")
+    going = next(g for g in UI.ZoneInfo.Glows().values() if g.to == 0 and g.name is not None)
+    for _ in range(4):
+        sim.Step()
+    assert going.a < 0.5
     sim.Run(0.3)
-    assert G.Lit() == "Deadwind Pass" and list(label.color.values()) == [1, 0.89, 0.63, 0.95]  # ui/Labels.lua's ZONE
+    assert going.name is None and not any(S[c].shown for c in copies)
+    assert G.Lit() == "Deadwind Pass" and list(label.color.values()) == [1, 0.82, 0, 0.95]
+    G.Over(32.6, 49.9)
+    glowing("Elwynn Forest")
+    trace = []
+    for _ in range(30):
+        sim.Step()
+        trace.append(UI.ZoneInfo.Lit()[1:3])
+    lights, spreads = [a for a, _ in trace], [k for _, k in trace]
+    assert lights[3] > 0.7 and lights == sorted(lights) and lights[-1] == 1, lights
+    assert 1.02 < max(spreads) < 1.2 and spreads[0] < 1 and spreads[-1] == 1, spreads
+    G.Over(35.9, 51.3)
+    sim.Run(0.3)
+    # With the level lines on, the name alone glows (its level line is left alone).
+    UI.Feel.Set("labels.levels", True)
+    sim.Run(1)
+    G.Over(32.6, 49.9)
+    sim.Run(0.3)
+    assert G.Lit() == "Elwynn Forest"
+    G.Over(35.9, 51.3)
+    sim.Run(0.3)
+    assert G.Lit() == "Deadwind Pass"
+    UI.Feel.Set("labels.levels", False)
+    sim.Run(1)
+    # Glow on hover, a setting: off, no name glows; on, in the glow's colour (another setting).
+    UI.Feel.Set("labels.hover", False)
+    G.Over(32.6, 49.9)
+    sim.Run(0.3)
+    assert G.Lit() == ""
+    UI.Feel.Set("labels.hover", True)
+    UI.Feel.Set("labels.glowColor", "Sky")
+    sim.Run(0.3)
+    assert G.Lit() == "Elwynn Forest" and [round(v, 2) for v in UI.ZoneInfo.Lit()[3].values()] == [0.6, 0.82, 1]
+    UI.Feel.Set("labels.glowColor", "Gold")
+
+    # The pointed-at look's size and outline, settings too: the name bigger and thick while pointed at, and back as
+    # it was dressed once left.
+    def name(text):
+        return next(fs for fs in UI.Labels.front.pools.label.values() if getattr(fs, "text", None) == text)
+
+    def face(text):
+        f = sim.state[name(text)].font
+        return f[2], f[3]
+    UI.Feel.Set("labels.hoverSize", 1.2)
+    UI.Feel.Set("labels.hoverOutline", "thick")
+    sim.Run(0.3)
+    assert G.Lit() == "Elwynn Forest" and face("Elwynn Forest") == (26, "THICKOUTLINE")
+    G.Over(35.9, 51.3)
+    sim.Run(0.3)
+    assert face("Elwynn Forest") == (22, "OUTLINE") and face("Deadwind Pass") == (26, "THICKOUTLINE")
+    UI.Feel.Set("labels.hoverSize", 1)
+    UI.Feel.Set("labels.hoverOutline", "same")
+    sim.Run(0.3)
+    assert face("Deadwind Pass") == (22, "OUTLINE")
+    # Your zone's name in a look of its own, each part a setting: off, it's dressed as the rest; its size and
+    # outline its own, the other names' as they were.
+    UI.Feel.Set("labels.here", False)
+    sim.Run(1)
+    assert [round(v, 2) for v in name("Elwynn Forest").color.values()] == [1, 0.89, 0.63, 0.95]
+    UI.Feel.Set("labels.here", True)
+    UI.Feel.Set("labels.hereColor", "Sky")
+    UI.Feel.Set("labels.hereSize", 1.2)
+    UI.Feel.Set("labels.hereOutline", "none")
+    G.Over(35.9, 51.3)
+    sim.Run(1)
+    assert [round(v, 2) for v in name("Elwynn Forest").color.values()] == [0.6, 0.82, 1, 0.95]
+    assert face("Elwynn Forest") == (26, "") and face("Deadwind Pass") == (22, "OUTLINE")
+    for key in ("labels.hereColor", "labels.hereSize", "labels.hereOutline"):
+        UI.Feel.Set(key, UI.Feel.Default(key))
+    sim.Run(1)
+    assert face("Elwynn Forest") == (22, "OUTLINE")
     # Zoomed in on one zone's heart: nothing to click.
     G.Over(32.6, 49.9)
     sim.Run(0.3)
@@ -299,7 +380,7 @@ def test_inspector():
     assert lines == [
         ("title", gold + "Elwynn Forest|r"),
         ("title", white + "Crystal Lake|r" + SEP + grey + "48.5, 63.7|r"),
-        ("title", grey + "Level|r |cff40c0401-10|r" + SEP + white + "185 yd|r " + grey + "E of you|r"),
+        ("title", grey + "Level|r |cffffd1001-10|r" + SEP + white + "185 yd|r " + grey + "E of you|r"),
         ("title", grey + "Quest|r |cffffd100Gold Dust Exchange|r " + grey + "7|r"),
         ("title", grey + "Graveyard|r " + white + "Goldshire|r" + SEP + grey + "310 yd W|r"),  # (M4.1's places)
         ("divider", None), ("button", "Waypoint here")]
@@ -315,8 +396,8 @@ def test_inspector():
     assert menu(34.95, 49.75)[2][1].endswith(white + "1,600 yd|r " + grey + "E of you|r")
     assert menu(31.9, 49.7)[2][1].endswith(white + "40 yd|r " + grey + "NW of you|r")
     assert menu(31.95, 49.75)[2][1].endswith(grey + "You're here|r")
-    # Westfall, its levels above yours (8): red.
-    assert menu(29.0, 50.5)[2][1].startswith(grey + "Level|r |cffff60409-18|r")
+    # Westfall, its lowest level one over yours (8): yellow, as a quest of that level (orange from 3 over, red from 5).
+    assert menu(29.0, 50.5)[2][1].startswith(grey + "Level|r |cffffd1009-18|r")
     # Waypoint here: the game's waypoint at the spot (the waypoint Command, Game's handler).
     menu(32.5, 49.6)
     sub(sim.menu, "Waypoint here").onSelect()
