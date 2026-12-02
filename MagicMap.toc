@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: MagicMap
 ## Notes: For WoW Forever. Your minimap, zooming out to the whole world on the game's own minimap terrain, with Blizzard's blips on it. Press M for a big map; choose what it replaces in Settings.
-## Version: 3.3.0
+## Version: 3.4.2
 ## X-License: GPL-3.0-only
 ## Category: Map & Minimap
 ## IconTexture: Interface\Icons\INV_Misc_Map_01
@@ -105,6 +105,7 @@ game\commands\way.lua
 game\commands\tracking.lua
 game\commands\run.lua
 game\commands\button.lua
+game\commands\buttons.lua
 
 # Game: observation parts (Game.Part)
 game\parts\You.lua
@@ -137,7 +138,6 @@ ui\Window.lua
 ui\Popup.lua
 ui\Feel.lua
 ui\Chrome.lua
-ui\Under.lua
 ui\Engine.lua
 ui\Motion.lua
 ui\Replace.lua

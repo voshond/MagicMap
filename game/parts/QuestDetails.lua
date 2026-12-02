@@ -1,7 +1,7 @@
 -- obs.questdetails (types/observation.lua MM.ObsQuestDetails), on change: the details of the quest UI asked for (the
 -- questdetails Command: Game.detailsQuest) as Blizzard's quest log shows them (QuestMapFrame_ShowQuestDetails,
 -- QuestInfo.lua): its text and objectives, its rewards (what you choose from, what you get, money, experience), and
--- what you may do (abandon, share, track). Read only while the big map is up (Game.bigShown, as game/parts/QuestLog.lua),
+-- what you may do (abandon, share, track). Read only while the big map is up (Game.shownBig, as game/parts/QuestLog.lua),
 -- a quest being asked for, on the frame it's asked and again 1 s after a burst of the log's events (or at once after
 -- a watch changed). The client reads a quest's rewards and text through its selection (C_QuestLog.SetSelectedQuest):
 -- Game.WithSelectedQuest selects it for a call and puts the one before back. A read that finds nothing new hands the
@@ -118,7 +118,7 @@ end
 Game.SameRead = Same
 
 Game.Part("questdetails", function()
-	local big = Game.bigShown == true
+	local big = Game.shownBig == true
 	if big and not wasBig then dirty = true end
 	wasBig = big
 	if not big then return last end
