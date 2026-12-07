@@ -17,8 +17,8 @@ local DEFAULTS = { layers = {}, minimap = "ours", shown = true, zoom = 384, foll
 -- The small map's default zoom (the reset button, the idle return, every load): with Blizzard's Minimap's zooms over
 -- it (obs.minimap.steps), the one chosen on the Default zoom slider ("zoom.default": its index, widest 1; by default
 -- its widest, as Blizzard's own starts, so its blips (tracking) reach as far as they can), no closer than the map
--- goes; else DEFAULTS.zoom. Only Blizzard's zooms: its blips and their tooltips show at each. While a small building's
--- auto-zoom holds the map in (ui/Interiors.lua), that.
+-- goes; before they're first known, DEFAULTS.zoom. Only Blizzard's zooms: its blips and their tooltips show at each.
+-- While a small building's auto-zoom holds the map in (ui/Interiors.lua), that.
 local function Reachable(s)
 	local n = 0
 	for i = 1, #s do
@@ -26,21 +26,56 @@ local function Reachable(s)
 	end
 	return n
 end
--- Blizzard's zooms the map reaches, how many, the default's index and the chosen one's (nil: not known yet).
-function UI.DefaultZoomIndex()
+-- Blizzard's zooms as last known, and the view's shorter side then. obs.minimap.steps is there only while its overlay
+-- could show: not over a zone change's frame or two (its radius isn't one of its zooms'), while a path's line is
+-- drawn, or while the map shows one you aren't on. Meanwhile the default is still one of them, at the window's size
+-- now (a zoom scales with it: ui/BigMap.lua's resize), not DEFAULTS.zoom: the idle return flew to that, and back to
+-- the real one 3 s later.
+local known, held, side = {}, {}, nil
+local function Zooms()
 	local mm = Model.minimap
 	local s = mm and mm.steps
-	if not s or UI.BigMap.big then return nil end
+	local w, h = Window.Size()
+	local now = math.min(w, h)
+	if s then
+		if now > 0 then
+			for i = 1, #s do known[i] = s[i] end
+			side = now
+		end
+		return s
+	end
+	if not side or now <= 0 then return nil end
+	for i = 1, #known do held[i] = known[i] * now / side end -- /: never 0 (side > 0: kept only then)
+	return held
+end
+-- Blizzard's zooms the map reaches, how many, the default's index and the chosen one's (nil: not known yet).
+local index -- the default's, as last known
+function UI.DefaultZoomIndex()
+	if UI.BigMap.big then return nil end
+	local s = Zooms()
+	if not s then return nil end
 	local n = Reachable(s)
 	if n == 0 then return nil end
 	local auto = 1
 	local t = UI.saved and UI.saved.feel -- (saved, not Feel.Get: the setting's default is this auto)
 	local chosen = t and t["zoom.default"] or auto
 	if type(chosen) ~= "number" or chosen < 1 then chosen = auto end -- (0: the old Auto)
-	return math.min(chosen, n), s, n, auto
+	index = math.min(chosen, n)
+	UI.saved.zoomStep = index
+	return index, s, n, auto
+end
+-- In an instance, where Blizzard's own Minimap shows in place of the map (ui/Motion.lua), its default zoom: the same
+-- one of its six as the small map's default (as Blizzard's keeps its zoom going in). The last known on the big map
+-- and after a /reload in there (saved: nothing says Blizzard's zooms in an instance); never known, the slider's
+-- own fallback.
+function UI.InstanceDefault()
+	return UI.DefaultZoomIndex() or index or 5
 end
 function UI.DefaultZoom()
-	if not UI.BigMap.big and UI.Interiors.Holding() then return UI.Motion.MAX_ZOOM end
+	-- The big map's own: the zoom it opened at (ui/BigMap.lua), so its reset arrow shows once you zoom or pan it and
+	-- goes back to how it opened, not to a zoom of the small map's.
+	if UI.BigMap.big then return UI.BigMap.zoom or Camera.cam.zoom end
+	if UI.Interiors.Holding() then return UI.Motion.MAX_ZOOM end
 	local i, s = UI.DefaultZoomIndex()
 	if i then return s[i] end
 	return DEFAULTS.zoom
@@ -94,6 +129,9 @@ function view.diag()
 	return { map = Window.State(), layers = Engine.State() }
 end
 
+-- For /mm pins (game/AddonPins.lua): ours at the cursor and in view. Game adds other addons' icons; never acts on it.
+function view.pins() return UI.Pins.Report() end
+
 function UI.View() return view end
 
 -- Focus.off's layers changed: any of TARGETED on or off unlike `off` says.
@@ -120,10 +158,11 @@ function UI.Print(msg) print("|cffffd100MagicMap|r: " .. msg) end
 
 -- After a load, the map held at the default zoom (UI.DefaultZoom: Blizzard's zooms' once known, guessed at first and
 -- the window's saved size, applied a frame or two late, rescaling the zoom) till it's stood there SETTLED frames,
--- or you zoom (Motion.zooms), or the map's grown, or SETTLE_MAX s pass. settle: { zooms, still, at }, or nil.
+-- or you zoom (Motion.zooms), or the map's grown, or SETTLE_MAX s pass (not counting those in an instance, whose
+-- Minimap stands for the map). settle: { zooms, still, at }, or nil.
 local SETTLED, SETTLE_MAX = 30, 10
 local settle
-local OPTIONAL = { window = "table", bigWindow = "table", inst = "number", center = "table", clusterTune = "table", replace = "table", welcome = "boolean",
+local OPTIONAL = { window = "table", bigWindow = "table", inst = "number", center = "table", clusterTune = "table", replace = "table", welcome = "boolean", zoomStep = "number",
 	tracked = "table", path = "table", feel = "table", feelPage = "string", questCollapsed = "table" } -- types/saved.lua MM.SavedUI
 Command({ kind = "load", owner = "UI", spec = { version = 1, defaults = DEFAULTS, optional = OPTIONAL }, fn = function(s, fresh)
 	saved = s
@@ -136,6 +175,7 @@ Command({ kind = "load", owner = "UI", spec = { version = 1, defaults = DEFAULTS
 	end
 	UI.Feel.Loaded() -- (the saved looks reach what read them at load: the line, the areas)
 	live = UI.Feel.Get("zoom.default")
+	index = s.zoomStep and math.max(1, math.min(6, math.floor(s.zoomStep))) or nil
 	UI.Replace.Load(s, fresh)
 	-- Every login and /reload starts at the default zoom (not the last session's: zoomed off Blizzard's zooms its
 	-- blips stay hidden). Its zooms aren't known yet: the default's stand-in till they are.
@@ -195,12 +235,15 @@ Runtime.Step("ui", "ui: view", function()
 	view.minimap, view.inst, view.button = mode, Camera.inst or 0, saved.button
 	view.trackedOnly = (UI.TrackedOnly())
 	view.pathing = UI.Path and UI.Path.pathed or false -- (Path to's line laid out this frame or the last; Track's leaves the blips)
+	local mz = UI.Motion.InstanceZoom() - 1 -- (Blizzard's Minimap's zoom in an instance: from 0)
+	if mz ~= view.minimapZoom then view.minimapZoom, view.frame = mz, Runtime.frames end
 	view.keep = UI.Resources.Keep() -- (the tracker Game keeps on: ui/Resources.lua, game/Keep.lua)
 	replace.minimap, replace.worldmap, replace.questlog = rmin, rworld, rlog -- (Game: M is ours only while worldmap, L while questlog; ui/Replace.lua)
 	if UI.Sockets.Update(view) then view.frame = Runtime.frames end -- (the world socket, an addon's layer)
 	local cam = Camera.cam
 	if settle then
 		local z = UI.DefaultZoom()
+		if Window.Blank() then settle.at = GetTime() end -- (an instance: Blizzard's zooms aren't known till you're out)
 		if UI.Motion.zooms ~= settle.zooms or BigMap.big or GetTime() - settle.at > SETTLE_MAX then
 			settle = nil
 		elseif math.abs(cam.zoom - z) > 0.01 then

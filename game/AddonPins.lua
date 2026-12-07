@@ -9,9 +9,8 @@
 -- flagged for continents come; pins for their own zone map alone (Questie's -1, its route lines), frames
 -- bigger than pins, and Questie's "?" or "!" where our quests or offers layer shows the same are never
 -- borrowed, nor, with only tracked quests on the map (View.trackedOnly), an untracked quest's icons
--- (Questie's hideUntrackedQuestsMapIcons rule). Hovering a hosted Questie icon, its tooltip lists the
--- icons we host near it (QuestieTip): Questie's own looks only at Blizzard's world map's pins.
--- A Questie log is thousands of pins, so borrowing, giving back and re-placing at a new zoom
+-- (Questie's hideUntrackedQuestsMapIcons rule). A Questie icon's tooltip lists the icons on our map while
+-- it's hosted (Entered), not those on Blizzard's. A Questie log is thousands of pins, so borrowing, giving back and re-placing at a new zoom
 -- are jobs (NEWS_MS a frame with something to show soon, else JOB_MS; 2400 SetPoints are ~0.7 ms
 -- in the client), each kind on one Runtime.Worker made at load (the regular pass runs every second the
 -- map is shown: a job made for each would be a coroutine, a closure and a handle of garbage a second),
@@ -41,7 +40,7 @@ local OUTDOOR_WIDEST = 466 + 2 / 3 -- yd across the Minimap's view at zoom 0 out
 local NONE = {}
 
 local copies, hooks = {}, {} -- { lib, tag (the renamed part: "Questie") }; lib -> { [method] = the function hooked }
-local hosted, seen = {}, {} -- icon -> { home, points, shown, level, fixed, socket, inst, col, row }
+local hosted, seen = {}, {} -- icon -> { home, points, shown, level, fixed, socket, inst, col, row, key (its addon's), enter, lib (Entered's) }
 local on, turnIns, offers = {}, {}, {} -- the pass's addon layers on: "addon:<key>" -> true; quests whose turn-in
 -- we show; quests to pick up we show
 local socket, inst, zoom -- where they're hosted: the holder on the socket's frame, instance and zoom
@@ -155,49 +154,61 @@ local function SetLevel(icon, level, fixed)
 	if fixed then icon:SetFixedFrameLevel(true) end
 end
 
--- Questie's tooltip for a hovered world icon lists the icons near it among the pins on Blizzard's world map
--- (MapIconTooltip.lua: worldmapProvider:GetMap():EnumeratePinsByTemplate): those are the map it showed last, your zone,
--- so one we host anywhere else listed nothing and showed no tooltip. Hovering one of ours, its tooltip again with the
--- icons we host near it given (ShowOnTooltip's icons: listed wherever they are), as its own cluster rule picks them on
--- Blizzard's map: the same area, within CLUSTER of it (its maps' percent). Icons without Questie's fields left be.
-local CLUSTER = 1 -- MapIconTooltip.lua's maxDistCluster on a zone map
-local hooked = setmetatable({}, { __mode = "k" }) -- icons whose OnEnter we hooked (once: a hook stays)
-local function QuestieTip(icon)
-	if not hosted[icon] or type(rawget(icon, "data")) ~= "table" or not (icon.x and icon.y and icon.AreaID) then return end
-	local loader = QuestieLoader
-	local tip = loader and loader.ImportModule and loader:ImportModule("MapIconTooltip")
-	if not (tip and tip.ShowOnTooltip) then return end
-	local near = {}
-	for other in pairs(hosted) do
-		if other.AreaID == icon.AreaID and other.x and other.y and type(rawget(other, "data")) == "table"
-			and math.max(math.abs(other.x - icon.x), math.abs(other.y - icon.y)) < CLUSTER then
-			near[#near + 1] = other
-		end
+-- Questie fills an icon's tooltip from the icons its library has pinned on Blizzard's world map, whichever map that
+-- frame is on, shown or not: the hovered one's quest, and those clustered round it. Hosted on our map an icon needn't
+-- be on that map (Blizzard's stays on the zone it last showed: an icon in the next zone over, a far one on the big
+-- map), and its tooltip then came up empty. So a hosted Questie icon's OnEnter is ours round its own (rec.enter): for
+-- the length of that call its library's world map is a stand-in that lists every icon the library has, wherever
+-- Blizzard's map is. Given back, the icon's own OnEnter again. (Only that call: the library places its pins through
+-- the same map.)
+local standLib, standReal -- the library whose icons the stand-in lists, and the map it stands in for (for the call)
+local standPin = {} -- the pin it hands out, one icon at a time
+local standMap = setmetatable({}, { __index = function(_, k) return standReal and standReal[k] end })
+function standMap:EnumeratePinsByTemplate()
+	local pins, icon = standLib.worldmapPins, nil
+	return function()
+		repeat icon = next(pins, icon) until icon == nil or rawget(icon, "data") ~= nil
+		if icon == nil then return nil end
+		standPin.icon = icon
+		return standPin
 	end
-	GameTooltip:Hide() -- (its own pass just now: shown, it would refuse another for 0.05 s)
-	tip.ShowOnTooltip(icon, GameTooltip, icon, near)
 end
-local OnEnter = Runtime.Wrap("game.addon pins: questie tip", QuestieTip)
+local function Stand() return standMap end
+local function Entered(self, ...)
+	local rec = hosted[self]
+	if not (rec and rec.enter) then return end
+	local provider = rec.lib.worldmapProvider
+	if type(provider) ~= "table" or type(provider.GetMap) ~= "function" then return rec.enter(self, ...) end
+	local own = rawget(provider, "GetMap") -- (nil: inherited, and so again after)
+	standLib, standReal = rec.lib, provider:GetMap()
+	provider.GetMap = Stand
+	local ok, err = pcall(rec.enter, self, ...)
+	provider.GetMap = own
+	standLib, standReal = nil, nil
+	if not ok then error(err, 0) end
+end
 
-local function Claim(icon, level)
+local function Claim(icon, level, copy, ref)
 	local rec = { home = icon:GetParent(), points = {}, shown = icon:IsShown(), level = icon:GetFrameLevel(),
-		fixed = icon:HasFixedFrameLevel(), socket = socket, inst = inst }
+		fixed = icon:HasFixedFrameLevel(), socket = socket, inst = inst, key = Key(copy, ref) }
 	for i = 1, icon:GetNumPoints() do rec.points[i] = { icon:GetPoint(i) } end
 	icon:SetParent(socket)
 	SetLevel(icon, level, rec.fixed)
 	icon:ClearAllPoints()
 	icon:Show() -- as the library does when it places one
-	hosted[icon] = rec
-	if not hooked[icon] and icon.HookScript then
-		hooked[icon] = true
-		icon:HookScript("OnEnter", OnEnter)
+	local enter = copy.tag == "Questie" and icon:GetScript("OnEnter")
+	if enter and enter ~= Entered then
+		rec.enter, rec.lib = enter, copy.lib
+		icon:SetScript("OnEnter", Entered)
 	end
+	hosted[icon] = rec
 	return rec
 end
 
 -- Where it was; one the library has placed since is the library's, but its level is still ours.
 local function Restore(icon, rec)
 	hosted[icon] = nil
+	if rec.enter and icon:GetScript("OnEnter") == Entered then icon:SetScript("OnEnter", rec.enter) end
 	if icon:GetParent() == rec.socket then
 		icon:SetParent(rec.home)
 		icon:ClearAllPoints()
@@ -310,7 +321,7 @@ local function Sync()
 						if rec and icon:GetParent() ~= socket then Restore(icon, rec); rec = nil end -- the library took it back
 						if rec or (icon:GetWidth() <= MAX_SIZE and icon:GetHeight() <= MAX_SIZE) then
 							seen[icon] = true
-							rec = rec or Claim(icon, level)
+							rec = rec or Claim(icon, level, copy, ref)
 							if icon:GetFrameLevel() ~= level then SetLevel(icon, level, rec.fixed) end -- (the window raised)
 							local col, row = Atlas.WorldToTile(data.y, data.x) -- (HBD's x is west, y north)
 							if col ~= rec.col or row ~= rec.row then
@@ -550,48 +561,21 @@ function Game.MinimapPinsHome()
 	if InCombatLockdown() then owed = true else Home() end
 end
 
--- /mm hover: in 3 s (time to point at a pin), what has the mouse and every borrowed pin under the cursor, with what
--- decides whether it can take it (shown, mouse flags, strata, level, its parent's rect).
+-- A frame in words for /mm worldpins: its name, strata/level, shown, mouse flags and rect.
 local function Describe(f)
 	local l, b, w, h = f:GetRect()
 	return string.format("%s %s/%d shown %s mouse %s/%s rect %s", f:GetDebugName(), f:GetFrameStrata(), f:GetFrameLevel(),
 		tostring(f:IsVisible()), tostring(f:IsMouseClickEnabled()), tostring(f:IsMouseMotionEnabled()),
 		l and string.format("%.0f,%.0f %.0fx%.0f", l, b, w, h) or "none")
 end
-Game.Slash("hover", "in 3 s: what has the mouse, and the borrowed pins under the cursor", function()
-	Game.Print("hover: point at a pin; reading in 3 s")
-	Runtime.After(3, "game.addon pins: hover", function()
-		local foci = GetMouseFoci()
-		Game.Print(string.format("hover: %d with the mouse", #foci))
-		for _, f in ipairs(foci) do Game.Print("  focus " .. Describe(f)) end
-		local n = 0
-		for icon in pairs(hosted) do
-			if icon:IsMouseOver() then
-				n = n + 1
-				Game.Print("  pin " .. Describe(icon))
-				local p = icon:GetParent()
-				while p and p ~= UIParent do
-					Game.Print("    in " .. Describe(p) .. (p.GetClipsChildren and p:GetClipsChildren() and " clips" or ""))
-					p = p:GetParent()
-				end
-			end
-		end
-		Game.Print(string.format("hover: %d borrowed pins under the cursor (%d borrowed)", n, (function()
-			local c = 0
-			for _ in pairs(hosted) do c = c + 1 end
-			return c
-		end)()))
-	end)
-end)
-
--- /mm pins: the world pins as they stand: borrowing or not and why, the holder and every frame up from it (alpha,
+-- /mm worldpins: the world pins as they stand: borrowing or not and why, the holder and every frame up from it (alpha,
 -- strata, level, rect: what can hide them all), how many are borrowed, shown and within the map's view, a few of them,
 -- and the library's own count on this map.
-Game.Slash("pins", "other addons' world pins: borrowed, shown, and what could hide them", function()
-	Game.Print(("pins: open %s, Blizzard's world map shown %s, job %s, dirty %s, zoom %s, instance %s"):format(
+Game.Slash("worldpins", "other addons' world pins: borrowed, shown, and what could hide them", function()
+	Game.Print(("worldpins: open %s, Blizzard's world map shown %s, job %s, dirty %s, zoom %s, instance %s"):format(
 		tostring(open), tostring(WorldMapFrame:IsShown()), job and (job.kind .. (Running() and " running" or " done")) or "none",
 		tostring(dirty), tostring(zoom), tostring(inst)))
-	if not socket then Game.Print("pins: no world socket yet"); return end
+	if not socket then Game.Print("worldpins: no world socket yet"); return end
 	local f = socket
 	while f and f ~= UIParent do
 		Game.Print(("  %s alpha %.2f/%.2f%s"):format(Describe(f), f:GetAlpha(), f:GetEffectiveAlpha(),
@@ -614,7 +598,7 @@ Game.Slash("pins", "other addons' world pins: borrowed, shown, and what could hi
 			end
 		end
 	end
-	Game.Print(("pins: %d borrowed, %d still on our holder, %d shown, %d of those within the map's view"):format(n, mine,
+	Game.Print(("worldpins: %d borrowed, %d still on our holder, %d shown, %d of those within the map's view"):format(n, mine,
 		shown, inside))
 	for _, icon in ipairs(samples) do
 		Game.Print(("  pin %s alpha %.2f/%.2f"):format(Describe(icon), icon:GetAlpha(), icon:GetEffectiveAlpha()))
@@ -625,12 +609,142 @@ Game.Slash("pins", "other addons' world pins: borrowed, shown, and what could hi
 			total = total + 1
 			if data.instanceID == inst then here = here + 1 end
 		end
-		Game.Print(("pins: %s's library: %d world pins, %d on this map"):format(copy.tag ~= "" and copy.tag or "shared",
+		Game.Print(("worldpins: %s's library: %d world pins, %d on this map"):format(copy.tag ~= "" and copy.tag or "shared",
 			total, here))
 	end
 end)
 
+-- /mm pins --------------------------------------------------------------------------------
+
+-- What's at the cursor on the map, in chat and in a mark (state.pins: docs/telemetry.md, read by tools/telemetry.py
+-- after a /reload): for a pin that can't be hovered or clicked, or two that overlap. UI's part (View.pins: ours under
+-- the cursor, the one hovered, why none hovers, each of ours shown and the layer of ours over it) and, here, what
+-- only Game sees: the frame that has the mouse, the borrowed icons whose box holds the cursor (shown and
+-- mouse-enabled, one takes the mouse from every pin of ours under it), and how many of ours in view touch one or lie
+-- under one at their centre.
+local report -- View.pins, as the last apply read it (types/view.lua: Game reads View only there)
+local EXAMPLES = 8 -- of each list, kept in the mark and said
+
+local function Round(v) return math.floor(v + 0.5) end
+-- A borrowed icon in words: its addon, and for Questie's its kind, quest and name.
+local function Words(icon, rec)
+	local d = rawget(icon, "data")
+	local s = rec.key or "?"
+	if type(d) == "table" then
+		local kind, id, name = rawget(d, "Type"), rawget(d, "Id"), rawget(d, "Name")
+		if type(kind) == "string" then s = s .. " " .. kind end
+		if type(id) == "number" then s = s .. " " .. id end
+		if type(name) == "string" then s = s .. ' "' .. name .. '"' end
+	end
+	return s
+end
+-- Whether it takes the mouse: seen (alpha doesn't count: see-through, it still does) and mouse-enabled.
+local function Takes(icon)
+	return icon:IsVisible() and (icon:IsMouseEnabled() or icon:IsMouseMotionEnabled()) and true or false
+end
+-- The frame the client says has the mouse, in words; nil: it doesn't say.
+local function Focus(ui)
+	local f = GetMouseFoci and GetMouseFoci()[1]
+	if not f then return nil end
+	if hosted[f] then return Words(f, hosted[f]) .. " (another addon's icon)" end
+	if f == Minimap then return "Blizzard's blips' overlay" .. (Game.minimap.blip and ", a blip under the cursor" or "") end
+	if f == WorldFrame then return "the world (nothing of the UI)" end
+	if not ui.gate then return "the map" end
+	return (f.IsForbidden and f:IsForbidden()) and "a frame addons may not read" or tostring(f:GetDebugName())
+end
+-- A count by name as words, most first: "Questie 5, TomTom 1".
+local function Counts(by)
+	local names = {}
+	for name in pairs(by) do names[#names + 1] = name end
+	table.sort(names, function(a, b) return by[a] > by[b] or by[a] == by[b] and a < b end)
+	for i, name in ipairs(names) do names[i] = name .. " " .. by[name] end
+	return table.concat(names, ", ")
+end
+local function Listed(list, max)
+	local out = {}
+	for i = 1, math.min(#list, max) do out[i] = list[i] end
+	if #list > max then out[#out + 1] = "and " .. (#list - max) .. " more" end
+	return table.concat(out, "; ")
+end
+
+Game.Slash("pins", "what's at the cursor on the map: our pins, other addons' icons, which has the mouse (saved as a mark)", function()
+	local ui = report and report()
+	if not ui then return Game.Say("pins: the map isn't shown") end
+	local z = ui.zoom
+	-- The borrowed icons in view, each its box on the view (px from its top left), and those at the cursor.
+	local near, theirs, addons, total = {}, {}, {}, 0
+	for icon, rec in pairs(hosted) do
+		if open and rec.socket == socket and rec.col and icon:GetParent() == socket then
+			local hw, hh = icon:GetWidth() * icon:GetScale() / 2, icon:GetHeight() * icon:GetScale() / 2
+			local x, y = (rec.col - ui.cx) * z + ui.w / 2, (rec.row - ui.cy) * z + ui.h / 2
+			if x + hw >= 0 and x - hw <= ui.w and y + hh >= 0 and y - hh <= ui.h then
+				local takes = Takes(icon)
+				total = total + 1
+				addons[rec.key or "?"] = (addons[rec.key or "?"] or 0) + 1
+				if takes then near[#near + 1] = { x = x, y = y, hw = hw, hh = hh, key = rec.key or "?" } end
+				if math.abs(x - ui.x) <= hw and math.abs(y - ui.y) <= hh then
+					theirs[#theirs + 1] = ("%s %d px, level %d%s"):format(Words(icon, rec), Round(hw * 2), icon:GetFrameLevel(),
+						takes and ", takes the mouse" or ", doesn't take the mouse")
+				end
+			end
+		end
+	end
+	table.sort(theirs)
+	-- Ours: at the cursor, and of those in view how many another of ours or a borrowed icon is over.
+	local ours, hov = {}, ui.hovered
+	for _, p in ipairs(ui.under) do
+		ours[#ours + 1] = ("%s %s %d px, %d px off%s"):format(p.layer, p.name and '"' .. p.name .. '"' or p.key, Round(p.size), Round(p.off),
+			hov and hov.layer == p.layer and hov.key == p.key and " [hovered]" or "")
+	end
+	local seen, layers, own, ownBy, touch, under, underBy, examples = 0, {}, 0, {}, 0, 0, {}, {}
+	for _, p in ipairs(ui.pins) do
+		if p.seen then
+			seen = seen + 1
+			layers[p.layer] = (layers[p.layer] or 0) + 1
+			if p.by then
+				own = own + 1
+				local pair = p.layer .. " under " .. p.by
+				ownBy[pair] = (ownBy[pair] or 0) + 1
+			end
+			local r, touched, covered = p.size / 2, false, nil
+			for _, n in ipairs(near) do
+				local dx, dy = math.abs(n.x - p.x), math.abs(n.y - p.y)
+				if dx < n.hw + r and dy < n.hh + r then touched = true end
+				if dx <= n.hw and dy <= n.hh then covered = n.key; break end
+			end
+			if touched or covered then touch = touch + 1 end
+			if covered then
+				under = under + 1
+				underBy[covered] = (underBy[covered] or 0) + 1
+				examples[#examples + 1] = p.layer .. " " .. (p.name and '"' .. p.name .. '"' or p.key)
+			end
+		end
+	end
+	local focus = Focus(ui)
+	local said = {
+		("pins at the cursor (map %d, %.2f %.2f, zoom %d):"):format(ui.inst, ui.col, ui.row, Round(z)),
+		"  has the mouse: " .. (focus or (ui.gate and "not the map" or "the map")),
+	}
+	if ui.gate then said[#said + 1] = "  ours don't hover: " .. ui.gate end
+	if ui.popup then said[#said + 1] = "  a popup is open: no tooltip till it closes" end
+	said[#said + 1] = "  ours here: " .. (#ours > 0 and Listed(ours, EXAMPLES) or "none")
+	said[#said + 1] = "  other addons' here: " .. (#theirs > 0 and Listed(theirs, EXAMPLES)
+		or open and "none" or "none on the map (zoomed out too far for them, Blizzard's map open, or none to show)")
+	if open and zoom ~= z then said[#said + 1] = "  theirs are see-through while the zoom moves, and still take the mouse" end
+	said[#said + 1] = ("  in view: %d of ours%s, %d of other addons'%s"):format(seen, seen > 0 and " (" .. Counts(layers) .. ")" or "",
+		total, total > 0 and " (" .. Counts(addons) .. ")" or "")
+	said[#said + 1] = ("  of ours in view: %d under another of ours at its centre%s; %d touch an addon's icon, %d under one at its centre%s"):format(
+		own, own > 0 and " (" .. Counts(ownBy) .. ")" or "", touch, under, under > 0 and " (" .. Counts(underBy) .. ")" or "")
+	if under > 0 then said[#said + 1] = "  under an addon's: " .. Listed(examples, EXAMPLES) end
+	Game.Say(said[1])
+	for i = 2, #said do print(said[i]) end
+	Game.Mark("pins", { pins = { said = said, inst = ui.inst, col = ui.col, row = ui.row, zoom = z, focus = focus, gate = ui.gate,
+		ours = ours, theirs = theirs, seen = seen, borrowed = total, own = own, touch = touch, under = under } })
+	print("  marked: /reload writes it for tools/telemetry.py")
+end)
+
 Game.Apply("addon pins", function(view)
+	report = view.pins
 	WorldPins(view)
 	MinimapPins(view)
 end)

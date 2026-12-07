@@ -32,6 +32,9 @@ Game.Part("minimap", function()
 	minimap.mouse, minimap.blip = m.mouse == true, m.blip == true
 	minimap.names = m.blip and m.names or nil
 	minimap.marks = minimap.names and m.marks or nil
+	minimap.hover = m.blip and m.hover or nil
+	minimap.text = nil
+	if m.blip and not minimap.names then minimap.text = m.text end -- (handed on untested: a secret value)
 	minimap.overlaid = m.engaged and m.overlaid == true or nil
 	minimap.instance = m.engaged and m.instance == true or nil
 	minimap.steps = m.engaged and m.stepsOn and m.steps or nil
