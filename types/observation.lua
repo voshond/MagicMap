@@ -203,6 +203,11 @@
 ---                           draws them (ui/BlipTip.lua). nil: none, or Blizzard's own tooltip shows (a name it keeps secret)
 ---@field marks? string[]      beside names, each one's arrow if the blip is above or below you (the client's texture
 ---                           escape, as it wrote it), "" if not
+---@field hover? integer       a blip under the cursor: counts one each time the cursor comes onto another (its names changed;
+---                           a secret one: the cursor come onto it, or moved a blip's width). UI keeps its name on the
+---                           map from there (ui/BlipNames.lua). nil: none under it
+---@field text? string         with hover, for a blip whose name the client keeps secret: what its tooltip says, as the
+---                           client gave it (a secret value: only ever handed to a FontString's SetText); nil: names has it
 ---@field overlaid? boolean    the overlay is seen (half faded in or more): its arrow is yours, UI's hides
 ---@field blip? boolean        a blip of the overlay's is under the cursor, its tooltip Blizzard's: UI's hovers give way
 

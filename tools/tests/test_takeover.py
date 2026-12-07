@@ -9,7 +9,7 @@ Tooltips: replays/R-G7.lua; combat: replays/R-K2.lua."""
 import math
 
 from test_addon import boot, errors
-from sim import TEST_UI
+from sim import TEST_UI, put_blips
 from fixtures import lua_tools
 
 ICON = "Interface\\Icons\\INV_Misc_Map_01"
@@ -364,6 +364,84 @@ def test_blip_above_or_below():
               and "arrow" in str(sim.state[r].texture)]
     assert len(badges) == 1, lines
     assert not errors(sim, ns), errors(sim, ns)
+
+
+def test_blip_names_kept():
+    """A blip's name stays on the map once pointed at (ui/BlipNames.lua): under where the cursor was, one a hover; a
+    secret name's text handed on as the client's tooltip gave it; pointing at it again is the same name; gone when
+    you've been to it and left, when you're far from it, and with the setting off."""
+    L, sim, ns = boot("MagicMap2DB = { UI = { _v = 1, shown = true, follow = true, cluster = false,"
+                      " window = { left = 20, top = 300, w = 360, h = 150 } } }")
+    put_blips(L, sim, ns, [("Peacebloom", 40, 0), ("Copper Vein", 40, 0), ("Mailbox", -40, 0)])
+    sim.Run(3)
+    m, UI = ns.Game.minimap, ns.UI
+    view, cam, labels = UI.Window.view, UI.Camera.cam, UI.BlipNames.labels
+    assert m.engaged and m.overlaid
+    UI.Feel.Set("motion.idle", False)
+    w, h = UI.Window.Size()
+    px = cam.zoom / ns.Atlas.TILE_YARDS  # a yard on the view
+    start = sim.player.col
+
+    def point(yards, dx=0):
+        sim.MoveCursorTo(view, 0.5 + (yards * px + dx) / w, 0.5)
+        sim.Run(0.2)
+
+    def off():
+        sim.MoveCursorTo(view, 0.5, 0.1)
+        sim.Run(0.2)
+
+    def text(i):
+        return sim.state[labels[i].fs].text
+
+    def east(i):  # a name's yards east of where you started
+        return (labels[i].col - start) * ns.Atlas.TILE_YARDS
+
+    point(40, -2)
+    assert len(labels) == 1 and text(1) == "Peacebloom\nCopper Vein" and labels[1].fs.IsVisible(labels[1].fs)
+    assert abs(east(1) * px - (40 * px - 2)) < 0.5 and abs(labels[1].row - sim.player.row) * cam.zoom < 1
+    point(40, 4)  # still on it: the middle of where the cursor went
+    assert len(labels) == 1 and abs(east(1) * px - (40 * px + 1)) < 0.5
+    off()
+    assert len(labels) == 1 and labels[1].fs.IsVisible(labels[1].fs)  # kept with the cursor off it
+    point(40, 3)  # that blip again: the same name, not another
+    assert len(labels) == 1
+    point(40, -3)
+    off()
+
+    # One the client keeps secret (its data, and our tooltip's lines): what its tooltip says, handed on as given.
+    L.execute("""local get = C_TooltipInfo.GetMinimapMouseover
+        C_TooltipInfo.GetMinimapMouseover = function()
+            local data = get()
+            if data then data.lines = GetUnitSpeed("player") end -- (a secret value)
+            return data
+        end""")
+    m.scan = "secret"
+    sim.blip = "Mailbox"  # (the client's own tooltip's text)
+    point(-40)
+    assert len(labels) == 2 and text(2) == "Mailbox" and m.names is None and m.blip
+    off()
+
+    sim.player.col = start + 40 / ns.Atlas.TILE_YARDS  # at the herb, then away: gone (gathered); the other stays
+    sim.Run(0.5)
+    assert len(labels) == 2
+    sim.player.col = start + 80 / ns.Atlas.TILE_YARDS
+    sim.Run(0.5)
+    assert len(labels) == 1 and text(1) == "Mailbox"
+    sim.player.col = start + 300 / ns.Atlas.TILE_YARDS  # far from it: its blip is off the Minimap
+    sim.Run(0.5)
+    assert len(labels) == 0
+
+    sim.player.col = start
+    sim.Run(1)
+    point(-40)
+    assert len(labels) == 1
+    UI.Feel.Set("blips.names", False)
+    sim.Run(0.2)
+    assert len(labels) == 0
+    off()
+    point(-40)
+    assert len(labels) == 0
+    assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
 
 
 def test_engage_fails_loudly():

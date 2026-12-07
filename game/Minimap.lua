@@ -400,6 +400,8 @@ end
 -- tooltip's lines, split at line breaks, their colours dropped) go to UI as m.names (obs.minimap.names), which draws
 -- them our way (ui/BlipTip.lua); one the client keeps secret: Blizzard's own tooltip, as it was. Off a blip, the
 -- tooltip hidden. Game.minimap.mouse / blip go to UI too: our pins hover through it and give way to a blip.
+-- Each blip the cursor comes onto counts one on m.hover (obs.minimap.hover: UI keeps its name on the map, ui/BlipNames.lua);
+-- for one whose name is secret, what the client's tooltip says goes with it as it gave it (m.text: a secret value).
 local names, marks, shown, shownMarks = {}, {}, {}, {}
 -- A blip above or below you: the client's arrow, a texture escape in its name (|T...|t or |A...|a), split off it: the
 -- name alone (what Atlas knows), the escape kept beside it (marks[i], "" for none) for UI to draw.
@@ -439,8 +441,18 @@ local function Done(n)
 	return n > 0 and n or nil
 end
 local scan, lefts -- the hidden tooltip (made the first time the data is secret); its left lines by number
-local function ScanTip()
-	if m.scan == "secret" then return false end -- (once a session: 1.60.1.70938 keeps it from this one too)
+local function Left(i)
+	local fs = lefts[i]
+	if not fs then
+		for _, r in ipairs({ scan:GetRegions() }) do
+			if r:GetName() == "MagicMapBlipScanTextLeft" .. i then fs = r end
+		end
+		lefts[i] = fs
+	end
+	return fs
+end
+-- The hidden tooltip filled for the blip under the cursor.
+local function Scan()
 	if not scan then
 		scan = CreateFrame("GameTooltip", "MagicMapBlipScan", nil, "GameTooltipTemplate")
 		lefts = {}
@@ -448,17 +460,15 @@ local function ScanTip()
 	scan:SetOwner(UIParent, "ANCHOR_NONE")
 	scan:ClearLines()
 	scan:SetMinimapMouseover()
+end
+local function ScanTip()
+	if m.scan == "secret" then return false end -- (once a session: 1.60.1.70938 keeps it from this one too)
+	Scan()
 	local lines = scan:NumLines()
 	if lines == nil or issecretvalue(lines) then m.scan = "secret"; Note(); return false end
 	local n = 0
 	for i = 1, lines do
-		local fs = lefts[i]
-		if not fs then
-			for _, r in ipairs({ scan:GetRegions() }) do
-				if r:GetName() == "MagicMapBlipScanTextLeft" .. i then fs = r end
-			end
-			lefts[i] = fs
-		end
+		local fs = Left(i)
 		local t = fs and fs:GetText()
 		if t ~= nil then
 			if issecretvalue(t) then m.scan = "secret"; Note(); return false end
@@ -467,6 +477,13 @@ local function ScanTip()
 	end
 	if n > 0 and m.scan ~= "read" then m.scan = "read"; Note() end
 	return Done(n)
+end
+-- What the client's tooltip says of the blip under the cursor, as it gave it: its first line, never looked at (a
+-- secret value may only be handed on, to a FontString's SetText).
+local function Kept()
+	Scan()
+	local fs = Left(1)
+	if fs then return (fs:GetText()) end
 end
 local function Names()
 	local data = C_TooltipInfo.GetMinimapMouseover()
@@ -494,6 +511,7 @@ local function Publish(n)
 	shown, shownMarks = {}, {}
 	for i = 1, n do shown[i], shownMarks[i] = names[i], marks[i] end
 	m.names, m.marks = shown, shownMarks
+	m.hover, m.text = (m.hover or 0) + 1, nil
 end
 -- Only while the cursor is on it (m.mouse): its OnUpdate runs every frame, and a mouseover the client still reports
 -- after the cursor left would hold m.blip, which keeps every pin's hover off (ui/Pins.lua).
@@ -504,11 +522,19 @@ local function Focused(f)
 	return f:IsMouseOver()
 end
 -- (m.mouse also from the client's focus: one that took the mouse under a cursor standing still may get no OnEnter.)
+local SPAN = 16 -- px: a blip's box across, about
+local hoverX, hoverY = 0, 0 -- the cursor where a secret blip's hover began
 local BlipTip = Runtime.Wrap("game: overlay tooltip", function()
 	if not m.mouse and m.engaged and Focused(Minimap) then m.mouse = true end
 	local n = nil
 	if m.mouse then n = Names() end
 	if n == false then
+		-- (A secret name can't be compared: another blip is one the cursor moved SPAN to, or came onto.)
+		local x, y = GetCursorPosition()
+		if not m.blip or m.names or math.abs(x - hoverX) > SPAN or math.abs(y - hoverY) > SPAN then
+			hoverX, hoverY = x, y
+			m.hover, m.text = (m.hover or 0) + 1, Kept()
+		end
 		m.blip, m.names = true, nil
 		GameTooltip:SetOwner(UIParent, "ANCHOR_CURSOR")
 		GameTooltip:SetMinimapMouseover()
@@ -517,7 +543,7 @@ local BlipTip = Runtime.Wrap("game: overlay tooltip", function()
 		m.blip = true
 		Publish(n)
 	elseif m.blip then
-		m.blip, m.names = false, nil
+		m.blip, m.names, m.text = false, nil, nil
 		if GameTooltip:GetOwner() == UIParent then GameTooltip:Hide() end
 	end
 end)
