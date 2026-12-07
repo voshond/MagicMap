@@ -4,6 +4,22 @@ Each release's notes, newest first. The zips are on [GitHub](https://github.com/
 
 ## Unreleased
 
+- **Questie's icons show their tooltip wherever they are on the map.** Questie fills an icon's tooltip from the icons
+  on Blizzard's world map, which stays on the zone it last showed, so on MagicMap an icon in another zone (the next
+  one over when zoomed out, a far one on the big map) had none. Now every Questie icon on the map has its tooltip.
+- **`/mm pins` says why a pin won't hover or click.** With the cursor on the spot, it lists MagicMap's pins and
+  other addons' icons there (Questie's by kind and quest), which of them has the mouse, and how many of the map's
+  pins in view sit under another pin or under an addon's icon. It's saved with a mark, for a bug report.
+- **Zooming works in dungeons and raids.** In an instance, where Blizzard's own minimap stands in for the map, the
+  wheel and the zoom buttons now step through its six zooms in order, on the big map too. Before, the wheel could
+  skip about, never reached the two closest zooms, and did nothing on the big map. Going in no longer changes the
+  zoom (it could change twice), and coming out the map is at the zoom you had.
+- **The small map no longer zooms out and back by itself.** Now and then (crossing into a zone, after looking at
+  another continent) the map lost track of Blizzard's minimap zooms for a moment, flew to a stand-in zoom and
+  came back three seconds later. It keeps the default it had.
+- **The big map's reset arrow goes back to how the map opened.** It used to show from the moment the big map
+  opened, and a click sent it to a zoom meant for the small map. Now it shows once you zoom or pan, and a click
+  takes you back to yourself at the zoom the map opened with.
 - **A download half the size.** The repainted map patches carried colour data under their see-through parts, which
   no zip could shrink; it's gone, and the zip is about 13 MB, down from 24. What the patches draw is unchanged.
 - **No more hitch ten seconds after logging in.** MagicMap measured its own memory 10 seconds after every login and
