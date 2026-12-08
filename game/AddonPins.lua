@@ -52,8 +52,37 @@ local workers = {} -- kind -> its Runtime.Worker
 local passLevel, passContinent -- the borrow pass's: the pins' frame level; zoomed out past CONTINENT_ZOOM
 local list, byKey, listDirty = {}, {}, true -- obs.addons, by key
 
+local function SetLevel(icon, level, fixed)
+	if fixed then icon:SetFixedFrameLevel(false) end
+	icon:SetFrameLevel(level)
+	if fixed then icon:SetFixedFrameLevel(true) end
+end
+
+-- A Questie turn-in: over the other pins, so zoomed out a cluster of "!" and objects doesn't bury it.
+local function TurnIn(icon)
+	local d = rawget(icon, "data")
+	return type(d) == "table" and d.Type == "complete"
+end
+local function Level(icon, level) return TurnIn(icon) and level + TURN_IN or level end
+-- On a minimap host of ours, Questie's pins keep their own (fixed) level: a turn-in TURN_IN over it, and back down
+-- once its frame (Questie reuses them) is another icon.
+local lifted = setmetatable({}, { __mode = "k" }) -- icon -> its level before
+local function Lift(icon)
+	local base, up = lifted[icon], TurnIn(icon)
+	if up == (base ~= nil) then return end
+	local fixed = icon:HasFixedFrameLevel()
+	if up then
+		lifted[icon] = icon:GetFrameLevel()
+		SetLevel(icon, lifted[icon] + TURN_IN, fixed)
+	else
+		lifted[icon] = nil
+		SetLevel(icon, base, fixed)
+	end
+end
+local ours -- the minimap hosts (Minimap pins, below)
+
 -- A world pin added or removed: borrow again soon (a pass walking the library's tables stops:
--- they changed under it); a minimap pin: only the list.
+-- they changed under it); a minimap pin: only the list, and one added on a host of ours over the map's layers.
 local function Running(kind) return job and not (job.done or job.cancelled) and (kind == nil or job.kind == kind) end
 local function Stop(kind)
 	if Running(kind) then Runtime.Cancel(job) end
@@ -63,8 +92,12 @@ local World = Runtime.Wrap("game.addon pins: changed", function()
 	Stop("borrow")
 end)
 local Listed = Runtime.Wrap("game.addon pins: minimap", function() listDirty = true end)
+local Added = Runtime.Wrap("game.addon pins: minimap added", function(lib, _, icon)
+	listDirty = true
+	if ours[lib.Minimap] and type(icon) == "table" then Lift(icon) end
+end)
 local METHODS = { AddWorldMapIconWorld = World, AddWorldMapIconMap = World, RemoveWorldMapIcon = World,
-	RemoveAllWorldMapIcons = World, AddMinimapIconWorld = Listed, AddMinimapIconMap = Listed,
+	RemoveAllWorldMapIcons = World, AddMinimapIconWorld = Added, AddMinimapIconMap = Added,
 	RemoveMinimapIcon = Listed, RemoveAllMinimapIcons = Listed }
 
 -- Every copy in LibStub (it has no events: at login, when an addon loads, when our window opens),
@@ -148,12 +181,6 @@ function Game.Addons()
 end
 
 -- World pins ------------------------------------------------------------------------------
-
-local function SetLevel(icon, level, fixed)
-	if fixed then icon:SetFixedFrameLevel(false) end
-	icon:SetFrameLevel(level)
-	if fixed then icon:SetFixedFrameLevel(true) end
-end
 
 -- Questie fills an icon's tooltip from the icons its library has pinned on Blizzard's world map, whichever map that
 -- frame is on, shown or not: the hovered one's quest, and those clustered round it. Hosted on our map an icon needn't
@@ -270,12 +297,6 @@ local function Repeats(icon)
 	local d = rawget(icon, "data")
 	if type(d) ~= "table" then return false end
 	return d.Type == "complete" and turnIns[d.Id] == true or d.Type == "available" and offers[d.Id] == true
-end
-
--- A Questie turn-in: over the other pins, so zoomed out a cluster of "!" and objects doesn't bury it.
-local function Level(icon, level)
-	local d = rawget(icon, "data")
-	return type(d) == "table" and d.Type == "complete" and level + TURN_IN or level
 end
 
 -- One its addon has faded out (Questie's: its texture's alpha 0, which it shows no tooltip for): unseen, it would
@@ -459,16 +480,17 @@ local function Host()
 end
 local hidden, around = Host(), Host() -- out of sight; the Minimap's view around you on the minimap socket
 hidden:SetSize(1, 1)
-local ours = { [hidden] = true, [around] = true }
+ours = { [hidden] = true, [around] = true }
 local placed = {} -- around as placed: frame, level, x, y, d
 local resized = false -- around sized anew since the libraries on it were last told
 local owed = false -- released in combat: the copies still on ours, to go back on the Minimap once it's over
 
--- They must still clear the map's layers.
+-- They must still clear the map's layers, and a turn-in the others.
 local function Raise(lib, host)
 	local level = host:GetFrameLevel()
 	for pin in pairs(lib.minimapPins) do
 		if pin:GetFrameLevel() <= level then pin:SetFrameLevel(level + 1) end
+		Lift(pin)
 	end
 end
 

@@ -28,6 +28,9 @@ assert(host ~= Minimap and q.Minimap ~= Minimap and sim.hbdPins.Minimap ~= Minim
 assert(around or not (host:IsShown() or icon:IsVisible()), "out of sight, the mouse not on it")
 assert(gather:GetParent() == host and (around or not gather:IsVisible()))
 assert(host:GetZoom() == Minimap:GetZoom(), "the host answers the library's zoom")
+local turnIn = sim.QuestieIcon({ Type = "complete", Id = 71 }) -- added on our host: over the others
+q:AddMinimapIconMap(Questie, turnIn, 1429, 0.297, 0.546)
+assert(turnIn:GetParent() == host and turnIn:GetFrameLevel() == icon:GetFrameLevel() + 2, "a turn-in over the others")
 
 sim.Slash("/mm toggle") -- released: back on the Minimap, placed again
 sim.Step()
