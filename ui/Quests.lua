@@ -107,18 +107,29 @@ Feel.Add("quests", "Quest log", {
 function UI.QuestOnMap(e) return not trackedOnly or e.watched or e.followed end
 function UI.TrackedOnly() return trackedOnly, trackedRev end
 
-UI.Quests = Pins.Layer("quests", 15, function(put)
-	for _, e in ipairs(Model.Known("quests")) do
-		if UI.QuestOnMap(e) then put(e, Look(e)) end
+-- In progress on the quests layer; ready to turn in on a layer of their own over other addons' pins (ui/Sockets.lua:
+-- their world pins 41, a Questie turn-in 43, the minimap socket's 42), so Questie's objectives round a quest giver
+-- don't bury the "?". The quests switch turns both off.
+local TURN_INS = 44
+local function Fill(complete)
+	return function(put)
+		for _, e in ipairs(Model.Known("quests")) do
+			if (e.complete == true) == complete and UI.QuestOnMap(e) then put(e, Look(e)) end
+		end
 	end
-end, function()
+end
+local function Rev()
 	local _, _, labels = UI.LabelsSub()
 	return select(2, Model.Known("quests")) * 8 + (UI.BigMap.big and 1 or 0) + (bigText and 2 or 0) + (smallText and 4 or 0) + labels * 1e7 + trackedRev * 1e12
-end, {
+end
+local QUEST_OPTS = {
 	tooltip = UI.QuestTooltip.Fill, -- (a click grows it into the popup: ui/Pins.lua's Tap)
 	hover = Areas.Hover,
 	-- (never grouped: a quest always stands where it is)
-})
+}
+UI.Quests = Pins.Layer("quests", 15, Fill(false), Rev, QUEST_OPTS)
+UI.TurnIns = Pins.Layer("turnins", TURN_INS, Fill(true), Rev, QUEST_OPTS)
+UI.TurnIns.idle = function() return not UI.Engine.LayerOn("quests") end
 
 local offers = {} -- an offer's icon -> its look
 UI.Offers = Pins.Layer("offers", 14, function(put)
