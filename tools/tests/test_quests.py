@@ -147,9 +147,18 @@ def test_quest_pins():
     assert S[p.count].shown and S[p.count].text == "Protect the Frontier" and S[p.count].font[2] == size
     assert S[p.sub].shown and S[p.sub].text == p.entry.count
     # Ready to turn in: its atlas, 19, no halo; its name under it too (Names on the small map, still on).
-    p = pin(ns, G, "Quests", 106)
+    p = pin(ns, G, "TurnIns", 106)
     assert S[p].width == 19 and S[p.icon].atlas == "questturnin" and S[p.icon].width == 19
     assert not vis(p.ring) and S[p.count].text == "Young Lovers"
+    # Over other addons' pins (Questie's objectives round a quest giver), off with the quests switch.
+    turnins, canvas = ns.UI.TurnIns.frame, ns.UI.Sockets.world.frame
+    assert turnins.GetFrameLevel(turnins) > canvas.GetFrameLevel(canvas) + 2 and pin(ns, G, "Quests", 106) is None
+    ns.UI.Engine.SetLayer("quests", False)
+    sim.Run(0.5)
+    assert not ns.UI.TurnIns.on
+    ns.UI.Engine.SetLayer("quests", True)
+    sim.Run(0.5)
+    assert ns.UI.TurnIns.on
     # To pick up (the sim's offer on Elwynn): 18; its tooltip, the quest and "Quest to pick up", small and grey.
     p, tip, view = pin(ns, G, "Offers", 70), G.GameTooltip, ns.UI.Window.view
     assert S[p].width == 18 and S[p.icon].atlas == "QuestNormal"
