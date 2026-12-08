@@ -34,6 +34,7 @@ local PINS_MAJOR = "^HereBeDragons(.*)%-Pins%-2%.0$"
 local SHOW_CONTINENT = 2 -- HBD_PINS_WORLDMAP_SHOW_CONTINENT
 local CONTINENT_ZOOM = 48 -- px a tile: zoomed out further, we're showing a continent
 local MAX_SIZE = 128 -- px; bigger frames are drawn for Blizzard's canvas, not as pins
+local TURN_IN = 2 -- levels a Questie turn-in ("?") stands over the other borrowed pins: over the minimap socket's too
 local SYNC_SOON, SYNC_EVERY = 0.1, 1 -- s after the library adds or removes pins; regardless
 local JOB_MS, NEWS_MS = 0.25, 1 -- ms a frame of a pass: the regular one; one with news
 local OUTDOOR_WIDEST = 466 + 2 / 3 -- yd across the Minimap's view at zoom 0 outdoors
@@ -271,6 +272,12 @@ local function Repeats(icon)
 	return d.Type == "complete" and turnIns[d.Id] == true or d.Type == "available" and offers[d.Id] == true
 end
 
+-- A Questie turn-in: over the other pins, so zoomed out a cluster of "!" and objects doesn't bury it.
+local function Level(icon, level)
+	local d = rawget(icon, "data")
+	return type(d) == "table" and d.Type == "complete" and level + TURN_IN or level
+end
+
 -- One its addon has faded out (Questie's: its texture's alpha 0, which it shows no tooltip for): unseen, it would
 -- still take the mouse from our pins under it, so it isn't borrowed (one borrowed is given back).
 local function Faded(icon)
@@ -321,8 +328,9 @@ local function Sync()
 						if rec and icon:GetParent() ~= socket then Restore(icon, rec); rec = nil end -- the library took it back
 						if rec or (icon:GetWidth() <= MAX_SIZE and icon:GetHeight() <= MAX_SIZE) then
 							seen[icon] = true
-							rec = rec or Claim(icon, level, copy, ref)
-							if icon:GetFrameLevel() ~= level then SetLevel(icon, level, rec.fixed) end -- (the window raised)
+							local at = Level(icon, level)
+							rec = rec or Claim(icon, at, copy, ref)
+							if icon:GetFrameLevel() ~= at then SetLevel(icon, at, rec.fixed) end -- (the window raised)
 							local col, row = Atlas.WorldToTile(data.y, data.x) -- (HBD's x is west, y north)
 							if col ~= rec.col or row ~= rec.row then
 								rec.col, rec.row = col, row

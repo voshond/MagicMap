@@ -25,6 +25,8 @@ q:AddWorldMapIconMap(Questie, durotar, 1411, 0.5, 0.5, HBD_PINS_WORLDMAP_SHOW_WO
 q:AddWorldMapIconMap(Questie, line, 1429, 0.4, 0.4, HBD_PINS_WORLDMAP_SHOW_CURRENT)
 q:AddWorldMapIconMap(Questie, big, 1429, 0.6, 0.6, HBD_PINS_WORLDMAP_SHOW_WORLD)
 q:AddMinimapIconMap(Questie, sim.QuestieIcon(), 1429, 0.29, 0.56)
+local turnIn = sim.QuestieIcon({ Type = "complete", Id = 78 }) -- a turn-in: over the "!" and the rest
+q:AddWorldMapIconMap(Questie, turnIn, 1429, 0.45, 0.45, HBD_PINS_WORLDMAP_SHOW_WORLD)
 
 local function Where(icon)
 	return { icon:GetParent(), icon:IsShown(), icon:GetFrameLevel(), icon:GetNumPoints(), icon:GetPoint(1) }
@@ -50,6 +52,7 @@ assert(home[1]:GetParent() == WorldMapFrame.canvas and home[2] and home[3] == 20
 sim.Run(0.2)
 assert(Hosted(), "borrowed, at its spot")
 local holder = pin:GetParent()
+assert(turnIn:GetParent() == holder and turnIn:GetFrameLevel() == pin:GetFrameLevel() + 2, "a turn-in over the others")
 assert(durotar:GetParent() ~= holder and line:GetParent() ~= holder and big:GetParent() ~= holder,
 	"not another continent's, its own map's alone, nor a frame bigger than a pin")
 local addons = {}
