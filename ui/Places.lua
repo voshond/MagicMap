@@ -18,9 +18,6 @@ local LEVEL = 11 -- with the rares
 local GOLD = { 1, 0.82, 0 } -- a flight point's, neutral
 local FACTION = { H = { 0.9, 0.2, 0.2 }, A = { 0.3, 0.5, 1 } }
 local VIGNETTE = { size = 20, color = { 1, 0.4, 0.3 }, line = "Nearby now", sample = "vignetteloot" }
--- A vessel under way's look by its kind: its art as an entry's icon (Look's), its size and a tram's dot colour.
-local VESSEL = { size = 20, color = { 0.75, 0.8, 0.9 }, ship = { icon = { atlas = "ShipMissionIcon-Training-Map" } },
-	zeppelin = { icon = { atlas = "flightpath" } }, tram = { icon = {} } }
 
 -- Each kind of place: its layer's key (the gear's), size and fallback colour, its tooltip's line (nil: the place's own text); its type's name and
 -- the art its row shows (the client names each place's); big: on the big map always, zoomed out too (ui/PinTypes.lua).
@@ -52,11 +49,6 @@ for _, place in ipairs(ORDER) do
 	if k.off then t.show = false end -- (off until turned on)
 	UI.PinTypes.Add(t)
 end
--- The boats and zeppelins under way (Known("vessels"): the routes whose timetable you've learned by riding them,
--- model/Transports.lua), each where its timetable says it is now, in its pier's art; shown with the piers.
-UI.PinTypes.Add({ id = "vessel", family = "places", name = "Vessel under way",
-	look = { size = VESSEL.size, icon = { atlas = KINDS.pier.sample } }, big = "always",
-	tip = "A boat or zeppelin where its timetable says it is now: ride it once and MagicMap learns when it sails." })
 UI.PinTypes.Add({ id = "vignette", family = "rares", name = "Nearby now",
 	look = { size = VIGNETTE.size, icon = { atlas = VIGNETTE.sample, color = VIGNETTE.color } }, groups = true,
 	tip = "A rare, treasure or event the game shows near you now, in its own art." })
@@ -111,12 +103,12 @@ local function Rev()
 		if on[place] ~= v then on[place], changed = v, true end
 	end
 	local v = LayerOn("vignettes")
-	local p, q, s = select(2, Model.Known("places")), select(2, Model.Known("vignettes")), select(2, Model.Known("vessels"))
+	local p, q = select(2, Model.Known("places")), select(2, Model.Known("vignettes"))
 	local m, f = UI.Markers.rev, UI.Floors.rev
-	if on.vignettes ~= v or last.places ~= p or last.vignettes ~= q or last.vessels ~= s or last.markers ~= m or last.floors ~= f then
+	if on.vignettes ~= v or last.places ~= p or last.vignettes ~= q or last.markers ~= m or last.floors ~= f then
 		changed = true
 	end
-	on.vignettes, last.places, last.vignettes, last.vessels, last.markers, last.floors = v, p, q, s, m, f
+	on.vignettes, last.places, last.vignettes, last.markers, last.floors = v, p, q, m, f
 	if changed then rev = rev + 1 end
 	return rev
 end
@@ -148,7 +140,7 @@ end
 UI.PierLines = Pier -- (its tooltip's lines: tools/tests/test_transports.py)
 
 -- A vessel under way's: its next stop and when ("Next: Booty Bay, Stranglethorn Vale in 1:20"), or where it's docked.
-local function Under(e)
+function UI.VesselLines(e) -- (ui/Vessels.lua's tooltip)
 	local r, cycle = Atlas.Transport(e.route), Model.Timetable(e.route)
 	if not (r and cycle) then return e.name end
 	local soon, wait
@@ -162,7 +154,6 @@ end
 
 local function Lines(e)
 	if e.kind == "vignettes" then return e.name, VIGNETTE.line end
-	if e.kind == "vessels" then return Under(e) end
 	if e.kind == "markers" then return e.name, "Your marker" end
 	if e.kind == "floors" then return UI.Floors.Lines(e) end
 	if e.place == "pier" then return Pier(e) end
@@ -180,9 +171,6 @@ UI.Places = Pins.Layer("places", LEVEL, function(put, inst)
 	for _, e in ipairs(UI.Markers.List()) do put(e, UI.Markers.LOOK) end
 	local floor = UI.Floors.Pins(inst) -- (a floor map's: ui/Floors.lua)
 	for i = 1, #floor, 2 do put(floor[i], floor[i + 1]) end
-	if on.pier then
-		for _, e in ipairs(Model.Known("vessels")) do put(e, Look("vessel", VESSEL.size, VESSEL[e.vessel], VESSEL.color)) end
-	end
 	if not on.vignettes then return end
 	for _, e in ipairs(Model.Known("vignettes")) do put(e, Look("vignette", VIGNETTE.size, e, VIGNETTE.color)) end
 end, Rev, { lines = Lines, cluster = true })

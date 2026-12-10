@@ -111,12 +111,22 @@ def test_transports():
     sim.Run(1)
     vessels = ids(ns.Model.Known("vessels")[0])
     assert [v.route for v in vessels] == [4] and vessels[0].name == "The Maiden's Fancy"
-    pool = UI.Places.front.pools.pin
-    pin = pool[pool.at["vessel:4"]]
-    a = (pin.acol, pin.arow)
-    sim.Run(3)
-    pin = pool[pool.at["vessel:4"]]
-    assert yards(a, (pin.acol, pin.arow)) > 20 and S[pin.icon].atlas == "ShipMissionIcon-Training-Map"
+    # (drawn as the party's dots, ui/Vessels.lua: placed again as the list moves, steady every frame between)
+    mark = UI.Vessels.marks[1]
+    a, steady = (mark.x, mark.y), True
+    for _ in range(90):
+        sim.Step()
+        steady = steady and S[mark].shown and mark.entry.key == "vessel:4"
+    assert steady and (mark.x, mark.y) != a and S[mark].atlas == "ShipMissionIcon-Training-Map"
+    # Its tooltip under the cursor, out at sea (by Ratchet's pier and flight master, a pin there goes first): the vessel.
+    sim.Run(40)
+    mark = UI.Vessels.marks[1]
+    sim.cursorX, sim.cursorY = (lambda v, x, y: ((v.GetLeft(v) + x) * v.GetEffectiveScale(v),
+                                                 (v.GetTop(v) - y) * v.GetEffectiveScale(v)))(UI.Window.view, mark.x, mark.y)
+    sim.FireScript(UI.Window.view, "OnEnter")
+    sim.Step()
+    tip = G.GameTooltip
+    assert S[tip].shown and S[tip.GetLeftLine(tip, 1)].text == "The Maiden's Fancy"
 
     # Ratchet's pier now says when the ship comes back.
     text = pier_lines(L, ns, e)

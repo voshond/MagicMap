@@ -172,6 +172,7 @@ ui\Rares.lua
 ui\Floors.lua
 ui\Markers.lua
 ui\Places.lua
+ui\Vessels.lua
 ui\QuestTooltip.lua
 ui\Areas.lua
 ui\CityTint.lua
