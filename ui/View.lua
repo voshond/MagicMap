@@ -169,7 +169,7 @@ Command({ kind = "load", owner = "UI", spec = { version = 1, defaults = DEFAULTS
 	saved = s
 	UI.saved = s
 	Engine.toggles = s.layers
-	for _, key in ipairs({ "corpse", "waypoint", "blips", "borders", "offers" }) do s.layers[key] = nil end -- (no gear rows now: on; borders, offers: gone)
+	for _, key in ipairs({ "corpse", "waypoint", "blips", "unexplored", "borders", "offers" }) do s.layers[key] = nil end -- (no gear rows now: on; borders, offers: gone)
 	s.layers.vignettes = s.layers.rares -- (one row turns both: ui/Menus.lua)
 	for _, key in ipairs({ "zoom.notch", "general.look" }) do -- (settings no longer offered: a saved value of theirs dropped)
 		if s.feel then s.feel[key] = nil end
