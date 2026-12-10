@@ -52,6 +52,7 @@ Atlas.FORMATS = {
 	Patches = 1,   -- Data/Patches.lua (tools/gen_patches.py)
 	Repaint = 1,   -- Data/Repaint.lua (tools/ai_map.py ship)
 	Light = 1,     -- Data/Light.lua (tools/gen_light.py)
+	Transports = 1, -- Data/Transports.lua (tools/gen_transports.py)
 }
 local Data = ns.Data or {}; ns.Data = Data
 Atlas.Data = Data -- raw datasets, read only: for tests and game/NoData.lua (which data loaded); use Atlas's functions

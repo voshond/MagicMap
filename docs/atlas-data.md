@@ -212,6 +212,17 @@ as WalkParts, for tiles with entrances (1..63):
 - `Atlas.FlightPoints(inst)`, `Atlas.TaxiPaths()`, `Atlas.POIs(inst)` (sorted by id),
   `Atlas.Dungeon(instID)`, `Atlas.Dungeons(entranceInst)`.
 
+### Data/Transports.lua — `ns.Data.Transports` (MapUtils, GPLv3: NOTICE.md)
+- `piers = { { name, kind, faction, inst, col, row, { destination, ... }, { routeID, stop, ... } }, ... }`: kind
+  "ship" | "zeppelin" | "tram"; faction "A" | "H" | nil; the routes calling there and the stop each is.
+- `routes[id] = { vessel, kind, faction, rtt, { stop name, ... }, { stop's point, ... }, points }`: rtt the loop's
+  seconds; points flat, six numbers each: inst, col, row, seconds from the loop's start, heading (degrees, the
+  client's facing), flags (1: the vessel's out of sight on the way to it, 2: a loading screen). A stop's point is
+  where it leaves; it arrives at the point before.
+- `tools/gen_transports.py <MapUtils checkout>` reads MapUtils' Lua as data only (an empty environment).
+- `Atlas.Piers(inst)`, `Atlas.Transport(id)`, `Atlas.TransportIDs()`, `Atlas.TransportAt(route, cycle)` (inst, col,
+  row, heading, loading), `Atlas.TransportStop(route, stop, cycle)` (docked, wait, stay), `Atlas.TransportMatch(samples)`.
+
 ### Data/Labels.lua — `ns.Data.Labels` (Data/Tiles, Walk, UiMaps, Areas, Anchors, Places)
 `[inst] = { { text, col, row, tier, size, areaID, poiID }, ... }` in rank order (1 first)
 - Every map name as a ranked anchor, ranked offline by tools/gen_labels.py from the
