@@ -6,6 +6,8 @@
 -- "Party & raid"). Under the cursor (no pin there: ui/Pins.lua's go first), a member's tooltip, Game's
 -- (the tooltip Command's member: its name in its class's colour, level and class, dead).
 -- Its type: Party member (Settings > Pins: shown or not, its size, 100% of 12 px, and opacity), applied to the dots.
+-- While Blizzard's Minimap is seen over the small map (obs.minimap.overlaid) its own party blips are there: ours step
+-- aside, as the flight points do (two dots a few px apart, else).
 
 local _, ns = ...
 local UI, Model, Runtime = ns.UI, ns.Model, ns.Runtime
@@ -14,6 +16,7 @@ local Maths = ns.Atlas.Camera
 local Command = ns.Game.Command
 
 local LEVEL = 13 -- with your corpse and waypoint (ui/You.lua): over the places and rares (11), under the quests (15)
+-- On the big map: a level under the turn-ins' (ui/Quests.lua), over every other pin.
 local SIZE = 12 -- px, at 100%
 local BLIP = "WhiteCircle-RaidBlips" -- Forever's party and raid pins' (UnitPositionFrameTemplates.lua:111)
 local OLD_BLIP = "Interface\\Minimap\\PartyRaidBlipsV2" -- a filled dot, then a ring: no atlas
@@ -75,7 +78,13 @@ local at = { rev = -1 }
 local function Place(on)
 	local list, rev = Model.Known("group")
 	local st, srev = Types.Of("member"), Types.Rev()
-	on = on and st.show
+	local mm = Model.minimap
+	on = on and st.show and not (mm and mm.overlaid) -- (Blizzard's Minimap over the small map draws them itself)
+	local level = view:GetFrameLevel() + (UI.BigMap.big and UI.TurnIns.level - 1 or LEVEL) + 2
+	if frame.level ~= level then
+		frame.level = level
+		frame:SetFrameLevel(level)
+	end
 	if shown == 0 and not (on and list[1]) then return end
 	local cam, w, h = Camera.cam, Window.Size()
 	local inst = Camera.inst

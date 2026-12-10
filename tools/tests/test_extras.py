@@ -144,3 +144,45 @@ def test_zone_facts():
     assert titles[0] == "|cffffd100Duskwood|r"
     assert any(GREY + "Fishing|r |cffffffff55|r" in t and GREY + "Explored|r |cffffffff3/7|r" in t for t in titles), titles
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
+
+
+def test_party_dots():
+    """Party dots: none of ours while Blizzard's Minimap is seen over the small map (its own blips are there: two dots a
+    few px apart, else); on the big map, a level under the turn-ins, over every other pin."""
+    L, sim, ns, G = client()
+    S, UI = sim.state, ns.UI
+    L.execute("""Put("group", { { key = "Player-1-00000002", kind = "group", name = "Ally", class = "MAGE", level = 12,
+        live = true, pos = { inst = 0, col = 32.0, row = 49.8 } } })
+        Overlaid = false
+        NS.Game.Part("minimap", function(obs) local m = obs.minimap; m.overlaid = Overlaid; return m end)""")
+    sim.Step()
+    dot = UI.Group.dots[1]
+    assert S[dot].shown
+    G.Overlaid = True
+    sim.Step()
+    assert not S[dot].shown
+    G.Overlaid = False
+    sim.Press("M")
+    sim.Run(1)
+    view = UI.Window.view
+    level = S[view].level + UI.TurnIns.level - 1 + 2
+    assert S[dot].shown and S[UI.Group.dots[1].GetParent(UI.Group.dots[1])].level == level
+    assert level < S[view].level + UI.TurnIns.level + 2  # (the turn-ins' pins over it)
+    assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
+
+
+def test_harbours_never_grouped():
+    """A harbour's pier stands alone, never in a group's pill: in sight at every zoom with grouping on."""
+    L, sim, ns, G = client(big=True)
+    UI = ns.UI
+    UI.saved.cluster = True
+    UI.Feel.Set("pins.pier.show", True)
+    UI.Menus.ShowMap(0)
+    sim.Run(1)
+    menethil = next(p for p in ids(ns.Atlas.Piers(0)) if p.name == "Menethil Harbor")
+    for z in (200, 50, 25, 12):
+        UI.Motion.SetZoom(z)
+        sim.Run(1.5)
+        p = UI.Places.front.pools.pin
+        assert p.at[f"pier:{menethil.id}"] is not None and p.at[f"pier:{menethil.id}"] <= p.n, z
+    assert not errors(sim, ns), "\n\n".join(errors(sim, ns))

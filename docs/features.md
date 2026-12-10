@@ -220,18 +220,20 @@ glowing pin.*
 
 **Places and people.** Flight points, dungeon entrances, points of interest and graveyards (off until
 you turn them on in the gear menu); party and
-raid members in class colours; rares you've seen, remembered for every character on your account;
+raid members in class colours (on the big map just under the turn-ins, over every other icon; on the small map, while
+Blizzard's blips show, Blizzard draws them); rares you've seen, remembered for every character on your account;
 the rares and treasures the game shows now; your corpse and waypoint.
 
 **Boats, zeppelins and trams.** Piers, zeppelin towers and tram stations (the gear's Boats & zeppelins, off until you
 turn it on), from
 MapUtils' routes (NOTICE.md): a ship's pier in Blizzard's ship icon, a zeppelin tower in its flight icon, a tram
-station a dot. The tooltip says where it goes ("Ship to Booty Bay") and, for each vessel calling there, when it
+station a dot; a harbour's piers one icon, never folded into a group's pill. The tooltip says where each pier goes
+("Ship to Booty Bay") and, for each vessel calling there, when it
 comes ("The Maiden's Fancy: arrives in 2:05", or "here, leaves in 0:40"). Nothing in the game says when a boat
 leaves, so MagicMap learns each route's timetable by riding it: about ten seconds aboard, standing still, and the
 route is known (saved for the account, dropped after 30 days or a game patch). Until then its tooltip line says
 "timetable unknown, ride it once". A route you know shows its vessel moving on the map (Settings > Pins >
-Places > Vessel under way), its tooltip its next stop and when.
+Places > Vessel under way, on), its tooltip its next stop and when.
 
 **Spirit healers and meeting stones** (Settings > Pins > Places, each off until you turn it on): where they stand,
 from QuestieDB's spawns, in the client's resurrection and summoning icons.
