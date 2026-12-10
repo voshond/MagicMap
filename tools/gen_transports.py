@@ -2,7 +2,7 @@
 """Generate Data/Transports.lua: the boats, zeppelins and trams, their piers and their routes, from
 MapUtils (github.com/d4kir92/MapUtils, GPLv3: NOTICE.md), as WoW Forever loads it.
 
-  python3 tools/gen_transports.py .beluga/scratch/maputils
+  python3 tools/gen_transports.py ../MapUtils
 
 MapUtils' Lua is read as data only: each file runs in an empty environment (no os, io, require, no
 globals but string, math and table), its piers cut out of pins.lua. Nothing of it is loaded in the addon.

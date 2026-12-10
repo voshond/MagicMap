@@ -41,6 +41,13 @@ their GPLv3 terms (NOTICE.md); they're committed like the rest.
     .venv/bin/python tools/gen_sea.py       local "$W" wowf   # Textures/Sea*.tga and Data/Sea.lua, from the terrain (--bake demo/sea: the demo's)
     .venv/bin/python tools/gen_light.py     local "$W" wowf -o Data/Light.lua   # the time-of-day tint's light tables (no build in its header: compare the diff)
 
+The transports and the zone facts come from a MapUtils checkout (https://github.com/d4kir92/MapUtils, GPLv3:
+NOTICE.md), not the client; its Lua is read as data only:
+
+    git clone --depth 1 https://github.com/d4kir92/MapUtils ../MapUtils
+    .venv/bin/python tools/gen_transports.py ../MapUtils   # Data/Transports.lua (reads Data/UiMaps.lua)
+    .venv/bin/python tools/gen_zone_facts.py ../MapUtils   # Data/Fishing.lua, Data/Legacy.lua
+
 The map art repairs aren't regenerated with the rest: a new run gives new pictures, and each costs money
 (OpenAI's image edits; the key is `OPENAI_API_KEY` or the repo's `.env`). `tools/ai_regions.json` holds the
 places and which candidate was picked; `tools/ai_fix.py` makes candidates for one place, under `demo/aifix/`
