@@ -12,17 +12,31 @@ local JUMP, ZONING = 1, 2 -- a point's flags (gen_transports.py)
 local STRIDE = 6 -- inst, col, row, t, heading, flags
 local function Transports() return Data.Transports or NONE end
 
+-- The piers, a harbour one: a harbour's piers of a kind (the same name, within HARBOUR tiles: Menethil's two, Auberdine's
+-- three) one pier in their middle, each pier's destinations one of its ways, every route calling at any of them its
+-- links. { id, name, kind, faction (nil: both sides'), inst, col, row, ways = { { destination, ... }, ... },
+-- links = { { route, stop }, ... } }.
+local HARBOUR = 1 -- tile
 local piers -- inst -> { pier, ... }
 function Atlas.Piers(inst)
 	if not piers then
 		piers = {}
 		for id, r in ipairs(Transports().piers or NONE) do
-			local links = {}
-			for i = 1, #r[8], 2 do links[#links + 1] = { route = r[8][i], stop = r[8][i + 1] } end
-			local p = { id = id, name = r[1], kind = r[2], faction = r[3], inst = r[4], col = r[5], row = r[6],
-				dests = r[7], links = links }
-			piers[p.inst] = piers[p.inst] or {}
-			table.insert(piers[p.inst], p)
+			local list = piers[r[4]] or {}
+			piers[r[4]] = list
+			local p
+			for _, q in ipairs(list) do
+				if q.name == r[1] and q.kind == r[2] and math.abs(q.col - r[5]) < HARBOUR and math.abs(q.row - r[6]) < HARBOUR then p = q end
+			end
+			if not p then
+				p = { id = id, name = r[1], kind = r[2], faction = r[3], inst = r[4], col = 0, row = 0, n = 0, ways = {}, links = {} }
+				list[#list + 1] = p
+			elseif p.faction ~= r[3] then
+				p.faction = nil
+			end
+			p.col, p.row, p.n = (p.col * p.n + r[5]) / (p.n + 1), (p.row * p.n + r[6]) / (p.n + 1), p.n + 1 -- /: never 0 (n + 1 >= 1)
+			p.ways[#p.ways + 1] = r[7]
+			for i = 1, #r[8], 2 do p.links[#p.links + 1] = { route = r[8][i], stop = r[8][i + 1] } end
 		end
 	end
 	return piers[inst] or NONE

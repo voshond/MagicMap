@@ -32,7 +32,7 @@ local KINDS = {
 		sample = "poi-graveyard-neutral", off = true },
 	poi = { key = "areaPOIs", size = 18, color = { 0.6, 0.85, 1 }, name = "Landmark", sample = "poi-town", off = true },
 	pier = { key = "transports", size = 18, color = { 0.75, 0.8, 0.9 }, name = "Boat & zeppelin", sample = "ShipMissionIcon-Training-Map",
-		big = "always", off = true },
+		big = "always", off = true, alone = true },
 	spirit = { key = "spirit", size = 16, color = { 0.55, 0.85, 1 }, line = "Spirit healer", name = "Spirit healer",
 		art = { texture = "Interface\\Icons\\Spell_Holy_Resurrection", coords = TRIM }, off = true },
 	stone = { key = "stone", size = 16, color = { 0.7, 0.5, 1 }, line = "Meeting stone: summons your party to a dungeon",
@@ -48,7 +48,7 @@ for _, place in ipairs(ORDER) do
 	local k = KINDS[place]
 	if k.art then k.look = { size = k.size, icon = k.art, type = place } end
 	local t = { id = place, family = "places", name = k.name, look = { size = k.size, icon = k.art or { atlas = k.sample, color = k.color } },
-		groups = true, big = k.big, tip = TIPS[place] }
+		groups = not k.alone, big = k.big, tip = TIPS[place] } -- (alone: never in a group's pill, a harbour stays in sight)
 	if k.off then t.show = false end -- (off until turned on)
 	UI.PinTypes.Add(t)
 end
@@ -56,7 +56,7 @@ end
 -- model/Transports.lua), each where its timetable says it is now, in its pier's art; shown with the piers.
 UI.PinTypes.Add({ id = "vessel", family = "places", name = "Vessel under way",
 	look = { size = VESSEL.size, icon = { atlas = KINDS.pier.sample } }, big = "always",
-	tip = "A boat or zeppelin where its timetable says it is now: ride it once and MagicMap learns when it sails.", show = false })
+	tip = "A boat or zeppelin where its timetable says it is now: ride it once and MagicMap learns when it sails." })
 UI.PinTypes.Add({ id = "vignette", family = "rares", name = "Nearby now",
 	look = { size = VIGNETTE.size, icon = { atlas = VIGNETTE.sample, color = VIGNETTE.color } }, groups = true,
 	tip = "A rare, treasure or event the game shows near you now, in its own art." })
@@ -132,7 +132,8 @@ local function Vessel(r)
 	return r.kind == "zeppelin" and "The zeppelin" or "The ship"
 end
 local function Pier(e)
-	local lines = { VERB[e.vessel] .. table.concat(e.dests, ", then ") }
+	local lines = {}
+	for i, dests in ipairs(e.ways) do lines[i] = VERB[e.vessel] .. table.concat(dests, ", then ") end
 	for _, l in ipairs(e.links) do
 		local r, cycle = Atlas.Transport(l.route), Model.Timetable(l.route)
 		if r and cycle then

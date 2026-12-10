@@ -54,7 +54,7 @@ local function Static(inst)
 	end
 	for _, p in ipairs(Atlas.Piers(inst)) do
 		local e = Entry("pier:" .. p.id, "pier", p.name, inst, p.col, p.row, false)
-		e.faction, e.vessel, e.dests, e.links = p.faction, p.kind, p.dests, p.links
+		e.faction, e.vessel, e.ways, e.links = p.faction, p.kind, p.ways, p.links
 		e.icon = { atlas = PIER[p.kind] }
 		out[#out + 1] = e
 	end

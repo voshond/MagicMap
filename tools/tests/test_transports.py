@@ -27,18 +27,22 @@ def pier_lines(L, ns, e):
 
 def test_transport_atlas():
     L, Atlas = load_atlas()
-    piers = {(p.name, p.dests[1]): p for inst in (0, 1) for p in ids(Atlas.Piers(inst))}
-    menethil = piers[("Menethil Harbor", "Theramore Isle")]
+    # A harbour's piers of a kind are one pin: its ways, each pier's routes linked.
+    piers = {(p.name, p.kind): p for inst in (0, 1) for p in ids(Atlas.Piers(inst))}
+    assert len(piers) == sum(len(ids(Atlas.Piers(i))) for i in (0, 1))
+    menethil = piers[("Menethil Harbor", "ship")]
     fp = next(f for f in ids(Atlas.FlightPoints(0)) if f.name.startswith("Menethil"))
-    assert menethil.kind == "ship" and yards((menethil.col, menethil.row), (fp.col, fp.row)) < 400
-    assert [(l.route, l.stop) for l in ids(menethil.links)] == [(6, 1)]  # The Lady Mehley, not The Bravery
-    ogz = piers[("Orgrimmar", "Undercity")]
-    assert ogz.kind == "zeppelin" and ogz.faction == "H" and [(l.route, l.stop) for l in ids(ogz.links)] == [(1, 1)]
-    assert piers[("Dwarven District", "Tinker Town")].kind == "tram"
+    assert yards((menethil.col, menethil.row), (fp.col, fp.row)) < 400
+    assert [list(w.values()) for w in ids(menethil.ways)] == [["Southshore", "Auberdine"], ["Theramore Isle"]]
+    assert [(l.route, l.stop) for l in ids(menethil.links)] == [(5, 1), (6, 1)]  # The Bravery, The Lady Mehley
+    assert len(ids(piers[("Auberdine", "ship")].ways)) == 3
+    ogz = piers[("Orgrimmar", "zeppelin")]
+    assert ogz.faction == "H" and sorted((l.route, l.stop) for l in ids(ogz.links)) == [(1, 1), (2, 1)]
+    assert piers[("Dwarven District", "tram")].kind == "tram"
 
     r = Atlas.Transport(4)  # The Maiden's Fancy: Ratchet - Booty Bay
     assert r.vessel == "The Maiden's Fancy" and r.n > 100 and r.t[r.n] == r.rtt
-    ratchet = piers[("Ratchet", "Booty Bay")]
+    ratchet = piers[("Ratchet", "ship")]
     stop = r.t[r.at[1]] - 1  # (a second before it leaves Ratchet)
     inst, col, row, _, loading = Atlas.TransportAt(r, stop)
     assert inst == 1 and not loading and yards((col, row), (ratchet.col, ratchet.row)) < 120
