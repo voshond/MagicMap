@@ -1,6 +1,6 @@
 -- obs.legacy (types/observation.lua), on change: each zone's Explore achievement as WoW Forever's Legacy counts it,
 -- { [uiMap] = { done, total } }: the criteria (one a subzone) you have of the achievement Atlas names for the zone
--- (Data/Legacy.lua). Read while the big map shows (the right-click's zone header says it: ui/ZoneInfo.lua), once,
+-- (Data/Legacy.lua). Read while the map shows (the title's Explored piece says it: ui/Title.lua), once,
 -- then again after CRITERIA_UPDATE or ACHIEVEMENT_EARNED, AGAIN s apart at most (criteria update with every kill).
 -- nil where the client has no achievements.
 
@@ -32,7 +32,7 @@ local function Read()
 end
 
 Game.Part("legacy", function()
-	if not (dirty and Game.shownBig and GetAchievementNumCriteria) then return legacy end
+	if not (dirty and Game.shownInst ~= false and Game.shownInst ~= nil and GetAchievementNumCriteria) then return legacy end
 	local now = GetTime()
 	if last and now - last < AGAIN then return legacy end
 	dirty, last = false, now

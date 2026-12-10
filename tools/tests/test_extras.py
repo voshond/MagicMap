@@ -7,7 +7,7 @@
   test_fade: Fade while moving: walking, the window eases to its visibility (Blizzard's overlay told the same
     through View.window.alpha); the pointer on the map, or standing still, brings it back whole. Off: never.
   test_zone_facts: a zone's fishing skill under its name (Settings > Map > Names: Fishing skill) and in the
-    right-click's zone header where a skill is needed; the zone's Explore achievement there (Model.legacy).
+    title, for the zone under the cursor, where a skill is needed; the zone's Explore achievement there (Model.legacy).
 """
 from test_addon import boot, errors
 from test_world_layers import SETUP, client
@@ -137,12 +137,16 @@ def test_zone_facts():
     texts = {sim.state[fs].text for fs in ids(UI.Labels.front.pools.label)[: UI.Labels.front.pools.label.n]}
     assert any(t.startswith("Level ") and t.endswith(", fishing 1") for t in texts), [t for t in texts if "Level" in t or "Fish" in t]
 
-    # The right-click's zone header: Duskwood asks fishing 55; its Explore achievement, as Game hands it over.
+    # The title over the map, on hover (Settings > Header: Zone facts, there by default): the zone under
+    # the cursor, Duskwood, asks fishing 55; its Explore achievement as Game hands it over. Not in the right-click.
     L.execute("""local ns = ... ns.Game.Part("legacy", function() return { [1431] = { 3, 7 } } end)""", ns)
     sim.Run(0.5)
+    G.Over(34.6, 51.9)
+    sim.Run(0.5)
+    title, sub = (sim.state[x].text for x in (UI.Title.title, UI.Title.subtitle))
+    assert "Duskwood" in title + sub and "Fishing 55" in sub and "Explored 3/7" in sub, (title, sub)
     titles = [e.text for e in (menu_items(sim, ns, G, 34.6, 51.9) and sim.menu["items"].values()) if e.kind == "title"]
-    assert titles[0] == "|cffffd100Duskwood|r"
-    assert any(GREY + "Fishing|r |cffffffff55|r" in t and GREY + "Explored|r |cffffffff3/7|r" in t for t in titles), titles
+    assert not any("Fishing" in t or "Explored" in t for t in titles), titles
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
 
 
