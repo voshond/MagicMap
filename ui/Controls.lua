@@ -749,6 +749,35 @@ local function ToggleFollow() UI.Motion.SetFollow(not Camera.follow, true) end
 -- the zoom buttons' tint and the mode button's looks (each frame: a cheap compare), and the pill's (EVERY s: a step's
 -- probes cost each frame, so these share one).
 local since = EVERY
+
+-- Fade while moving (Settings > General > Window): while you move (your position, not the client's speed: it may
+-- be secret) and the pointer is off the map, the whole window eases to its visibility; back to whole as you stop or
+-- point at it. Controls.alpha: the window's, View.window.alpha (Game fades Blizzard's blips over it the same).
+local fadeOn, visibility = false, 0.5
+local MOVE_YD = 1 -- yd you've moved since the last look: moving
+local LOOK_S = 0.2 -- s between looks at where you are
+local moving, lookIn, lc, lr = false, 0, nil, nil
+Controls.alpha = 1
+local function Moving(elapsed)
+	lookIn = lookIn - elapsed
+	if lookIn > 0 then return moving end
+	lookIn = LOOK_S
+	local you = Model.you
+	local c, r = you.col, you.row
+	moving = c ~= nil and lc ~= nil and math.sqrt((c - lc) ^ 2 + (r - lr) ^ 2) * Atlas.TILE_YARDS >= MOVE_YD
+	lc, lr = c, r
+	return moving
+end
+local function Fade(elapsed, over)
+	local to = fadeOn and not over and Moving(elapsed) and visibility or 1
+	local a = Controls.alpha
+	if a == to then return end
+	local step = elapsed / FADE * (1 - visibility)
+	a = to > a and math.min(to, a + step) or math.max(to, a - step)
+	Controls.alpha = a
+	Window.frame:SetAlpha(a)
+end
+
 Runtime.Step("ui", "map: controls", function(elapsed)
 	Chrome.Unblock()
 	local want = (Window.frame:IsMouseOver(REACH, -REACH, 0, 0) or Menus.IsOpen()) and 1 or 0
@@ -757,6 +786,7 @@ Runtime.Step("ui", "map: controls", function(elapsed)
 		hover = want > hover and math.min(want, hover + step) or math.max(want, hover - step)
 		Reveal()
 	end
+	if fadeOn or Controls.alpha ~= 1 then Fade(elapsed, want == 1) end
 	ResetLook()
 	ModeLook()
 	if UI.Cluster then UI.Cluster.Watch() end
@@ -822,6 +852,11 @@ UI.Feel.Add("general", "Window", {
 	{ key = "general.border", kind = "select", label = "Border", default = "metal", apply = Chrome.SetBorder,
 		options = { { "Metal", "metal" }, { "Tooltip", "tooltip" } },
 		tip = "The map window's frame: the client's metal border, or Blizzard's thin tooltip edge." },
+	{ key = "fade.on", kind = "toggle", label = "Fade while moving", default = fadeOn, apply = function(v) fadeOn = v end,
+		tip = "While you move, the map fades so you see the world through it; pointing at it brings it back." },
+	{ key = "fade.visibility", kind = "slider", label = "Visibility", min = 0.1, max = 0.9, step = 0.05, pct = true,
+		default = visibility, under = "fade.on", when = "fade.on", apply = function(v) visibility = v end,
+		tip = "How much of the map shows while you move." },
 })
 local function Pill(key) return function(v) SetPill(key, v) end end
 local function QuestPill() return UI.Feel.Get("pills.questShow") ~= "off" end

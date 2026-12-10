@@ -113,7 +113,7 @@ UI.Feel.Add("general", "Movement", {
 local saved = {} -- until loaded: the defaults
 for k, v in pairs(DEFAULTS) do saved[k] = v end
 UI.saved = saved
-local window = { shown = false, big = false, strata = "LOW", level = 0, homeAlpha = 1 }
+local window = { shown = false, big = false, strata = "LOW", level = 0, homeAlpha = 1, alpha = 1 }
 local camera = { cx = 0, cy = 0, zoom = 0, w = 0, h = 0 } -- the map's, each frame (telemetry's motion ring, shot stamps)
 local here = { x = 0, y = 0, zoom = 0, w = 0 } -- View.here: you on the view, or false
 local view = { v = 1, frame = 0, minimap = "ours", inst = 0, window = window,
@@ -163,7 +163,7 @@ function UI.Print(msg) print("|cffffd100MagicMap|r: " .. msg) end
 local SETTLED, SETTLE_MAX = 30, 10
 local settle
 local OPTIONAL = { window = "table", bigWindow = "table", inst = "number", center = "table", clusterTune = "table", replace = "table", welcome = "boolean", zoomStep = "number",
-	tracked = "table", path = "table", feel = "table", feelPage = "string", questCollapsed = "table" } -- types/saved.lua MM.SavedUI
+	tracked = "table", path = "table", feel = "table", feelPage = "string", questCollapsed = "table", markers = "table" } -- types/saved.lua MM.SavedUI
 Command({ kind = "load", owner = "UI", spec = { version = 1, defaults = DEFAULTS, optional = OPTIONAL }, fn = function(s, fresh)
 	saved = s
 	UI.saved = s
@@ -174,6 +174,7 @@ Command({ kind = "load", owner = "UI", spec = { version = 1, defaults = DEFAULTS
 		if s.feel then s.feel[key] = nil end
 	end
 	UI.Feel.Loaded() -- (the saved looks reach what read them at load: the line, the areas)
+	UI.Markers.Loaded()
 	live = UI.Feel.Get("zoom.default")
 	index = s.zoomStep and math.max(1, math.min(6, math.floor(s.zoomStep))) or nil
 	UI.Replace.Load(s, fresh)
@@ -227,9 +228,10 @@ Runtime.Step("ui", "ui: view", function()
 		or rmin ~= replace.minimap or rworld ~= replace.worldmap or rlog ~= replace.questlog
 		or (Camera.inst or 0) ~= view.inst or BigMap.big ~= window.big
 		or BigMap.homeAlpha ~= window.homeAlpha or strata ~= window.strata or level ~= window.level
-		or saved.button ~= view.button then
+		or saved.button ~= view.button or UI.Controls.alpha ~= window.alpha then
 		view.frame = Runtime.frames
 	end
+	window.alpha = UI.Controls.alpha -- (Fade while moving: ui/Controls.lua)
 	window.shown, window.place = shown, place
 	window.big, window.homeAlpha, window.strata, window.level = BigMap.big, BigMap.homeAlpha, strata, level
 	view.minimap, view.inst, view.button = mode, Camera.inst or 0, saved.button

@@ -16,6 +16,7 @@ game/parts/Places.lua
 game/parts/Group.lua
 game/parts/Vignettes.lua
 game/parts/Explored.lua
+game/parts/Legacy.lua
 game/parts/Tracking.lua
 game/parts/Skills.lua
 game/parts/Buttons.lua

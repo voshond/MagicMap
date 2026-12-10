@@ -1,4 +1,5 @@
--- Places, Known("places"): flight points, dungeon entrances, piers, graveyards and area POIs. The game's
+-- Places, Known("places"): flight points, dungeon entrances, piers, spirit healers, meeting stones, graveyards and
+-- area POIs. The game's
 -- (obs.places: the map shown's, each asked of its continent's map and its zones') and Atlas's (flight
 -- points, area POIs, dungeon and raid entrances, Data/Places.lua) for Focus's instance (else yours),
 -- deduped:
@@ -47,6 +48,9 @@ local function Static(inst)
 			e.icon = { atlas = d.kind == "raid" and "raid" or "dungeon" }
 			out[#out + 1] = e
 		end
+	end
+	for _, s in ipairs(Atlas.Services(inst)) do
+		out[#out + 1] = Entry(s.place .. ":" .. s.id, s.place, s.name, inst, s.col, s.row, false)
 	end
 	for _, p in ipairs(Atlas.Piers(inst)) do
 		local e = Entry("pier:" .. p.id, "pier", p.name, inst, p.col, p.row, false)

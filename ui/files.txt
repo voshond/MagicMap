@@ -27,6 +27,7 @@ ui/BlipNames.lua
 ui/Cluster.lua
 ui/Resources.lua
 ui/Rares.lua
+ui/Markers.lua
 ui/Places.lua
 ui/QuestTooltip.lua
 ui/Areas.lua

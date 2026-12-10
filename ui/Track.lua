@@ -265,5 +265,9 @@ function Track.Actions(e)
 	}
 	if quest then list[3] = { "Open in quest log", function() Pick(OpenLog, e) end, icon = LOG_ICON } end
 	if e.kind == "waypoint" then list[3] = { "Clear waypoint", function() Pick(Track.Stop) end, word = "Clear", icon = CLEAR_ICON } end
+	if e.kind == "markers" then -- (yours: ui/Markers.lua)
+		list[3] = { "Rename", function() Pick(UI.Markers.Rename, e) end, word = "Rename", icon = CLEAR_ICON }
+		list[4] = { "Remove", function() Pick(UI.Markers.Remove, e) end, word = "Remove", icon = CLEAR_ICON }
+	end
 	return list
 end

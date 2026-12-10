@@ -1421,6 +1421,37 @@ GameTooltipHeaderText = { GetFont = function() return STANDARD_TEXT_FONT, 14, ""
 GameTooltip = CreateFrame("GameTooltip", "GameTooltip", UIParent, "GameTooltipTemplate")
 GameTooltip:Hide()
 
+-- StaticPopup (Blizzard_StaticPopup): StaticPopup_Show(which, text1, text2, data) shows StaticPopupDialogs[which]
+-- (OnShow on its dialog); the sim keeps the one open as Sim.popup = { which, text, data, dialog }: a test types its
+-- edit box's text and accepts (Sim.AcceptPopup(text): OnAccept), or cancels (Sim.CancelPopup()).
+StaticPopupDialogs = {}
+ACCEPT, CANCEL = "Accept", "Cancel"
+local function PopupDialog(text)
+	local box = { text = text or "" }
+	function box:GetText() return self.text end
+	function box:SetText(t) self.text = t end
+	function box:HighlightText() end
+	local dialog = { editBox = box }
+	function box:GetParent() return dialog end
+	function dialog:GetEditBox() return box end
+	function dialog:Hide() Sim.popup = nil end
+	return dialog
+end
+function StaticPopup_Show(which, text1, text2, data)
+	local info = assert(StaticPopupDialogs[which], "StaticPopup_Show: no dialog " .. tostring(which))
+	local dialog = PopupDialog()
+	Sim.popup = { which = which, text = info.text:format(text1 or "", text2 or ""), data = data, dialog = dialog }
+	if info.OnShow then info.OnShow(dialog, data) end
+	return dialog
+end
+function Sim.AcceptPopup(text)
+	local p = assert(Sim.popup, "no popup open")
+	if text then p.dialog.editBox.text = text end
+	Sim.popup = nil
+	StaticPopupDialogs[p.which].OnAccept(p.dialog, p.data)
+end
+function Sim.CancelPopup() Sim.popup = nil end
+
 -- ColorPickerFrame (Blizzard_ColorPickerFrame, Mainline): SetupColorPickerAndShow(info) shows it on info's colour,
 -- telling swatchFunc (its OnColorSelect fires as it's set); a scenario picks with Sim.PickColor(r, g, b) (swatchFunc),
 -- then Sim.ColorOkay() (swatchFunc again, hidden) or Sim.ColorCancel() (cancelFunc(previous values), hidden).

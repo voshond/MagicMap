@@ -371,7 +371,7 @@ def test_inspector():
         return items(sim.menu) if sim.menu else None
 
     # Small: the actions alone.
-    assert menu(32.28, 49.65) == [("button", "Waypoint here")]
+    assert menu(32.28, 49.65) == [("button", "Waypoint here"), ("button", "Add marker here")]
     sim.Press("M")
     sim.Run(1)
     gold, grey, white = "|cffffd100", "|cff9d9d9d", "|cffffffff"  # (ui/Tip.lua's one DIM)
@@ -383,7 +383,7 @@ def test_inspector():
         ("title", grey + "Level|r |cffffd1001-10|r" + SEP + white + "185 yd|r " + grey + "E of you|r"),
         ("title", grey + "Quest|r |cffffd100Gold Dust Exchange|r " + grey + "7|r"),
         ("title", grey + "Graveyard|r " + white + "Goldshire|r" + SEP + grey + "310 yd W|r"),  # (M4.1's places)
-        ("divider", None), ("button", "Waypoint here")]
+        ("divider", None), ("button", "Waypoint here"), ("button", "Add marker here")]
     # Quest areas off: no area drawn there (its parent off: Layers.lua:82-87, 2297).
     UI.Engine.SetLayer("questAreas", False)
     sim.Run(0.5)
@@ -407,7 +407,7 @@ def test_inspector():
     # A waypoint known (Model's): Clear waypoint.
     UI.Motion.SetFollow(False)
     lines = menu(32.5, 49.6)
-    assert lines[-2:] == [("button", "Waypoint here"), ("button", "Clear waypoint")]
+    assert lines[-3:] == [("button", "Waypoint here"), ("button", "Clear waypoint"), ("button", "Add marker here")]
     sub(sim.menu, "Clear waypoint").onSelect()
     sim.Step()
     assert sim.waypoint is None and obs.waypoint is False and len(ns.Model.Known("waypoint")[0]) == 0

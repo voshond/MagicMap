@@ -95,7 +95,7 @@ view:SetScript("OnMouseDown", Runtime.Wrap("map: press", function(_, button)
 	UI.ZoneInfo.Press()
 	UI.Motion.Press()
 end))
--- Only the left button's release ends a press; the right one's opens the map's menu:
+-- Only the left button's release ends a press; the right one's opens the map's menu, the middle one's adds a marker:
 -- the client's own menu, MenuUtil, so the frame's budget, as the gear's.
 view:SetScript("OnMouseUp", Runtime.Wrap("map: release", function(_, button)
 	if moving then
@@ -111,6 +111,8 @@ view:SetScript("OnMouseUp", Runtime.Wrap("map: release", function(_, button)
 		-- A click, not a drag: a pin's; else a quest's area while zone clicks aren't on offer, else the
 		-- zone flown to.
 		if UI.Motion.Release() and not UI.Pins.Tap(button) then UI.ZoneInfo.Tap() end
+	elseif button == "MiddleButton" and UI.Camera.inst then -- (a marker there: ui/Markers.lua)
+		UI.Markers.Add(UI.Camera.inst, UI.ZoneInfo.CursorTile())
 	end
 end, Runtime.FRAME_MS))
 -- In the window (a tip on one of its widgets goes with it: Game hides only its own).

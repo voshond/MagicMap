@@ -223,6 +223,12 @@ as WalkParts, for tiles with entrances (1..63):
 - `Atlas.Piers(inst)`, `Atlas.Transport(id)`, `Atlas.TransportIDs()`, `Atlas.TransportAt(route, cycle)` (inst, col,
   row, heading, loading), `Atlas.TransportStop(route, stop, cycle)` (docked, wait, stay), `Atlas.TransportMatch(samples)`.
 
+### Data/Fishing.lua, Data/Legacy.lua — `ns.Data.Fishing`, `ns.Data.Legacy` (MapUtils, GPLv3: NOTICE.md)
+- `Fishing[uiMap] = { skill, pools? }`: the skill to fish there, the pools' where they ask more.
+- `Legacy[uiMap] = achievementID`: the zone's Explore achievement (WoW Forever's Legacy, one criterion a subzone).
+- `tools/gen_zone_facts.py <MapUtils checkout>` reads both tables with a pattern each (MapUtils' Lua isn't run).
+- `Atlas.Fishing(uiMap)` (skill, pools), `Atlas.ExploreAchievements()`.
+
 ### Data/Labels.lua — `ns.Data.Labels` (Data/Tiles, Walk, UiMaps, Areas, Anchors, Places)
 `[inst] = { { text, col, row, tier, size, areaID, poiID }, ... }` in rank order (1 first)
 - Every map name as a ranked anchor, ranked offline by tools/gen_labels.py from the

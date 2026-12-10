@@ -51,7 +51,7 @@ local LEVEL_GAP = 0 -- px between the name and its level line (the fonts' own le
 -- The settings' label size ("labels.scale"), a factor on every name's size; the layer's rev moves with it, so the
 -- names are laid out again at the new size (and, as the names', at a new size or opacity).
 local scale, subScale, subSize, scaleRev = 1, 0.8, math.floor(SUB_SIZE * 0.8 + 0.5), 0 -- (Subzone size: 80% by default)
-local zonesOn, subsOn, levelsOn = true, true, false -- Zone names, Subzone names, Zone levels (Settings > Map > Names)
+local zonesOn, subsOn, levelsOn, fishOn = true, true, false, false -- Zone names, Subzone names, Zone levels, Fishing (Settings > Map > Names)
 local zone, sub = ZONE, SUB -- the names' colours (their alphas, the settings' "labels.alpha" and "labels.subAlpha", are each
 -- name's own alpha: Font's fs.base)
 local levelColor = { ZONE[1], ZONE[2], ZONE[3], ZONE[4] * LEVEL_ALPHA } -- a zone's level line while your level isn't known: its name's, quieter
@@ -216,22 +216,35 @@ local function Here()
 	return hz
 end
 
--- A zone's level line ("Level 10-20"), its own label (placed under the zone's name, lighting the same zone on a
--- hover), or nil: none known. The client's range once it gives one (kept then), else the data's.
+-- A zone's line under its name ("Level 10-20", "Fishing 55" or "Level 10-20, fishing 55"), its own label (placed under the zone's name,
+-- lighting the same zone on a hover), or nil: nothing to say. The level: the client's range once it gives one (kept
+-- then), else the data's. The fishing skill: Data/Fishing.lua's (MapUtils'), the pools' after it in brackets.
+local function Range(lo, hi) return lo == hi and tostring(lo) or (lo .. "-" .. hi) end
 local function LevelLabel(l)
 	local lv = l.level
-	if lv and lv.client then return lv end
-	local lo, hi
+	local lo, hi, client
 	local area = l.areaID and Atlas.Area(l.areaID)
-	local client = area and area.uiMap and Model.levels[area.uiMap]
-	if client then
-		lo, hi = client[1], client[2]
-	elseif l.areaID then
-		lo, hi = Atlas.ZoneLevels(l.areaID, Yield)
-		if lo == hi then lo = nil end -- (the data's one level for all of it: a capital's or a sanctuary's, no range to level through)
+	if levelsOn then
+		if lv and lv.client then
+			lo, hi, client = lv.lo, lv.hi, true
+		else
+			client = area and area.uiMap and Model.levels[area.uiMap]
+			if client then
+				lo, hi = client[1], client[2]
+			elseif l.areaID then
+				lo, hi = Atlas.ZoneLevels(l.areaID, Yield)
+				if lo == hi then lo = nil end -- (the data's one level for all of it: a capital's or a sanctuary's, no range to level through)
+			end
+		end
 	end
-	if not (lo and lo > 0) then return nil end
-	local text = "Level " .. (lo == hi and tostring(lo) or (lo .. "-" .. hi))
+	if not (lo and lo > 0) then lo, hi = nil, nil end
+	local fish, pools
+	if fishOn and area and area.uiMap then fish, pools = Atlas.Fishing(area.uiMap) end
+	if not (lo or fish) then return nil end
+	local text = lo and "Level " .. Range(lo, hi) or nil
+	if fish then
+		text = (text and text .. ", fishing " or "Fishing ") .. fish .. (pools and " (" .. pools .. ")" or "")
+	end
 	if not (lv and lv.text == text) then
 		lv = { text = text, key = "level:" .. l.text, col = l.col, row = l.row, areaID = l.areaID, line = true, lo = lo, hi = hi }
 		l.level = lv
@@ -244,7 +257,7 @@ end
 -- quests' own), so the map shows where you'd level; the name's, quieter, until your level is known or with Colour by
 -- difficulty off. One table a difficulty (Font compares the table), made again when the names' opacity or colour changes.
 local function LevelColor(lv)
-	local m = tintOn and Model.ZoneColor(lv.lo, lv.hi)
+	local m = tintOn and lv.lo and Model.ZoneColor(lv.lo, lv.hi)
 	if not m then return levelColor end
 	local c = levelColors[m]
 	if not c then
@@ -272,7 +285,7 @@ UI.Labels = Engine.Layer("labels", 9, function(c, inst, zoom, c0, r0, c1, r1)
 			local mine = yours ~= nil and l.areaID == yours -- (your zone's name: its own size, colour and outline)
 			local w, h = Measure(l, mine and hereSize or size)
 			-- With its level line: one box, the name over the line (each centred on its own height).
-			local lv = levelsOn and LevelLabel(l)
+			local lv = (levelsOn or fishOn) and LevelLabel(l)
 			local lsize = lv and math.max(LEVEL_MIN, math.floor(size * LEVEL_K + 0.5))
 			local lh = lv and lsize * (l.h or 1) + LEVEL_GAP or 0
 			local dy = Spot(c, l, zoom, w, h + lh)
@@ -355,6 +368,7 @@ end
 local SetZones = Switch(function(on) local was = zonesOn; zonesOn = on; return was ~= on end)
 local SetSubs = Switch(function(on) local was = subsOn; subsOn = on; return was ~= on end)
 local SetLevels = Switch(function(on) local was = levelsOn; levelsOn = on; return was ~= on end)
+local SetFishing = Switch(function(on) local was = fishOn; fishOn = on; return was ~= on end)
 local SetTint = Switch(function(on) local was = tintOn; tintOn = on; return was ~= on end)
 local function SetFade(on) fadeOn = on ~= false end -- (the next name to show: nothing to lay out again)
 -- Your zone's name: dressed as yours or as the rest, and its colour, size and outline; laid out again.
@@ -402,6 +416,8 @@ UI.Feel.Add("map", "Names", {
 		tip = "Each zone's level range in small text under its name. Open it (+) for its colours." },
 	{ key = "labels.levelColors", kind = "toggle", label = "Colour by difficulty", default = true, under = "labels.levels", apply = SetTint,
 		tip = "Each level range coloured as a quest of that level would be for you: grey, green, yellow, orange or red. Off: in the zone names' colour." },
+	{ key = "labels.fishing", kind = "toggle", label = "Fishing skill", default = false, under = "labels.zones", apply = SetFishing,
+		tip = "The fishing skill each zone's water asks, small under its name (the pools' in brackets where they ask more)." },
 	{ key = "labels.fade", kind = "toggle", label = "Fade in", default = true, under = "labels.zones", apply = SetFade,
 		tip = "A name new to the view fades in, zone and subzone names alike. Off: it shows at once." },
 	{ key = "labels.here", kind = "toggle", label = "Your zone", default = true, under = "labels.zones", apply = SetHere,

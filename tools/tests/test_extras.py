@@ -1,0 +1,146 @@
+"""MapUtils' smaller features, MagicMap's way:
+
+  test_services: spirit healers and meeting stones (QuestieDB's spawns) as place pins, off until turned on, in
+    the client's icons.
+  test_markers: the map's right-click "Add marker here" (and a middle-click) asks a name in the client's dialog; the
+    marker is a pin with its name; its popup renames and removes it; saved, so a /reload keeps it.
+  test_fade: Fade while moving: walking, the window eases to its visibility (Blizzard's overlay told the same
+    through View.window.alpha); the pointer on the map, or standing still, brings it back whole. Off: never.
+  test_zone_facts: a zone's fishing skill under its name (Settings > Map > Names: Fishing skill) and in the
+    right-click's zone header where a skill is needed; the zone's Explore achievement there (Model.legacy).
+"""
+from test_addon import boot, errors
+from test_world_layers import SETUP, client
+
+GREY = "|cff9d9d9d"
+
+
+def ids(t):
+    return list(t.values())
+
+
+def test_services():
+    L, sim, ns, G = client(big=True, zoom=100)
+    UI, Atlas = ns.UI, ns.Atlas
+    spots = ids(Atlas.Services(0))
+    spirit = [s for s in spots if s.place == "spirit"]
+    stones = [s for s in spots if s.place == "stone"]
+    assert spirit and stones and all(s.name == "Spirit Healer" for s in spirit) and stones[0].name == "Meeting Stone"
+    goldshire = min(spirit, key=lambda s: (s.col - 31.95) ** 2 + (s.row - 49.75) ** 2)
+    pool = lambda: UI.Places.front.pools.pin  # noqa: E731
+
+    def drawn(key):
+        p = pool()
+        return p.at[key] is not None and p.at[key] <= p.n
+    key = f"spirit:{goldshire.id}"
+    assert not drawn(key)  # (off until turned on)
+    UI.Feel.Set("pins.spirit.show", True)
+    sim.Run(1)
+    assert drawn(key)
+    pin = pool()[pool().at[key]]
+    assert pin.entry.name == "Spirit Healer" and sim.state[pin.icon].texture == "Interface\\Icons\\Spell_Holy_Resurrection"
+    stone = next(s for s in stones if s.col > 0)
+    UI.Feel.Set("pins.stone.show", True)
+    sim.Run(1)
+    assert pin.entry.place == "spirit" and ns.Model.Known("places")[0] is not None and stone.id
+    assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
+
+
+def menu_items(sim, ns, G, col, row):
+    G.Over(col, row)
+    sim.Click(ns.UI.Window.view, "RightButton", sim.cursorX, sim.cursorY, "screen")
+    return {e.text: e for e in sim.menu["items"].values() if e.kind == "button"}
+
+
+def test_markers():
+    L, sim, ns, G = client(big=True, zoom=100)
+    UI, S = ns.UI, sim.state
+    items = menu_items(sim, ns, G, 32.2, 49.6)
+    assert "Add marker here" in items
+    items["Add marker here"].onSelect()
+    sim.Run(0.2)
+    assert sim.popup.text == "Name this marker" and sim.popup.dialog.editBox.text == ""
+    sim.AcceptPopup("Camp")
+    sim.Run(1)
+    saved = ids(G.MagicMap2DB.UI.markers)
+    assert [(m.id, m.name, m.inst) for m in saved] == [(1, "Camp", 0)] and abs(saved[0].col - 32.2) < 0.01
+    pool = UI.Places.front.pools.pin
+    pin = pool[pool.at["marker:1"]]
+    assert S[pin.icon].atlas == "xmarksthespot" and pin.entry.name == "Camp"
+
+    # A middle-click: another, named "Marker" when left empty.
+    G.Over(32.4, 49.7)
+    sim.Click(UI.Window.view, "MiddleButton", sim.cursorX, sim.cursorY, "screen")
+    sim.AcceptPopup("")
+    sim.Run(1)
+    assert [m.name for m in ids(G.MagicMap2DB.UI.markers)] == ["Camp", "Marker"]
+
+    # Its popup: Track, Path to, Rename, Remove.
+    actions = ids(UI.Track.Actions(pin.entry))
+    assert [a[1] for a in actions] == ["Track", "Path to", "Rename", "Remove"]
+    actions[2][2]()
+    assert sim.popup.dialog.editBox.text == "Camp"
+    sim.AcceptPopup("Base camp")
+    sim.Run(1)
+    assert ids(G.MagicMap2DB.UI.markers)[0].name == "Base camp"
+
+    # A /reload keeps them.
+    db = L.eval("function(t) return t end")(G.MagicMap2DB)
+    from fixtures import lua_tools
+    L2, sim2, ns2 = boot("MagicMap2DB = " + lua_tools(L).Dump(db))
+    L2.execute(SETUP, sim2, ns2)
+    assert [e.name for e in ids(ns2.UI.Markers.List())] == ["Base camp", "Marker"]
+
+    # Removed: gone, the other kept by its key.
+    ids(UI.Track.Actions(pool[pool.at["marker:1"]].entry))[3][2]()
+    sim.Run(1)
+    assert [m.id for m in ids(G.MagicMap2DB.UI.markers)] == [2]
+    assert pool.at["marker:2"] is not None
+    assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
+
+
+def test_fade():
+    L, sim, ns, G = client()
+    UI = ns.UI
+    frame = UI.Window.frame
+    alpha = lambda: sim.state[frame].alpha  # noqa: E731
+    sim.player.speed = 7
+    sim.Run(2)
+    assert alpha() == 1 and ns.Game.obs is not None  # (off by default)
+    UI.Feel.Set("fade.on", True)
+    sim.cursorX, sim.cursorY = 5, 5  # (off the map)
+    sim.Run(2)
+    assert abs(alpha() - 0.5) < 1e-6 and abs(UI.View().window.alpha - 0.5) < 1e-6
+    G.Over(31.95, 49.75)  # pointing at it: whole
+    sim.Run(1)
+    assert alpha() == 1
+    sim.cursorX, sim.cursorY = 5, 5
+    sim.Run(1)
+    assert abs(alpha() - 0.5) < 1e-6
+    sim.player.speed = 0  # standing: whole
+    sim.Run(1)
+    assert alpha() == 1
+    assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
+
+
+def test_zone_facts():
+    L, sim, ns, G = client(big=True, zoom=60)
+    UI, Atlas = ns.UI, ns.Atlas
+    assert Atlas.Fishing(1429) == (1, None) and Atlas.Fishing(1434) == (130, 205) and Atlas.ExploreAchievements()[1429]
+    UI.Feel.Set("labels.fishing", True)
+    sim.Run(1.5)
+    texts = {sim.state[fs].text for fs in ids(UI.Labels.front.pools.label)[: UI.Labels.front.pools.label.n]} \
+        if UI.Labels.front.pools.label else set()
+    assert "Fishing 1" in texts, texts
+    UI.Feel.Set("labels.levels", True)
+    sim.Run(1.5)
+    texts = {sim.state[fs].text for fs in ids(UI.Labels.front.pools.label)[: UI.Labels.front.pools.label.n]}
+    assert any(t.startswith("Level ") and t.endswith(", fishing 1") for t in texts), [t for t in texts if "Level" in t or "Fish" in t]
+
+    # The right-click's zone header: Duskwood asks fishing 55; its Explore achievement, as Game hands it over.
+    L.execute("""local ns = ... ns.Game.Part("legacy", function() return { [1431] = { 3, 7 } } end)""", ns)
+    sim.Run(0.5)
+    titles = [e.text for e in (menu_items(sim, ns, G, 34.6, 51.9) and sim.menu["items"].values()) if e.kind == "title"]
+    assert titles[0] == "|cffffd100Duskwood|r"
+    assert any(GREY + "Fishing|r |cffffffff55|r" in t and GREY + "Explored|r |cffffffff3/7|r" in t for t in titles), titles
+    assert not errors(sim, ns), "\n\n".join(errors(sim, ns))

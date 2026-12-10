@@ -22,10 +22,12 @@ MagicMap is not affiliated with or endorsed by the Questie project, and doesn't 
 logo for itself: it names Questie only to credit this data and, at runtime, to place Questie's own pins
 on its map when Questie is installed.
 
-## Boat, zeppelin and tram routes
+## Boat, zeppelin and tram routes, zone facts
 
 `Data/Transports.lua` is derived by `tools/gen_transports.py` from **MapUtils** by D4KiR
-(https://github.com/d4kir92/MapUtils): its transport routes and piers, recorded by its author in game. MapUtils
+(https://github.com/d4kir92/MapUtils): its transport routes and piers, recorded by its author in game.
+`Data/Fishing.lua` and `Data/Legacy.lua` (each zone's fishing skill and Explore achievement) are derived from it by
+`tools/gen_zone_facts.py`, on the same terms. MapUtils
 is licensed under the GPLv3; the routes are used, modified (projected onto MagicMap's map coordinates and
 repacked) and redistributed under those terms. MagicMap is not affiliated with MapUtils.
 

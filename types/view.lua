@@ -80,6 +80,7 @@
 ---@field strata string          the window's frame strata: the Minimap's overlay goes in it
 ---@field level integer          the window's frame level
 ---@field homeAlpha number       0..1: the Minimap's home corner (cluster), faded out while big
+---@field alpha number           0..1: the window's (Fade while moving): Blizzard's Minimap over it, seen, takes it too
 
 ---Layers Game acts on:
 ---  "flight", "quests", "pois"  ours are drawn: Game turns Blizzard's tracking of the same off (and back on when not)

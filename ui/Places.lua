@@ -24,6 +24,7 @@ local VESSEL = { size = 20, color = { 0.75, 0.8, 0.9 }, ship = { icon = { atlas 
 
 -- Each kind of place: its layer's key (the gear's), size and fallback colour, its tooltip's line (nil: the place's own text); its type's name and
 -- the art its row shows (the client names each place's); big: on the big map always, zoomed out too (ui/PinTypes.lua).
+local TRIM = { 0.08, 0.92, 0.08, 0.92 } -- an icon's own border trimmed off
 local KINDS = {
 	flight = { key = "flight", size = 18, line = "Flight point", name = "Flight point", sample = "taxinode_neutral", big = "always" },
 	dungeon = { key = "dungeons", size = 20, color = { 0.7, 0.4, 1 }, name = "Dungeon & raid", sample = "dungeon", big = "always" },
@@ -32,15 +33,21 @@ local KINDS = {
 	poi = { key = "areaPOIs", size = 18, color = { 0.6, 0.85, 1 }, name = "Landmark", sample = "poi-town", off = true },
 	pier = { key = "transports", size = 18, color = { 0.75, 0.8, 0.9 }, name = "Boat & zeppelin", sample = "ShipMissionIcon-Training-Map",
 		big = "always", off = true },
+	spirit = { key = "spirit", size = 16, color = { 0.55, 0.85, 1 }, line = "Spirit healer", name = "Spirit healer",
+		art = { texture = "Interface\\Icons\\Spell_Holy_Resurrection", coords = TRIM }, off = true },
+	stone = { key = "stone", size = 16, color = { 0.7, 0.5, 1 }, line = "Meeting stone: summons your party to a dungeon",
+		name = "Meeting stone", art = { texture = "Interface\\Icons\\Spell_Shadow_Twilight", coords = TRIM }, off = true },
 }
-local ORDER = { "flight", "dungeon", "pier", "graveyard", "poi" }
+local ORDER = { "flight", "dungeon", "pier", "graveyard", "spirit", "stone", "poi" }
 local TIPS = { flight = "A flight master you can fly to or from.", dungeon = "A dungeon's or raid's entrance.",
 	pier = "Where a boat, zeppelin or tram calls, where it goes and, once you've ridden it, when it comes.",
+	spirit = "A spirit healer: resurrects your ghost, at a cost.", stone = "A meeting stone by a dungeon: summons your party there.",
 	graveyard = "Where your spirit goes when you release.",
 	poi = "A place the game marks in its zone: a town, a camp, a landmark." }
 for _, place in ipairs(ORDER) do
 	local k = KINDS[place]
-	local t = { id = place, family = "places", name = k.name, look = { size = k.size, icon = { atlas = k.sample, color = k.color } },
+	if k.art then k.look = { size = k.size, icon = k.art, type = place } end
+	local t = { id = place, family = "places", name = k.name, look = { size = k.size, icon = k.art or { atlas = k.sample, color = k.color } },
 		groups = true, big = k.big, tip = TIPS[place] }
 	if k.off then t.show = false end -- (off until turned on)
 	UI.PinTypes.Add(t)
@@ -105,8 +112,9 @@ local function Rev()
 	end
 	local v = LayerOn("vignettes")
 	local p, q, s = select(2, Model.Known("places")), select(2, Model.Known("vignettes")), select(2, Model.Known("vessels"))
-	if on.vignettes ~= v or last.places ~= p or last.vignettes ~= q or last.vessels ~= s then changed = true end
-	on.vignettes, last.places, last.vignettes, last.vessels = v, p, q, s
+	local m = UI.Markers.rev
+	if on.vignettes ~= v or last.places ~= p or last.vignettes ~= q or last.vessels ~= s or last.markers ~= m then changed = true end
+	on.vignettes, last.places, last.vignettes, last.vessels, last.markers = v, p, q, s, m
 	if changed then rev = rev + 1 end
 	return rev
 end
@@ -152,6 +160,7 @@ end
 local function Lines(e)
 	if e.kind == "vignettes" then return e.name, VIGNETTE.line end
 	if e.kind == "vessels" then return Under(e) end
+	if e.kind == "markers" then return e.name, "Your marker" end
 	if e.place == "pier" then return Pier(e) end
 	if e.place == "dungeon" then return e.name, e.icon.atlas == "raid" and "Raid" or "Dungeon", e.text end
 	return e.name, KINDS[e.place].line or e.text
@@ -160,8 +169,11 @@ end
 UI.Places = Pins.Layer("places", LEVEL, function(put)
 	for _, e in ipairs(Model.Known("places")) do
 		local k = KINDS[e.place]
-		if on[e.place] and not (e.place == "flight" and on.blips) then put(e, Look(e.place, k.size, e, k.color or FACTION[e.faction] or GOLD)) end
+		if k.art then
+			if on[e.place] then put(e, k.look) end
+		elseif on[e.place] and not (e.place == "flight" and on.blips) then put(e, Look(e.place, k.size, e, k.color or FACTION[e.faction] or GOLD)) end
 	end
+	for _, e in ipairs(UI.Markers.List()) do put(e, UI.Markers.LOOK) end
 	if on.pier then
 		for _, e in ipairs(Model.Known("vessels")) do put(e, Look("vessel", VESSEL.size, VESSEL[e.vessel], VESSEL.color)) end
 	end

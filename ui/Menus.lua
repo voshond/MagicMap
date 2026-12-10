@@ -454,6 +454,7 @@ function Menus.Map(owner, col, row)
 	if Model.waypointSet then -- (wherever it is)
 		items[#items + 1] = { "Clear waypoint", function() Command({ kind = "waypoint", pos = false }) end }
 	end
+	if inst then items[#items + 1] = { "Add marker here", function() UI.Markers.Add(inst, col, row) end } end
 	local info = UI.BigMap.big and UI.ZoneInfo.At(col, row) or nil
 	if not (items[1] or info) then return end
 	Menus.Show(owner, function(_, root)

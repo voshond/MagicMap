@@ -45,10 +45,12 @@
 ---                                   names an explored area at the cell's centre, false where it names none (the
 ---                                   inspector's Unexplored), missing where no zone is (sea). A row changed is a new table.
 ---@field tracking? MM.ObsTracking[] on change: Blizzard's minimap tracking types
----@field skills? { herb: integer, ore: integer } on change: Herbalism's and Mining's rank with its bonus, 0 for one not
+---@field skills? { herb: integer, ore: integer, fish: integer } on change: Herbalism's, Mining's and Fishing's rank with its bonus, 0 for one not
 ---                                   learnt (game/parts/Skills.lua): a blip's tooltip colours a node by it (ui/BlipTip.lua)
 ---@field buttons? MM.ObsButton[]    on change: the Minimap's buttons, addons' and Blizzard's (game/MinimapButtons.lua)
 ---@field clock? MM.ObsClock         on change: the time and whether it's day (game/parts/Clock.lua)
+---@field legacy? table<MM.UiMapID, integer[]> on change: each zone's Explore achievement, { done, total } of its criteria
+---                                   (WoW Forever's Legacy: game/parts/Legacy.lua); read while the big map shows
 ---@field ride? MM.ObsRide           per frame: the server's time and whether you're on a flight (game/parts/Ride.lua)
 ---@field interior? MM.ObsInterior|false on change: the building you're in and its room (ADR 0008); false = in none
 ---@field addons? MM.ObsAddon[]      on change: other addons whose pins Game can borrow (View.layers "addon:<key>")

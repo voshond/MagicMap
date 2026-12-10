@@ -1,5 +1,5 @@
 -- Places (Data/Places.lua): flight points and paths, points of interest,
--- dungeons and their entrances.
+-- dungeons and their entrances; and the spirit healers and meeting stones (Data/Npcs.lua, Data/Objects.lua).
 
 local _, ns = ...
 local Atlas = ns.Atlas or {}; ns.Atlas = Atlas
@@ -78,4 +78,31 @@ function Atlas.Dungeons(inst)
 		end)
 	end
 	return entrances[inst] or NONE
+end
+
+-- The spirit healers and meeting stones: their NPCs' and objects' spawns (QuestieDB's: Data/Npcs.lua, Objects.lua),
+-- by id (the rows named "Spirit Healer" and "Meeting Stone" there: a scan of every row by name would decode thousands).
+local SERVICES = {
+	{ place = "spirit", kind = "npc", ids = { 6491, 278875 } },
+	{ place = "stone", kind = "object", ids = { 178824, 178825, 178826, 178828, 178829, 178831, 178832, 178833, 178834,
+		178844, 178845, 178884, 179554, 179555, 179584, 179585, 179586, 179587, 179595, 179596, 185321, 185433, 186251 } },
+}
+local services -- inst -> { { place, id, name, col, row }, ... }
+function Atlas.Services(inst)
+	if not services then
+		services = {}
+		for _, s in ipairs(SERVICES) do
+			for _, id in ipairs(s.ids) do
+				local e = s.kind == "npc" and Atlas.Npc(id) or Atlas.Object(id)
+				for i, pts in pairs(e and e.spawns or NONE) do
+					local list = services[i] or {}
+					services[i] = list
+					for k = 1, #pts, 2 do
+						list[#list + 1] = { place = s.place, id = id .. ":" .. k, name = e.name, col = pts[k], row = pts[k + 1] }
+					end
+				end
+			end
+		end
+	end
+	return services[inst] or NONE
 end

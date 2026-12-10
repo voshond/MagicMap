@@ -382,6 +382,23 @@ local function LevelLine(zone)
 	return DIM .. "Level|r " .. (c and UI.Tip.Hex(c) or WHITE) .. (lo == hi and tostring(lo) or (lo .. "-" .. hi)) .. "|r"
 end
 
+-- "Fishing 130 (205)", Data/Fishing.lua's for the zone (MapUtils'), red while your skill (Model.skills) is under it;
+-- none where anyone can fish (1).
+local function FishingLine(zone)
+	local lo, pools = Atlas.Fishing(zone.mapID)
+	if not (lo and lo > 1) then return nil end
+	local skill = Model.skills and Model.skills.fish
+	local c = skill and skill > 0 and skill < lo and "|cffff4040" or WHITE
+	return DIM .. "Fishing|r " .. c .. lo .. (pools and " (" .. pools .. ")" or "") .. "|r"
+end
+
+-- "Explored 7/12", the zone's Explore achievement's criteria you have (Model.legacy: WoW Forever's Legacy).
+local function ExploreLine(zone)
+	local p = Model.legacy and Model.legacy[zone.mapID]
+	if not p then return nil end
+	return DIM .. "Explored|r " .. (p[1] == p[2] and GOLD or WHITE) .. p[1] .. "/" .. p[2] .. "|r"
+end
+
 -- The areas explored at the spot: false if the client names none at its cell (Game's
 -- sweep, Model.exploredCells: a city has no fog to lift, nil); else those of its chain (the area there, then
 -- each it's in, up to the zone) the client names explored (Model.explored), their names but the zone's, the
@@ -532,6 +549,9 @@ function ZoneInfo.At(col, row)
 		out[2] = PlaceLine(zone, inst, col, row)
 		local levels, you = LevelLine(zone), YouLine(inst, col, row)
 		out[3] = levels and you and (levels .. SEP .. you) or levels or you
+		local fish, explored = FishingLine(zone), ExploreLine(zone)
+		local more = fish and explored and (fish .. SEP .. explored) or fish or explored
+		if more then out[#out + 1] = more end
 	else
 		-- Open sea, or a map without zones: the map's name, and the distance.
 		local m = Atlas.Continent(inst)
