@@ -47,6 +47,7 @@ NOTICE.md), not the client; its Lua is read as data only:
     git clone --depth 1 https://github.com/d4kir92/MapUtils ../MapUtils
     .venv/bin/python tools/gen_transports.py ../MapUtils   # Data/Transports.lua (reads Data/UiMaps.lua)
     .venv/bin/python tools/gen_zone_facts.py ../MapUtils   # Data/Fishing.lua, Data/Legacy.lua
+    .venv/bin/python tools/gen_instances.py ../MapUtils    # Data/Instances.lua, Textures/Dungeon*.blp (ADR 0013)
 
 The map art repairs aren't regenerated with the rest: a new run gives new pictures, and each costs money
 (OpenAI's image edits; the key is `OPENAI_API_KEY` or the repo's `.env`). `tools/ai_regions.json` holds the

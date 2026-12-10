@@ -229,6 +229,17 @@ as WalkParts, for tiles with entrances (1..63):
 - `tools/gen_zone_facts.py <MapUtils checkout>` reads both tables with a pattern each (MapUtils' Lua isn't run).
 - `Atlas.Fishing(uiMap)` (skill, pools), `Atlas.ExploreAchievements()`.
 
+### Data/Instances.lua — `ns.Data.Instances` (MapUtils; the pictures not under the GPLv3: NOTICE.md)
+- `maps[instanceID] = { name, raid, { { file, floor name, credit, height }, ... } }`: file a Textures/Dungeon*.blp
+  (1024 px square, its top `height` px the map).
+- `pins[instanceID][floor] = { { kind, u, v, ... }, ... }`: u, v of the picture's map part; boss (npc, name, level,
+  rank: 1 elite, 2 rare elite, 3 boss, 4 rare), entrance, level (to floor, up), queststart / questend (quest, name),
+  item (item, hint).
+- `tools/gen_instances.py <MapUtils checkout>` writes it and copies the pictures (ADR 0013).
+- `Atlas.InstanceMap(inst)`, `Atlas.InstanceMaps()`, `Atlas.FloorOf(map)` (a floor map's instance: map -instanceID),
+  `Atlas.FloorRect(floor)`, `Atlas.FloorToTile(floor, u, v)`, `Atlas.InstancePins(inst, floor)`; `Atlas.TileBounds`
+  of a floor map is its picture's rectangle.
+
 ### Data/Labels.lua — `ns.Data.Labels` (Data/Tiles, Walk, UiMaps, Areas, Anchors, Places)
 `[inst] = { { text, col, row, tier, size, areaID, poiID }, ... }` in rank order (1 first)
 - Every map name as a ranked anchor, ranked offline by tools/gen_labels.py from the

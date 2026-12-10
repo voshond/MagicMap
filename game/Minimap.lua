@@ -607,7 +607,7 @@ Game.Apply("minimap", function(view)
 		Release()
 	elseif m.engaged or Take() then
 		local _, kind = GetInstanceInfo()
-		m.instance = kind ~= nil and kind ~= "none" and not view.here -- (where it keeps where you are, the overlay)
+		m.instance = kind ~= nil and kind ~= "none" and not view.here and not view.floors -- (where it keeps where you are, the overlay; the big map on a dungeon's floors: ours)
 		Hold(Minimap)
 		if m.instance then
 			Instance(w, view)

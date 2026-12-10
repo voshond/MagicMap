@@ -350,10 +350,25 @@ local function ByName(a, b) return a.name < b.name end
 
 -- { continents = { maps }, others = { maps }, dungeon = { { name, maps }, ... }, raid = ... }: instances by
 -- the continent their entrance is on, "Other" (unplaced) last.
+-- The maps to pick: Atlas's tile maps, but an instance with floors (atlas/Instances.lua) by its floor map
+-- (-instanceID) instead (the tiles of most dungeons are a cave's ground alone), its entrance's continent its group.
+local function Picks()
+	local picks = {}
+	for _, m in ipairs(Atlas.Maps()) do
+		if not Atlas.InstanceMap(m.inst) then picks[#picks + 1] = m end
+	end
+	for _, f in ipairs(Atlas.InstanceMaps()) do
+		local d = Atlas.Dungeon(f.inst)
+		picks[#picks + 1] = { inst = f.id, name = f.name, kind = f.raid and "raid" or "dungeon", continent = d and d.entranceInst }
+	end
+	return picks
+end
+Menus.Picks = Picks
+
 local function Groups()
 	local g, byKind, names = { continents = {}, others = {} }, {}, {}
 	for _, m in ipairs(Atlas.Maps()) do names[m.inst] = m.name end
-	for _, m in ipairs(Atlas.Maps()) do
+	for _, m in ipairs(Picks()) do
 		if m.kind then
 			local groups = byKind[m.kind] or {}
 			byKind[m.kind] = groups
@@ -431,6 +446,9 @@ Command({ kind = "slash", name = "map", help = "<id|name>: show a map whole; alo
 	local id = tonumber(arg)
 	for _, m in ipairs(Atlas.Maps()) do
 		if m.inst == id or m.name:lower() == arg then return Menus.ShowMap(m.inst) end
+	end
+	for _, f in ipairs(Atlas.InstanceMaps()) do -- (a dungeon's floors: its name, or -instanceID)
+		if f.id == id or f.name:lower() == arg then return Menus.ShowMap(f.id) end
 	end
 	local names = {}
 	for _, m in ipairs(Atlas.Maps()) do names[#names + 1] = m.inst .. "=" .. m.name end

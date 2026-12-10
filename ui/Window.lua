@@ -140,10 +140,13 @@ local function You()
 	return you and you.inst and you
 end
 
--- Your map, if we can show it: an instance that withholds where you are counts only with its
--- tiles; in one we have none for, the map stays the one you came from.
+-- Your map, if we can show it: an instance that withholds where you are counts with its floors on the big map (its
+-- floor map: atlas/Instances.lua), else only with its tiles; in one we have none for, the map stays the one you
+-- came from.
 local function Mine(you)
-	return you and (you.col or Atlas.Tiles(you.inst)) and you.inst
+	if not you then return nil end
+	if not you.col and UI.BigMap.big and Atlas.InstanceMap(you.inst) then return -you.inst end
+	return (you.col or Atlas.Tiles(you.inst)) and you.inst
 end
 
 local drawn -- the map the layers show
@@ -184,7 +187,11 @@ Runtime.Step("ui", "map: draw", function(elapsed)
 	local you, Motion = You(), UI.Motion
 	Motion.Chase(you) -- (a map that withholds where you are: the whole of it)
 	local mine = Mine(you)
-	if not Camera.inst or (Camera.follow and mine) then Camera.inst = mine or Camera.inst or 0 end -- following: your map
+	if not Camera.inst or (Camera.follow and mine) then -- following: your map (a floor map, whole)
+		local to = mine or Camera.inst or 0
+		if to ~= Camera.inst and Atlas.FloorOf(to) then Motion.FitMap(to) end
+		Camera.inst = to
+	end
 	Motion.Measure(elapsed)
 	local inst = Camera.inst
 	if inst ~= drawn then SetInst(inst) end

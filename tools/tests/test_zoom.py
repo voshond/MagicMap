@@ -316,8 +316,8 @@ def test_big_map_reset():
 def test_instance_zoom():
     """In an instance that withholds where you are, Blizzard's own Minimap shows in place of the map, and the zoom is
     its own: going in changes nothing (its zoom the default's, the camera as it was), the wheel walks its six zooms in
-    order and stops at each end, on the big map too, a zoom left alone goes back to the default's, and out again the
-    map is at the zoom you had."""
+    order and stops at each end, a zoom left alone goes back to the default's, and out again the map is at the zoom you
+    had. The big map in a dungeon with floors shows them, ours (ui/Floors.lua), its wheel ours."""
     L, sim, ns = boot(SMALL)
     sim.cursorX, sim.cursorY = 5, 5
     sim.Run(6)
@@ -353,12 +353,13 @@ def test_instance_zoom():
     sim.Run(4)  # left alone, the cursor off it: the default's again
     assert watch(1) == {(zoom, default, False)}
 
+    # The big map: the Deadmines' floors (ui/Floors.lua), the wheel ours, Blizzard's Minimap left at the default's.
     UI.BigMap.Toggle()
     sim.Run(1)
-    assert wheel(1) == [default + 1] and wheel(-1) == [default]
+    assert UI.Camera.inst == -36 and not ns.Model.minimap.instance and wheel(1) == [default]
     UI.BigMap.Toggle()
     sim.Run(1)
-    assert blizzard() == default and cam.zoom == zoom
+    assert blizzard() == default and ns.Model.minimap.instance
 
     wheel(1)
     sim.cursorX, sim.cursorY = 5, 5

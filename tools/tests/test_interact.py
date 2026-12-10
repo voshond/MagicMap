@@ -72,9 +72,12 @@ def test_picker():
     assert ("radio", "Azshara Crater") in items(sub(root, "Other maps"))
     dungeons = sub(root, "Dungeons")
     assert items(dungeons) == [("button", "Eastern Kingdoms"), ("button", "Kalimdor"), ("button", "Other")]
-    assert items(sub(dungeons, "Eastern Kingdoms")) == [("radio", n) for n in ("Deadmines", "Scarlet Monastery",
-                                                                               "Scholomance", "Shadowfang Keep", "Stratholme")]
-    assert items(sub(sub(root, "Raids"), "Eastern Kingdoms")) == [("radio", "Blackwing Lair"), ("radio", "Zul'Gurub")]
+    # (an instance with floors by its floor map, ui/Floors.lua: The Deadmines, not its tiles' Deadmines)
+    assert items(sub(dungeons, "Eastern Kingdoms")) == [("radio", n) for n in (
+        "Blackrock Depths", "Blackrock Spire", "Gnomeregan", "Scarlet Monastery", "Scholomance", "Shadowfang Keep",
+        "Stratholme", "Temple of Atal'Hakkar", "The Deadmines", "The Stockade", "Uldaman")]
+    assert items(sub(sub(root, "Raids"), "Eastern Kingdoms")) == [("radio", n) for n in (
+        "Blackwing Lair", "Molten Core", "Zul'Gurub")]
     ek, kalimdor = sub(root, "Eastern Kingdoms"), sub(root, "Kalimdor")
     assert ek.isSelected() and not kalimdor.isSelected()
     # Picked: Kalimdor whole (its continent's rect at fit 1), following off.
@@ -93,7 +96,9 @@ def test_picker():
     L.execute("""local ns = ...
         local maps = { { inst = 0, name = "Eastern Kingdoms" }, { inst = 33, name = "Shadowfang Keep", kind = "dungeon", continent = 0 },
             { inst = 36, name = "Deadmines", kind = "dungeon", continent = 0 } }
-        ns.Atlas.Maps = function() return maps end""", ns)
+        ns.Atlas.Maps = function() return maps end
+        ns.Atlas.InstanceMaps = function() return {} end
+        ns.Atlas.InstanceMap = function() return nil end""", ns)
     sim.FireScript(hit, "OnClick", "LeftButton", False)
     assert items(sim.menu) == [("title", "Continents"), ("radio", "Eastern Kingdoms"), ("divider", None),
                                ("title", "Instances"), ("button", "Dungeons")]

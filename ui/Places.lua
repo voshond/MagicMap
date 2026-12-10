@@ -112,9 +112,11 @@ local function Rev()
 	end
 	local v = LayerOn("vignettes")
 	local p, q, s = select(2, Model.Known("places")), select(2, Model.Known("vignettes")), select(2, Model.Known("vessels"))
-	local m = UI.Markers.rev
-	if on.vignettes ~= v or last.places ~= p or last.vignettes ~= q or last.vessels ~= s or last.markers ~= m then changed = true end
-	on.vignettes, last.places, last.vignettes, last.vessels, last.markers = v, p, q, s, m
+	local m, f = UI.Markers.rev, UI.Floors.rev
+	if on.vignettes ~= v or last.places ~= p or last.vignettes ~= q or last.vessels ~= s or last.markers ~= m or last.floors ~= f then
+		changed = true
+	end
+	on.vignettes, last.places, last.vignettes, last.vessels, last.markers, last.floors = v, p, q, s, m, f
 	if changed then rev = rev + 1 end
 	return rev
 end
@@ -161,12 +163,13 @@ local function Lines(e)
 	if e.kind == "vignettes" then return e.name, VIGNETTE.line end
 	if e.kind == "vessels" then return Under(e) end
 	if e.kind == "markers" then return e.name, "Your marker" end
+	if e.kind == "floors" then return UI.Floors.Lines(e) end
 	if e.place == "pier" then return Pier(e) end
 	if e.place == "dungeon" then return e.name, e.icon.atlas == "raid" and "Raid" or "Dungeon", e.text end
 	return e.name, KINDS[e.place].line or e.text
 end
 
-UI.Places = Pins.Layer("places", LEVEL, function(put)
+UI.Places = Pins.Layer("places", LEVEL, function(put, inst)
 	for _, e in ipairs(Model.Known("places")) do
 		local k = KINDS[e.place]
 		if k.art then
@@ -174,6 +177,8 @@ UI.Places = Pins.Layer("places", LEVEL, function(put)
 		elseif on[e.place] and not (e.place == "flight" and on.blips) then put(e, Look(e.place, k.size, e, k.color or FACTION[e.faction] or GOLD)) end
 	end
 	for _, e in ipairs(UI.Markers.List()) do put(e, UI.Markers.LOOK) end
+	local floor = UI.Floors.Pins(inst) -- (a floor map's: ui/Floors.lua)
+	for i = 1, #floor, 2 do put(floor[i], floor[i + 1]) end
 	if on.pier then
 		for _, e in ipairs(Model.Known("vessels")) do put(e, Look("vessel", VESSEL.size, VESSEL[e.vessel], VESSEL.color)) end
 	end

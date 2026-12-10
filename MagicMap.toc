@@ -40,6 +40,7 @@ Data\Light.lua
 Data\Transports.lua
 Data\Fishing.lua
 Data\Legacy.lua
+Data\Instances.lua
 atlas\Coords.lua
 atlas\Tiles.lua
 atlas\Anchors.lua
@@ -53,6 +54,7 @@ atlas\Camera.lua
 atlas\Labels.lua
 atlas\Interiors.lua
 atlas\Transports.lua
+atlas\Instances.lua
 
 # Runtime
 runtime\Runtime.lua
@@ -168,6 +170,7 @@ ui\BlipNames.lua
 ui\Cluster.lua
 ui\Resources.lua
 ui\Rares.lua
+ui\Floors.lua
 ui\Markers.lua
 ui\Places.lua
 ui\QuestTooltip.lua

@@ -241,6 +241,14 @@ Places > Vessel under way), its tooltip its next stop and when.
 **Spirit healers and meeting stones** (Settings > Pins > Places, each off until you turn it on): where they stand,
 from QuestieDB's spawns, in the client's resurrection and summoning icons.
 
+**Dungeon and raid maps.** 35 dungeons and raids have a map of their floors (MapUtils' pictures, NOTICE.md): in one,
+the big map opens on it (the small map stays Blizzard's minimap), and the map picker (Instances) and `/mm map` open
+any of them from anywhere, as does Open map in a dungeon entrance's popup. A row under the title picks the floor
+(kept for next time); the picture's author is credited in the corner where it isn't the game's. On it, in Blizzard's
+icons: the bosses (name, level, elite or rare), the entrance, the ways to the other floors (a click goes there),
+quests given or handed in there and quest items to find (Settings > Pins > Places). The client says nothing of where
+you are inside, so there's no arrow.
+
 **Your markers.** Right-click the big map and pick Add marker here, or middle-click it: the client's dialog asks a
 name (empty: "Marker"), and a red cross marks the spot on both maps (Settings > Pins > Places > Your marker). Click it
 for Track, Path to, Rename and Remove. They're saved for the account.
@@ -322,7 +330,8 @@ only then; a row with more under it (Pins' families and types) has a plus that o
   then (the ones on the map stay): the game blocks addons from some things in combat and blames MagicMap for what
   another addon's code, or Blizzard's map, does when MagicMap started it.
 - **Indoors** only buildings with Blizzard's indoor minimap pictures get them; elsewhere the terrain.
-- **Instances** that hide your position show Blizzard's own minimap, ground and all.
+- **Instances** that hide your position show Blizzard's own minimap, ground and all, on the small map. On the big map
+  a dungeon with floors shows them, with no arrow: the floor is the one you pick.
 - **Rotate Minimap**: MagicMap stays north up, and other addons' minimap pins hide while it's on.
 - **Other minimap addons** (SexyMap, square-minimap addons) may conflict. While FarmHud has the
   minimap, MagicMap leaves it to FarmHud.

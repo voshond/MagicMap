@@ -55,6 +55,7 @@ Atlas.FORMATS = {
 	Transports = 1, -- Data/Transports.lua (tools/gen_transports.py)
 	Fishing = 1,   -- Data/Fishing.lua (tools/gen_zone_facts.py)
 	Legacy = 1,    -- Data/Legacy.lua (tools/gen_zone_facts.py)
+	Instances = 1, -- Data/Instances.lua (tools/gen_instances.py)
 }
 local Data = ns.Data or {}; ns.Data = Data
 Atlas.Data = Data -- raw datasets, read only: for tests and game/NoData.lua (which data loaded); use Atlas's functions

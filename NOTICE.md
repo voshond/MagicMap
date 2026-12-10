@@ -31,6 +31,17 @@ on its map when Questie is installed.
 is licensed under the GPLv3; the routes are used, modified (projected onto MagicMap's map coordinates and
 repacked) and redistributed under those terms. MagicMap is not affiliated with MapUtils.
 
+## Dungeon and raid maps
+
+`Textures/Dungeon*.blp` and `Data/Instances.lua` come from **MapUtils** (above) by `tools/gen_instances.py`. The pins'
+data is used under MapUtils' GPLv3. The pictures are **not covered by the GPLv3 licence** above: they're copied as
+MapUtils ships them. Most are the game's own dungeon map art, whose rights remain Blizzard Entertainment's. The WoW
+Forever dungeons' maps and some floors of the Temple of Atal'Hakkar are by Santiago Reyes, from his Atlas de Azeroth:
+Forever (https://asguevara433.wixsite.com/srmaps, sreyesmaps.com), which MapUtils uses with his general permission for
+addons; his watermarks and credits stay in the pictures, and the map names him under each of his floors. They're
+included so the dungeons have a map, and aren't offered for any other use. If you hold rights to one of these
+pictures and object, open an issue and it will be removed.
+
 ## Game data
 
 The map's terrain tiles, indoor maps, icons and the rest of `Data/` are read from the World of Warcraft

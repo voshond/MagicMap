@@ -254,6 +254,7 @@ end
 -- tracking" ("Stop pathing") while it's the mode (its button gold-trimmed); a quest's follow it, and Open in quest log;
 -- your waypoint's own pin, Clear waypoint too.
 function Track.Actions(e)
+	if e.kind == "floors" then return UI.Floors.Actions(e) end -- (inside a dungeon: no waypoint, a way to another floor)
 	local mode, quest = Mode(e), e.kind == "quests"
 	local list = {
 		{ mode == "track" and "Stop tracking" or "Track", function()
@@ -265,6 +266,10 @@ function Track.Actions(e)
 	}
 	if quest then list[3] = { "Open in quest log", function() Pick(OpenLog, e) end, icon = LOG_ICON } end
 	if e.kind == "waypoint" then list[3] = { "Clear waypoint", function() Pick(Track.Stop) end, word = "Clear", icon = CLEAR_ICON } end
+	local id = e.place == "dungeon" and UI.Floors.Entrance(e)
+	if id then -- (its floors: ui/Floors.lua)
+		list[3] = { "Open map", function() Pick(UI.Floors.Open, id) end, word = "Map", icon = CLEAR_ICON }
+	end
 	if e.kind == "markers" then -- (yours: ui/Markers.lua)
 		list[3] = { "Rename", function() Pick(UI.Markers.Rename, e) end, word = "Rename", icon = CLEAR_ICON }
 		list[4] = { "Remove", function() Pick(UI.Markers.Remove, e) end, word = "Remove", icon = CLEAR_ICON }

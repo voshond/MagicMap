@@ -2221,6 +2221,7 @@ ATLASES["!UI-Frame-Metal-EdgeRight"] = { 95, 128 }
 ATLASES["UI-QuestPoi-QuestNumber"], ATLASES["deathrecap-icon-tombstone"] = { 32, 32 }, { 15, 20 }
 ATLASES["poi-graveyard-neutral"] = { 12, 16 }
 ATLASES["ShipMissionIcon-Training-Map"] = { 32, 32 } -- piers and ships under way (ui/Places.lua)
+ATLASES["CaveUnderground-Up"], ATLASES["CaveUnderground-Down"] = { 32, 32 }, { 32, 32 } -- a dungeon's ways between floors (ui/Floors.lua)
 ATLASES["Waypoint-MapPin-Tracked"] = { 30, 30 }
 ATLASES["WhiteCircle-RaidBlips"] = { 16, 16 } -- party and raid members (ui/Group.lua)
 ATLASES["worldquest-tracker-ring"] = { 64, 64 } -- a ping's ring (ui/Ping.lua)
