@@ -6,7 +6,7 @@ The repo root is the addon root. Folders follow architecture.md: two libraries
 ```
 MagicMap.toc          load order (below), generated from each folder's files.txt
 Data/                 generated Atlas data (the QuestieDB-derived five: NOTICE.md)
-Textures/             generated textures the addon loads (the map art alone: BaseEasternKingdoms and BaseKalimdor: tools/gen_base.py; Repaint*: tools/ai_map.py, not under the GPLv3: NOTICE.md)
+Textures/             generated textures the addon loads (the map art alone: BaseEasternKingdoms and BaseKalimdor: tools/gen_base.py; Repaint*: tools/ai_map.py; Dungeon*: tools/gen_instances.py, MapUtils' floors, ADR 0013; Repaint* and Dungeon* not under the GPLv3: NOTICE.md)
 atlas/                Atlas library: facts that hold (plain Lua 5.1, no WoW API)
 runtime/              Runtime library: when things run (frame steps, slices, timers, events, perf)
 game/                 Game system: the only code that touches the WoW API, other addons, SavedVariables

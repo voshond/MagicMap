@@ -268,10 +268,12 @@ local CALM = 2 -- frames our zoom and its radius stay still before it's seen
 local SETTLE = 3 -- frames unseen after a new zoom (GetZoom has it at once; its radius, a frame or two later)
 local seen -- (nil: not yet set either way)
 -- Seen, or out of sight: alpha 0, its icons a speck, beneath the window (w: View.window, its strata and level).
+local alpha = 1 -- the overlay's while seen: the window's (View.window.alpha: Fade while moving)
 local function See(mm, on, w)
-	if on ~= seen then
-		seen = on
-		mm:SetAlpha(on and 1 or 0)
+	local a = w and w.alpha or 1
+	if on ~= seen or on and a ~= alpha then
+		seen, alpha = on, a
+		mm:SetAlpha(on and a or 0)
 		mm:SetIconScale(on and 1 or SPECK)
 		m.overlaid = on
 		Mouse(on)
@@ -605,7 +607,7 @@ Game.Apply("minimap", function(view)
 		Release()
 	elseif m.engaged or Take() then
 		local _, kind = GetInstanceInfo()
-		m.instance = kind ~= nil and kind ~= "none" and not view.here -- (where it keeps where you are, the overlay)
+		m.instance = kind ~= nil and kind ~= "none" and not view.here and not view.floors -- (where it keeps where you are, the overlay; the big map on a dungeon's floors: ours)
 		Hold(Minimap)
 		if m.instance then
 			Instance(w, view)

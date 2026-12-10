@@ -75,6 +75,8 @@
 ---@field path? { quest?: number, inst?: MM.Inst, col?: MM.Col, row?: MM.Row, zoom?: number, seen?: true }  what's pathed (ui/Track.lua: Path to, not Track): the followed quest's id (seen: it's been seen followed since, so unfollowed ends it), or the waypoint's pos; zoom: the small map's when the framing began, the zoom it never goes in past (ui/Path.lua, ui/Motion.lua); nil: what you go to is tracked (the gold arrow alone), not pathed
 ---@field feel? table<string, number|string|boolean>  the settings changed from their defaults, by key ("path.style", "labels.scale"...: each declared by its owner, ui/Feel.lua Feel.Add; a colour a preset's name or "#rrggbb", a list its values joined by commas); one of the wrong type, out of its slider's range or no longer offered is dropped at load (Feel.Loaded), an unknown key kept; nil when none is
 ---@field feelPage? string        the settings window's last page (ui/Feel.lua Feel.Page: "general", "map"...); a page that's gone is ignored
+---@field floors? table<MM.Inst, integer>  the floor last picked on each dungeon's map (ui/Floors.lua)
+---@field markers? { id: integer, name: string, inst: MM.Inst, col: MM.Col, row: MM.Row }[]  your markers (ui/Markers.lua)
 ---@field questCollapsed? table<string, boolean>  the big map's quest log's headers folded, by name (ui/QuestLog.lua); nil: none
 ---@field debug boolean             /mm debug's title line (Core.lua:1746-1748); default false
 
@@ -83,6 +85,12 @@
 ---@class MM.SavedModel: MM.SavedPart
 ---@field _v 1
 ---@field rares table<MM.Inst, table<string, MM.SavedRare>>  key "npc:<id>", else "at:<col*64 rounded>:<row*64 rounded>"
+---@field transports table<integer, MM.SavedTimetable>  the boats' and zeppelins' timetables learned by riding (model/Transports.lua), by route
+
+---@class MM.SavedTimetable
+---@field phase number    the server time (s) at which the route's cycle began
+---@field t MM.Epoch      when it was learned (older than 30 days: not used)
+---@field build? string   the game build it was learned on (another: not used)
 
 ---@class MM.SavedRare
 ---@field name string

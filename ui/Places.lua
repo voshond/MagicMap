@@ -1,5 +1,6 @@
 -- Places on the map: Known("places") as pins on the pin store (ui/Pins.lua), each kind its gear row:
--- flight points (their art, 18; else a dot of their faction's colour), dungeon entrances (20), graveyards (16, off until turned on) and the zones' points of
+-- flight points (their art, 18; else a dot of their faction's colour), dungeon entrances (20), piers (18: a ship's, a
+-- zeppelin's art, a tram's dot), graveyards (16, off until turned on) and the zones' points of
 -- interest (18), each in the art Model hands on: the client's atlas (Blizzard's HD art), a point of
 -- interest without one its POIIcons cell (the art the client draws it with), a dot of the kind's colour
 -- where the client has neither (ui/Pins.lua's (d)). And what the game shows near you now: Known("vignettes"),
@@ -9,7 +10,7 @@
 -- for each place, so no icon to choose.
 
 local _, ns = ...
-local UI, Model = ns.UI, ns.Model
+local UI, Model, Atlas = ns.UI, ns.Model, ns.Atlas
 local Pins, Menus, Engine = UI.Pins, UI.Menus, UI.Engine
 local LayerOn = Engine.LayerOn
 
@@ -20,21 +21,31 @@ local VIGNETTE = { size = 20, color = { 1, 0.4, 0.3 }, line = "Nearby now", samp
 
 -- Each kind of place: its layer's key (the gear's), size and fallback colour, its tooltip's line (nil: the place's own text); its type's name and
 -- the art its row shows (the client names each place's); big: on the big map always, zoomed out too (ui/PinTypes.lua).
+local TRIM = { 0.08, 0.92, 0.08, 0.92 } -- an icon's own border trimmed off
 local KINDS = {
 	flight = { key = "flight", size = 18, line = "Flight point", name = "Flight point", sample = "taxinode_neutral", big = "always" },
 	dungeon = { key = "dungeons", size = 20, color = { 0.7, 0.4, 1 }, name = "Dungeon & raid", sample = "dungeon", big = "always" },
 	graveyard = { key = "graveyards", size = 16, color = { 0.7, 0.7, 0.7 }, line = "Graveyard", name = "Graveyard",
 		sample = "poi-graveyard-neutral", off = true },
 	poi = { key = "areaPOIs", size = 18, color = { 0.6, 0.85, 1 }, name = "Landmark", sample = "poi-town", off = true },
+	pier = { key = "transports", size = 18, color = { 0.75, 0.8, 0.9 }, name = "Boat & zeppelin", sample = "ShipMissionIcon-Training-Map",
+		big = "always", off = true, alone = true },
+	spirit = { key = "spirit", size = 16, color = { 0.55, 0.85, 1 }, line = "Spirit healer", name = "Spirit healer",
+		art = { texture = "Interface\\Icons\\Spell_Holy_Resurrection", coords = TRIM }, off = true },
+	stone = { key = "stone", size = 16, color = { 0.7, 0.5, 1 }, line = "Meeting stone: summons your party to a dungeon",
+		name = "Meeting stone", art = { texture = "Interface\\Icons\\Spell_Shadow_Twilight", coords = TRIM }, off = true },
 }
-local ORDER = { "flight", "dungeon", "graveyard", "poi" }
+local ORDER = { "flight", "dungeon", "pier", "graveyard", "spirit", "stone", "poi" }
 local TIPS = { flight = "A flight master you can fly to or from.", dungeon = "A dungeon's or raid's entrance.",
+	pier = "Where a boat, zeppelin or tram calls, where it goes and, once you've ridden it, when it comes.",
+	spirit = "A spirit healer: resurrects your ghost, at a cost.", stone = "A meeting stone by a dungeon: summons your party there.",
 	graveyard = "Where your spirit goes when you release.",
 	poi = "A place the game marks in its zone: a town, a camp, a landmark." }
 for _, place in ipairs(ORDER) do
 	local k = KINDS[place]
-	local t = { id = place, family = "places", name = k.name, look = { size = k.size, icon = { atlas = k.sample, color = k.color } },
-		groups = true, big = k.big, tip = TIPS[place] }
+	if k.art then k.look = { size = k.size, icon = k.art, type = place } end
+	local t = { id = place, family = "places", name = k.name, look = { size = k.size, icon = k.art or { atlas = k.sample, color = k.color } },
+		groups = not k.alone, big = k.big, tip = TIPS[place] } -- (alone: never in a group's pill, a harbour stays in sight)
 	if k.off then t.show = false end -- (off until turned on)
 	UI.PinTypes.Add(t)
 end
@@ -93,23 +104,73 @@ local function Rev()
 	end
 	local v = LayerOn("vignettes")
 	local p, q = select(2, Model.Known("places")), select(2, Model.Known("vignettes"))
-	if on.vignettes ~= v or last.places ~= p or last.vignettes ~= q then changed = true end
-	on.vignettes, last.places, last.vignettes = v, p, q
+	local m, f = UI.Markers.rev, UI.Floors.rev
+	if on.vignettes ~= v or last.places ~= p or last.vignettes ~= q or last.markers ~= m or last.floors ~= f then
+		changed = true
+	end
+	on.vignettes, last.places, last.vignettes, last.markers, last.floors = v, p, q, m, f
 	if changed then rev = rev + 1 end
 	return rev
 end
 
+-- A pier's: where it goes, then each vessel calling there and when (Model.Timetable: known once ridden).
+local VERB = { ship = "Ship to ", zeppelin = "Zeppelin to ", tram = "Tram to " }
+local function Clock(s) -- "2:05"
+	s = math.floor(s + 0.5)
+	return string.format("%d:%02d", math.floor(s / 60), s % 60)
+end
+local function Vessel(r)
+	if r.vessel ~= "Unnamed Vessel" then return r.vessel end
+	return r.kind == "zeppelin" and "The zeppelin" or "The ship"
+end
+local function Pier(e)
+	local lines = {}
+	for i, dests in ipairs(e.ways) do lines[i] = VERB[e.vessel] .. table.concat(dests, ", then ") end
+	for _, l in ipairs(e.links) do
+		local r, cycle = Atlas.Transport(l.route), Model.Timetable(l.route)
+		if r and cycle then
+			local docked, wait = Atlas.TransportStop(r, l.stop, cycle)
+			lines[#lines + 1] = Vessel(r) .. (docked and ": here, leaves in " or ": arrives in ") .. Clock(wait)
+		elseif r then
+			lines[#lines + 1] = Vessel(r) .. ": timetable unknown, ride it once"
+		end
+	end
+	return e.name, unpack(lines)
+end
+UI.PierLines = Pier -- (its tooltip's lines: tools/tests/test_transports.py)
+
+-- A vessel under way's: its next stop and when ("Next: Booty Bay, Stranglethorn Vale in 1:20"), or where it's docked.
+function UI.VesselLines(e) -- (ui/Vessels.lua's tooltip)
+	local r, cycle = Atlas.Transport(e.route), Model.Timetable(e.route)
+	if not (r and cycle) then return e.name end
+	local soon, wait
+	for n, name in ipairs(r.stops) do
+		local docked, w = Atlas.TransportStop(r, n, cycle)
+		if docked then return Vessel(r), "At " .. name .. ", leaves in " .. Clock(w) end
+		if w and (not wait or w < wait) then soon, wait = name, w end
+	end
+	return Vessel(r), soon and "Next: " .. soon .. " in " .. Clock(wait) or nil
+end
+
 local function Lines(e)
 	if e.kind == "vignettes" then return e.name, VIGNETTE.line end
+	if e.kind == "markers" then return e.name, "Your marker" end
+	if e.kind == "floors" then return UI.Floors.Lines(e) end
+	if e.place == "pier" then return Pier(e) end
 	if e.place == "dungeon" then return e.name, e.icon.atlas == "raid" and "Raid" or "Dungeon", e.text end
 	return e.name, KINDS[e.place].line or e.text
 end
 
-UI.Places = Pins.Layer("places", LEVEL, function(put)
+UI.Places = Pins.Layer("places", LEVEL, function(put, inst)
 	for _, e in ipairs(Model.Known("places")) do
 		local k = KINDS[e.place]
-		if on[e.place] and not (e.place == "flight" and on.blips) then put(e, Look(e.place, k.size, e, k.color or FACTION[e.faction] or GOLD)) end
+		if k.art then
+			if on[e.place] then put(e, k.look) end
+		elseif on[e.place] and not (e.place == "flight" and on.blips) then put(e, Look(e.place, k.size, e, k.color or FACTION[e.faction] or GOLD)) end
 	end
+	for _, e in ipairs(UI.Markers.List()) do put(e, UI.Markers.LOOK) end
+	local floor = UI.Floors.Pins(inst) -- (a floor map's: ui/Floors.lua)
+	for i = 1, #floor, 2 do put(floor[i], floor[i + 1]) end
 	if not on.vignettes then return end
 	for _, e in ipairs(Model.Known("vignettes")) do put(e, Look("vignette", VIGNETTE.size, e, VIGNETTE.color)) end
 end, Rev, { lines = Lines, cluster = true })
@@ -117,6 +178,8 @@ end, Rev, { lines = Lines, cluster = true })
 -- Their gear rows.
 Menus.Layer({ key = "flight", label = "Flight points", group = "places", tip = "Flight masters you can fly to or from." })
 Menus.Layer({ key = "dungeons", label = "Dungeons & raids", group = "places", tip = "Dungeon and raid entrances." })
+Menus.Layer({ key = "transports", label = "Boats & zeppelins", group = "places",
+	tip = "Piers, zeppelin towers and tram stations, and the vessels under way once you've ridden them." })
 Menus.Layer({ key = "graveyards", label = "Graveyards", group = "places",
 	tip = "Where your spirit goes when you release." })
 Menus.Layer({ key = "areaPOIs", label = "Points of interest", group = "places", tip = "Places the game marks in each zone." })

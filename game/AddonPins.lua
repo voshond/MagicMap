@@ -216,6 +216,22 @@ local function Entered(self, ...)
 	if not ok then error(err, 0) end
 end
 
+-- Shift over a hosted Questie icon: its tooltip again, with or without its details ("Hold Shift"), as Questie's own
+-- MODIFIER_STATE_CHANGED does (EventHandler.lua's ModifierStateChanged) only with the mouse over Blizzard's world map or
+-- Minimap, never ours. The tooltip keeps the entries its hover collected (GameTooltip._Rebuild): drawn again from those.
+Runtime.On("MODIFIER_STATE_CHANGED", "game.addon pins shift", function(_, key)
+	if key ~= "LSHIFT" and key ~= "RSHIFT" then return end
+	local tip = GameTooltip
+	local owner = tip and tip:IsShown() and rawget(tip, "_Rebuild") and rawget(tip, "_owner")
+	if not (owner and hosted[owner]) then return end
+	tip:Hide()
+	tip:ClearLines()
+	tip:SetOwner(owner, "ANCHOR_CURSOR")
+	tip:_Rebuild()
+	tip:SetFrameStrata("TOOLTIP")
+	tip:Show()
+end)
+
 local function Claim(icon, level, copy, ref)
 	local rec = { home = icon:GetParent(), points = {}, shown = icon:IsShown(), level = icon:GetFrameLevel(),
 		fixed = icon:HasFixedFrameLevel(), socket = socket, inst = inst, key = Key(copy, ref) }

@@ -21,7 +21,7 @@
 -- The client it simulates is WoW Forever (a Retail-engine client).
 -- Ported from the MagicMap spike (its QuestieDB mocks dropped).
 
-local Sim = { time = 0, frame = 0, errors = {}, timers = {}, prints = {} }
+local Sim = { time = 0, frame = 0, errors = {}, timers = {}, prints = {}, SERVER_EPOCH = 1765000000 }
 _G.Sim = Sim
 
 ---------------------------------------------------------------------------
@@ -1421,6 +1421,37 @@ GameTooltipHeaderText = { GetFont = function() return STANDARD_TEXT_FONT, 14, ""
 GameTooltip = CreateFrame("GameTooltip", "GameTooltip", UIParent, "GameTooltipTemplate")
 GameTooltip:Hide()
 
+-- StaticPopup (Blizzard_StaticPopup): StaticPopup_Show(which, text1, text2, data) shows StaticPopupDialogs[which]
+-- (OnShow on its dialog); the sim keeps the one open as Sim.popup = { which, text, data, dialog }: a test types its
+-- edit box's text and accepts (Sim.AcceptPopup(text): OnAccept), or cancels (Sim.CancelPopup()).
+StaticPopupDialogs = {}
+ACCEPT, CANCEL = "Accept", "Cancel"
+local function PopupDialog(text)
+	local box = { text = text or "" }
+	function box:GetText() return self.text end
+	function box:SetText(t) self.text = t end
+	function box:HighlightText() end
+	local dialog = { editBox = box }
+	function box:GetParent() return dialog end
+	function dialog:GetEditBox() return box end
+	function dialog:Hide() Sim.popup = nil end
+	return dialog
+end
+function StaticPopup_Show(which, text1, text2, data)
+	local info = assert(StaticPopupDialogs[which], "StaticPopup_Show: no dialog " .. tostring(which))
+	local dialog = PopupDialog()
+	Sim.popup = { which = which, text = info.text:format(text1 or "", text2 or ""), data = data, dialog = dialog }
+	if info.OnShow then info.OnShow(dialog, data) end
+	return dialog
+end
+function Sim.AcceptPopup(text)
+	local p = assert(Sim.popup, "no popup open")
+	if text then p.dialog.editBox.text = text end
+	Sim.popup = nil
+	StaticPopupDialogs[p.which].OnAccept(p.dialog, p.data)
+end
+function Sim.CancelPopup() Sim.popup = nil end
+
 -- ColorPickerFrame (Blizzard_ColorPickerFrame, Mainline): SetupColorPickerAndShow(info) shows it on info's colour,
 -- telling swatchFunc (its OnColorSelect fires as it's set); a scenario picks with Sim.PickColor(r, g, b) (swatchFunc),
 -- then Sim.ColorOkay() (swatchFunc again, hidden) or Sim.ColorCancel() (cancelFunc(previous values), hidden).
@@ -1909,6 +1940,14 @@ local TILE = 1600 / 3
 local function toWorld(col, row) return (32 - row) * TILE, (32 - col) * TILE end
 
 Enum = { UIMapType = { Cosmic = 0, World = 1, Continent = 2, Zone = 3, Dungeon = 4, Micro = 5, Orphan = 6 } }
+-- Forever's (its API snapshot's): a quest's kind, as its world map picks an offer's icon; a quest's tags.
+Enum.QuestClassification = { BonusObjective = 8, Calling = 3, Campaign = 2, Important = 0, Legendary = 1, Meta = 4, Normal = 7,
+	Questline = 6, Recurring = 5, Threat = 9, WorldQuest = 10 }
+Enum.QuestTag = { Account = 102, CombatAlly = 266, Delve = 288, Dungeon = 81, Group = 1, Heroic = 85, Legendary = 83, PvP = 41,
+	Raid = 62, Raid10 = 88, Raid25 = 89, Scenario = 98 }
+-- An offer's kind and tag (a test sets them by quest id): Normal, none, by default.
+Sim.offerClasses, Sim.offerTags = {}, {}
+C_QuestInfoSystem = { GetQuestClassification = function(questID) return Sim.offerClasses[questID] or Enum.QuestClassification.Normal end }
 -- Addon memory (every client) and the addon profiler (Retail-engine clients).
 Sim.addons = { { "MagicMap", 2400 }, { "Questie", 48000 }, { "Details", 9000 } }
 function UpdateAddOnMemoryUsage() end
@@ -2011,7 +2050,8 @@ function IsIndoors() return Sim.indoors == true end
 function IsFlying() return Sim.flying == true end
 function IsFalling() return false end
 function IsSwimming() return Sim.swimming == true end
-function UnitOnTaxi(unit) return false end
+function UnitOnTaxi(unit) return Sim.player.taxi == true end
+function GetServerTime() return math.floor(Sim.SERVER_EPOCH + Sim.time) end
 function GetZoneText()
 	local id = mapAt(Sim.player.inst, Sim.player.col, Sim.player.row, { [T.Zone] = true })
 	return id and Sim.maps[id][1] or ""
@@ -2188,6 +2228,11 @@ ATLASES["!UI-Frame-Metal-EdgeLeft"] = { 95, 128 }
 ATLASES["!UI-Frame-Metal-EdgeRight"] = { 95, 128 }
 ATLASES["UI-QuestPoi-QuestNumber"], ATLASES["deathrecap-icon-tombstone"] = { 32, 32 }, { 15, 20 }
 ATLASES["poi-graveyard-neutral"] = { 12, 16 }
+ATLASES["ShipMissionIcon-Training-Map"] = { 32, 32 } -- piers and ships under way (ui/Places.lua)
+ATLASES["CaveUnderground-Up"], ATLASES["CaveUnderground-Down"] = { 32, 32 }, { 32, 32 } -- a dungeon's ways between floors (ui/Floors.lua)
+for _, a in ipairs({ "UI-QuestPoiRecurring-QuestBang", "quest-wrapper-available", "Quest-DailyCampaign-Available",
+	"Quest-Campaign-Available", "UI-QuestPoiLegendary-QuestBang", "importantavailablequesticon", "questlog-questtypeicon-dungeon",
+	"questlog-questtypeicon-raid" }) do ATLASES[a] = true end -- offers by kind, a dungeon's or raid's badge (ui/Quests.lua)
 ATLASES["Waypoint-MapPin-Tracked"] = { 30, 30 }
 ATLASES["WhiteCircle-RaidBlips"] = { 16, 16 } -- party and raid members (ui/Group.lua)
 ATLASES["worldquest-tracker-ring"] = { 64, 64 } -- a ping's ring (ui/Ping.lua)
@@ -2282,7 +2327,11 @@ C_QuestLog = {
 	-- Grey more than 5 levels below you (the client's range grows with level).
 	IsQuestTrivial = function(questID) local q = Sim.quests[questID]; return q ~= nil and UnitLevel("player") - q.level > 5 end,
 	-- Its tag ("Elite", "Group", "Dungeon"), else nil; how many it suggests, else 0.
-	GetQuestTagInfo = function(questID) local q = Sim.quests[questID]; return q and q.tag and { tagID = 1, tagName = q.tag } end,
+	GetQuestTagInfo = function(questID)
+		local q, t = Sim.quests[questID], Sim.offerTags[questID]
+		if t then return { tagID = t, tagName = "" } end
+		return q and q.tag and { tagID = 1, tagName = q.tag }
+	end,
 	GetSuggestedGroupSize = function(questID) local q = Sim.quests[questID]; return q and q.group or 0 end,
 	AddQuestWatch = function(questID)
 		Sim.watched = questID

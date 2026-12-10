@@ -116,3 +116,13 @@ function Atlas.ZoneLevels(zone, step)
 	local l = levels[zone]
 	if l then return l[1], l[2] end
 end
+
+-- A zone's fishing skill (Data/Fishing.lua: MapUtils'), by its uiMap: the skill to fish there, and the pools' where
+-- they ask more (or nil). nil: not known.
+function Atlas.Fishing(uiMap)
+	local f = (Data.Fishing or NONE)[uiMap]
+	if f then return f[1], f[2] end
+end
+
+-- The zones' Explore achievements (Data/Legacy.lua: WoW Forever's Legacy, one criterion a subzone): [uiMap] = id.
+function Atlas.ExploreAchievements() return Data.Legacy or NONE end

@@ -212,6 +212,34 @@ as WalkParts, for tiles with entrances (1..63):
 - `Atlas.FlightPoints(inst)`, `Atlas.TaxiPaths()`, `Atlas.POIs(inst)` (sorted by id),
   `Atlas.Dungeon(instID)`, `Atlas.Dungeons(entranceInst)`.
 
+### Data/Transports.lua — `ns.Data.Transports` (MapUtils, GPLv3: NOTICE.md)
+- `piers = { { name, kind, faction, inst, col, row, { destination, ... }, { routeID, stop, ... } }, ... }`: kind
+  "ship" | "zeppelin" | "tram"; faction "A" | "H" | nil; the routes calling there and the stop each is.
+- `routes[id] = { vessel, kind, faction, rtt, { stop name, ... }, { stop's point, ... }, points }`: rtt the loop's
+  seconds; points flat, six numbers each: inst, col, row, seconds from the loop's start, heading (degrees, the
+  client's facing), flags (1: the vessel's out of sight on the way to it, 2: a loading screen). A stop's point is
+  where it leaves; it arrives at the point before.
+- `tools/gen_transports.py <MapUtils checkout>` reads MapUtils' Lua as data only (an empty environment).
+- `Atlas.Piers(inst)`, `Atlas.Transport(id)`, `Atlas.TransportIDs()`, `Atlas.TransportAt(route, cycle)` (inst, col,
+  row, heading, loading), `Atlas.TransportStop(route, stop, cycle)` (docked, wait, stay), `Atlas.TransportMatch(samples)`.
+
+### Data/Fishing.lua, Data/Legacy.lua — `ns.Data.Fishing`, `ns.Data.Legacy` (MapUtils, GPLv3: NOTICE.md)
+- `Fishing[uiMap] = { skill, pools? }`: the skill to fish there, the pools' where they ask more.
+- `Legacy[uiMap] = achievementID`: the zone's Explore achievement (WoW Forever's Legacy, one criterion a subzone).
+- `tools/gen_zone_facts.py <MapUtils checkout>` reads both tables with a pattern each (MapUtils' Lua isn't run).
+- `Atlas.Fishing(uiMap)` (skill, pools), `Atlas.ExploreAchievements()`.
+
+### Data/Instances.lua — `ns.Data.Instances` (MapUtils; the pictures not under the GPLv3: NOTICE.md)
+- `maps[instanceID] = { name, raid, { { file, floor name, credit, height }, ... } }`: file a Textures/Dungeon*.blp
+  (1024 px square, its top `height` px the map).
+- `pins[instanceID][floor] = { { kind, u, v, ... }, ... }`: u, v of the picture's map part; boss (npc, name, level,
+  rank: 1 elite, 2 rare elite, 3 boss, 4 rare), entrance, level (to floor, up), queststart / questend (quest, name),
+  item (item, hint).
+- `tools/gen_instances.py <MapUtils checkout>` writes it and copies the pictures (ADR 0013).
+- `Atlas.InstanceMap(inst)`, `Atlas.InstanceMaps()`, `Atlas.FloorOf(map)` (a floor map's instance: map -instanceID),
+  `Atlas.FloorRect(floor)`, `Atlas.FloorToTile(floor, u, v)`, `Atlas.InstancePins(inst, floor)`; `Atlas.TileBounds`
+  of a floor map is its picture's rectangle.
+
 ### Data/Labels.lua — `ns.Data.Labels` (Data/Tiles, Walk, UiMaps, Areas, Anchors, Places)
 `[inst] = { { text, col, row, tier, size, areaID, poiID }, ... }` in rank order (1 first)
 - Every map name as a ranked anchor, ranked offline by tools/gen_labels.py from the

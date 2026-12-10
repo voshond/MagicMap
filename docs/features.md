@@ -97,6 +97,15 @@ patched with repaints made with AI image generation from the art round them. Eve
 stays the game's own. Off, or on a game build they weren't made for, you see Blizzard's map as it is
 ([NOTICE.md](../NOTICE.md), [ADR 0011](decisions/0011-ai-map-art.md)).
 
+**Fade while moving** (Settings > General > Window, off): while you move, the map window fades to its Visibility (50%),
+Blizzard's blips over it too, so you see the world through it; pointing at the map, or stopping, brings it back.
+
+**Zone facts.** With Settings > Map > Names > Fishing skill on, each zone's name has the fishing skill its water asks
+under it ("Fishing 55", or "Level 10-20, fishing 55" with Zone levels), the pools' in brackets where they ask more
+(MapUtils' table, NOTICE.md). The title's Zone facts (Settings > Header, on hover by default) say it for the zone
+under the pointer (yours at rest) where a skill is needed, red while yours is under it, with how much of the zone's
+WoW Forever Explore achievement you have: "Fishing 130  ·  Explored 2/7".
+
 **Indoors.** In a building, Blizzard's own indoor minimap pictures, placed on our map over the
 terrain (dimmed on the small map while the ground is over you: where you can't mount, or underground; not on a
 city's street or through a gate): the rooms you can walk to from yours lit (through
@@ -141,7 +150,9 @@ switched off while MagicMap draws those itself, and put back when it stops, even
 **Quests.** The quests you're on, in Blizzard's icons, with their objective icon, in their difficulty colour;
 with Settings > Pins > Quest > Names on big map and Names on small map (each off by default), each one's name under
 its pin on that map, in that colour, and its progress under that, smaller and muted (the small map's switch is for
-playing without Questie, whose own minimap pins say it). Quests to pick up are a `!` where they're given, and
+playing without Questie, whose own minimap pins say it). Quests to pick up are a `!` where they're given, in Blizzard's own icon for their kind, as its world map draws them
+(a campaign's red banner, a repeatable's blue, a legendary's orange; Settings > Quests > Icons by kind, on), a
+dungeon's or raid's wearing the quest log's dungeon or raid icon in its corner (Dungeon badge, on), and
 quests done a gold `?` where they're handed in, on both maps (Settings > Pins > Quests: To pick up, To turn in);
 where ours shows, Questie's matching `!` or `?` doesn't, so nothing is drawn twice. A quest's tooltip has its facts, what's left to do (the objects an item is in, else
 who sells it; not the mobs that drop it) and who to turn it in to. Objective areas are drawn as the game draws
@@ -211,8 +222,35 @@ glowing pin.*
 
 **Places and people.** Flight points, dungeon entrances, points of interest and graveyards (off until
 you turn them on in the gear menu); party and
-raid members in class colours; rares you've seen, remembered for every character on your account;
+raid members in class colours (on the big map just under the turn-ins, over every other icon; on the small map, while
+Blizzard's blips show, Blizzard draws them); rares you've seen, remembered for every character on your account;
 the rares and treasures the game shows now; your corpse and waypoint.
+
+**Boats, zeppelins and trams.** Piers, zeppelin towers and tram stations (the gear's Boats & zeppelins, off until you
+turn it on), from
+MapUtils' routes (NOTICE.md): a ship's pier in Blizzard's ship icon, a zeppelin tower in its flight icon, a tram
+station a dot; a harbour's piers one icon, never folded into a group's pill. The tooltip says where each pier goes
+("Ship to Booty Bay") and, for each vessel calling there, when it
+comes ("The Maiden's Fancy: arrives in 2:05", or "here, leaves in 0:40"). Nothing in the game says when a boat
+leaves, so MagicMap learns each route's timetable by riding it: about ten seconds aboard, standing still, and the
+route is known (saved for the account, dropped after 30 days or a game patch). Until then its tooltip line says
+"timetable unknown, ride it once". A route you know shows its vessel moving on the map (Settings > Pins >
+Places > Vessel under way, on), its tooltip its next stop and when.
+
+**Spirit healers and meeting stones** (Settings > Pins > Places, each off until you turn it on): where they stand,
+from QuestieDB's spawns, in the client's resurrection and summoning icons.
+
+**Dungeon and raid maps.** 35 dungeons and raids have a map of their floors (MapUtils' pictures, NOTICE.md): in one,
+the big map opens on it (the small map stays Blizzard's minimap), and the map picker (Instances) and `/mm map` open
+any of them from anywhere, as does Open map in a dungeon entrance's popup. A row under the title picks the floor
+(kept for next time); the picture's author is credited in the corner where it isn't the game's. On it, in Blizzard's
+icons: the bosses (name, level, elite or rare), the entrance, the ways to the other floors (a click goes there),
+quests given or handed in there and quest items to find (Settings > Pins > Places). The client says nothing of where
+you are inside, so there's no arrow.
+
+**Your markers.** Right-click the big map and pick Add marker here, or middle-click it: the client's dialog asks a
+name (empty: "Marker"), and a red cross marks the spot on both maps (Settings > Pins > Places > Your marker). Click it
+for Track, Path to, Rename and Remove. They're saved for the account.
 
 **Crowded icons.** Where icons overlap they group into a small pill of up to two icons (`+N` for
 the rest, sized to its digits); click it for a grid of them all, each with its own tooltip and click
@@ -222,11 +260,12 @@ Quest icons are never grouped, and nothing groups at the minimap's size.
 map with their own icons, tooltips and clicks, each addon a row in the gear's Other addons, over
 Blizzard's blips so their tooltips work; on the small map only zoomed in to about two zones across, on the big
 map at any zoom (Settings > Pins > Other addons' > On the big map: Zoomed in holds them to about three). Their
-minimap pins (GatherMate...) show around you. Nothing is drawn twice.
+minimap pins (GatherMate...) show around you. Nothing is drawn twice. Holding Shift over a Questie icon shows its
+details, as over Blizzard's map (Questie redraws its tooltip only there; MagicMap does it over ours).
 
 **The gear menu** (by the zone name): **Map**, the layers in one list with an "All" box on top and its n/total
-in its name: zone labels; quests and quest areas; flight points, dungeons and raids, graveyards (off until you
-turn them on) and points of interest; rares and treasures, and party and raid. **Tracking**: Blizzard's tracking
+in its name: zone labels; quests and quest areas; flight points, dungeons and raids, then boats and zeppelins, graveyards and points of interest
+(these three off until you turn them on); rares and treasures, and party and raid. **Tracking**: Blizzard's tracking
 types, as Blizzard's own menu has them. **Keep tracking**: the tracker kept on (each tracking spell you know, or
 Off). **Default zoom** (the small map only): one of Blizzard's minimap zooms, by the yards across (the default marked auto). **Other addons**: a row each for the addons whose pins show. Then Use Blizzard's minimap (while ours replaces
 it) and Reset to defaults, then Settings.
@@ -249,11 +288,11 @@ only then; a row with more under it (Pins' families and types) has a plus that o
 
 | Page | Settings (default) |
 | --- | --- |
-| General | Window: Replace minimap, Replace world map (what the welcome chose), Replace quest log (off: L opens our big map with its quest log, and closes it), Buttons at rest (0%: the buttons show while you point at the map), Border (Metal: the client's frame, the default; Tooltip: Blizzard's chamfered tooltip edge, grey, over a dark backing, as unit-frames draws; switched live, the map, its buttons and the grip move to its edge), Lock window (off: on, no dragging or resizing it), Reset window position, Minimap button (on). Movement: Follow you (on), Return to default (on: the small map glides back to you at the default zoom when left alone), Return after (3 s), Zoom per notch (+30%: where Blizzard's minimap has no zoom of its own), Default zoom (Blizzard's widest: any of Blizzard's minimap zooms, by the yards across) |
-| Map | Look: Ocean (on), Repair broken map art (on), Time of day (on; under it Strength 30%, Night darkening 25%). Names: Zone names (on; under it Zone levels, off: "Level 10-20" small under each zone's name, and under that Colour by difficulty, on: grey, green, yellow, orange or red for your level, as a quest's; Fade in, on; Your zone, on: the zone you're in has its name in a look of its own, under it its colour, Gold, its size, 100%, and its outline, as the other names; Glow on hover, on: a golden glow round the name of the zone you point at, and under it the glow's colour, Gold, and strength, 100%, and the name's size, 100%, and outline, as the other names, meanwhile), Subzone names (on; also the gear's two rows), Zone names size (100%; under it their opacity, 95%, their colour, Parchment, and their outline, Thin of None, Thin and Thick), Subzone names size (80%; under it their opacity, 45%). You: Your marker (100%). Indoors: Indoor dimming (65%), Indoor auto-zoom (on) |
-| Header | The line above the map. At rest (Local time, Zone), On hover (Coordinates, Zone), each chosen and ordered from Zone, Subzone, Coordinates, Tracked target, Distance to target, Local time, Server time (each time led by the day or night picture). Format: Clock (as Blizzard's clock / 24-hour / 12-hour; shown while a time is chosen) |
+| General | Window: Replace minimap, Replace world map (what the welcome chose), Replace quest log (off: L opens our big map with its quest log, and closes it), Buttons at rest (0%: the buttons show while you point at the map), Border (Metal: the client's frame, the default; Tooltip: Blizzard's chamfered tooltip edge, grey, over a dark backing, as unit-frames draws; switched live, the map, its buttons and the grip move to its edge), Lock window (off: on, no dragging or resizing it), Reset window position, Minimap button (on), Fade while moving (off; under it Visibility 50%). Movement: Follow you (on), Return to default (on: the small map glides back to you at the default zoom when left alone), Return after (3 s), Zoom per notch (+30%: where Blizzard's minimap has no zoom of its own), Default zoom (Blizzard's widest: any of Blizzard's minimap zooms, by the yards across) |
+| Map | Look: Ocean (on), Repair broken map art (on), Time of day (on; under it Strength 30%, Night darkening 25%). Names also: Fishing skill (off, under Zone names). Names: Zone names (on; under it Zone levels, off: "Level 10-20" small under each zone's name, and under that Colour by difficulty, on: grey, green, yellow, orange or red for your level, as a quest's; Fade in, on; Your zone, on: the zone you're in has its name in a look of its own, under it its colour, Gold, its size, 100%, and its outline, as the other names; Glow on hover, on: a golden glow round the name of the zone you point at, and under it the glow's colour, Gold, and strength, 100%, and the name's size, 100%, and outline, as the other names, meanwhile), Subzone names (on; also the gear's two rows), Zone names size (100%; under it their opacity, 95%, their colour, Parchment, and their outline, Thin of None, Thin and Thick), Subzone names size (80%; under it their opacity, 45%). You: Your marker (100%). Indoors: Indoor dimming (65%), Indoor auto-zoom (on) |
+| Header | The line above the map. At rest (Local time, Zone), On hover (Coordinates, Zone, Zone facts), each chosen and ordered from Zone, Subzone, Coordinates, Tracked target, Distance to target, Local time, Server time (each time led by the day or night picture), Zone facts (the zone's fishing skill and Explore achievement; on hover by default). Format: Clock (as Blizzard's clock / 24-hour / 12-hour; shown while a time is chosen) |
 | Pins | Show pins (on; under it Pin opacity 100%, On the big map, Zoomed in from), Pin size (120%). By type: each family (Quests, Rares & treasures, Party, Places, Addons, Other) shown or not, and opened (+) its Size (Pin size's; Party's 100%, its own) and Opacity (Pin opacity's); each pin type under its family, with its icon drawn as on the map: shown or not, and opened its Size, Opacity, Icon (Blizzard's other art for it, today's by default) and Group (whether it may stand in a group's pill); Graveyards and Landmarks off until turned on; under Addons, each addon with world pins (Questie...). The gear's Map rows are these same switches. Each follows the level above until set; its undo hands it back. Grouping: Group icons (on; under it Distance, Reach, Smallest group, Icons in a pill, Pill backing, Open group backing). Resources: Keep tracking (your gathering tracker), Keep blip names (on) |
-| Quests | Quest pill: Shows (off / what you track), Says (Objective progress, Distance; chosen and ordered from those, Name and Time to arrive), Progress bar (on), Bar opacity (60%), Bar colour (Gold), Backing (35%), Size (90%). On the map: Names on big map (off), Names on small map (off). Areas: Followed quest (100%), Other quests (100%): how strongly their areas are drawn. Quest log: Tracked quests only (on: an untracked quest's icons, area and Questie's icons off the map), Quest log on the big map (on; the chevron on the big map too) |
+| Quests | Quest pill: Shows (off / what you track), Says (Objective progress, Distance; chosen and ordered from those, Name and Time to arrive), Progress bar (on), Bar opacity (60%), Bar colour (Gold), Backing (35%), Size (90%). On the map: Names on big map (off), Names on small map (off), Icons by kind (on), Dungeon badge (on). Areas: Followed quest (100%), Other quests (100%): how strongly their areas are drawn. Quest log: Tracked quests only (on: an untracked quest's icons, area and Questie's icons off the map), Quest log on the big map (on; the chevron on the big map too) |
 | Tracking | Shows (Arrow; or Line, Arrow and line). Arrow: Size (105%), Opacity (100%), Distance (96 px). Line: Style (dashed; under it Glow off, Breathing off and its pace 1.8 s, Outline off and its colour Dark), Weight (1.4 px), Colour (Gold), Opacity (65%). Target: Glow (on; under it Glow size 200%, Glow opacity 100%), Frame the way (on) |
 | Route | By you: Gap at you (12 px), Leave the way you face (off; under it Curve length 130 yd). Following: Join the way (30 yd), Skip ahead (off), Find a new way after (100 yd). Shape: Corner rounding (70 yd), Cut across bumps (10 yd), Room to go round (1.5) |
 | Advanced | The fine tuning. Pill layout: Height (20 px), Padding (4 px), Icon size (10 px), Icon spacing (2.3 px); Text size (9), Text spacing (5 px), Close spacing (5.4 px), Close opacity (35%); Border size (45%), Border opacity (85%). Quest areas' raw numbers: the followed quest's and the others' Fill, Edge, Edge width; under the cursor Fill lift, Edge. City tints: each capital (Stormwind City, Ironforge, Darnassus, Orgrimmar, Thunder Bluff, Undercity) on: a colour over the whole map while it shows that city, under the quest areas, names and pins, eased in and out (under it Colour, Opacity, Blend (Multiply, or Wash, Glow) and Brightness, each city starting on its own look: Undercity a cold dim blue, Ironforge forge amber, Orgrimmar a warm dust, Darnassus violet, Stormwind a light blue, Thunder Bluff a light gold). Zone tints: Eastern Kingdoms and Kalimdor, each on, a closed list of its zones under it, each zone off; on, its tint while the view's centre is over that zone (the same four settings under it, some zones starting on a look of their own: Duskwood, Felwood, the Plaguelands...). Debug info in title. Reports in chat: Record 10 seconds; Compare with other addons; Memory breakdown (each also a `/mm` command) |
@@ -291,10 +330,13 @@ only then; a row with more under it (Pins' families and types) has a plus that o
   then (the ones on the map stay): the game blocks addons from some things in combat and blames MagicMap for what
   another addon's code, or Blizzard's map, does when MagicMap started it.
 - **Indoors** only buildings with Blizzard's indoor minimap pictures get them; elsewhere the terrain.
-- **Instances** that hide your position show Blizzard's own minimap, ground and all.
+- **Instances** that hide your position show Blizzard's own minimap, ground and all, on the small map. On the big map
+  a dungeon with floors shows them, with no arrow: the floor is the one you pick.
 - **Rotate Minimap**: MagicMap stays north up, and other addons' minimap pins hide while it's on.
 - **Other minimap addons** (SexyMap, square-minimap addons) may conflict. While FarmHud has the
   minimap, MagicMap leaves it to FarmHud.
+- **Boats and zeppelins** show where they are only once you've ridden them on this game build (no timetable is
+  shared between players). Trams have stations only.
 - **enUS** names only; no routes beyond walking; no per-character profiles
 
 

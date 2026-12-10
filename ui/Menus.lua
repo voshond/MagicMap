@@ -59,7 +59,7 @@ local GROUPS = {
 -- group's rows in ORDER, a key not in it last.
 local ORDER = {}
 for i, key in ipairs({ "labels", "labelSubs", "quests", "questAreas", "offers",
-	"flight", "dungeons", "graveyards", "areaPOIs", "rares", "group" }) do
+	"flight", "dungeons", "transports", "graveyards", "areaPOIs", "rares", "group" }) do
 	ORDER[key] = i
 end
 local LAYERS = {}
@@ -114,7 +114,8 @@ end
 -- switch. Each layer itself stays on; a layer set before 3.1 (off, or graveyards and points of interest on) becomes
 -- its type's switch (once).
 local FEEL = { labels = "labels.zones", labelSubs = "labels.subs", quests = "pins.quests.show", offers = "pins.offer.show", rares = "pins.rares.show", group = "pins.party.show",
-	flight = "pins.flight.show", dungeons = "pins.dungeon.show", graveyards = "pins.graveyard.show", areaPOIs = "pins.poi.show" }
+	flight = "pins.flight.show", dungeons = "pins.dungeon.show", graveyards = "pins.graveyard.show", areaPOIs = "pins.poi.show",
+	transports = "pins.pier.show" }
 local function LayerOn(key)
 	local f = FEEL[key]
 	if f then return UI.Feel.Get(f) ~= false end
@@ -154,7 +155,7 @@ local ICON = {
 	labels = "Interface\\Icons\\INV_Misc_Note_01", labelSubs = "Interface\\Icons\\INV_Misc_Note_02",
 	questAreas = "Interface\\Icons\\INV_Misc_Map02",
 	quests = "A:Quest-In-Progress-Icon-yellow", offers = "A:QuestNormal", flight = "A:taxinode_neutral",
-	dungeons = "A:dungeon", graveyards = "A:poi-graveyard-neutral",
+	dungeons = "A:dungeon", graveyards = "A:poi-graveyard-neutral", transports = "A:ShipMissionIcon-Training-Map",
 	group = "Interface\\Icons\\Spell_Holy_PrayerOfFortitude",
 	rares = "A:vignettekill", areaPOIs = "Interface\\Icons\\INV_Misc_Map_01",
 }
@@ -349,10 +350,25 @@ local function ByName(a, b) return a.name < b.name end
 
 -- { continents = { maps }, others = { maps }, dungeon = { { name, maps }, ... }, raid = ... }: instances by
 -- the continent their entrance is on, "Other" (unplaced) last.
+-- The maps to pick: Atlas's tile maps, but an instance with floors (atlas/Instances.lua) by its floor map
+-- (-instanceID) instead (the tiles of most dungeons are a cave's ground alone), its entrance's continent its group.
+local function Picks()
+	local picks = {}
+	for _, m in ipairs(Atlas.Maps()) do
+		if not Atlas.InstanceMap(m.inst) then picks[#picks + 1] = m end
+	end
+	for _, f in ipairs(Atlas.InstanceMaps()) do
+		local d = Atlas.Dungeon(f.inst)
+		picks[#picks + 1] = { inst = f.id, name = f.name, kind = f.raid and "raid" or "dungeon", continent = d and d.entranceInst }
+	end
+	return picks
+end
+Menus.Picks = Picks
+
 local function Groups()
 	local g, byKind, names = { continents = {}, others = {} }, {}, {}
 	for _, m in ipairs(Atlas.Maps()) do names[m.inst] = m.name end
-	for _, m in ipairs(Atlas.Maps()) do
+	for _, m in ipairs(Picks()) do
 		if m.kind then
 			local groups = byKind[m.kind] or {}
 			byKind[m.kind] = groups
@@ -431,6 +447,9 @@ Command({ kind = "slash", name = "map", help = "<id|name>: show a map whole; alo
 	for _, m in ipairs(Atlas.Maps()) do
 		if m.inst == id or m.name:lower() == arg then return Menus.ShowMap(m.inst) end
 	end
+	for _, f in ipairs(Atlas.InstanceMaps()) do -- (a dungeon's floors: its name, or -instanceID)
+		if f.id == id or f.name:lower() == arg then return Menus.ShowMap(f.id) end
+	end
 	local names = {}
 	for _, m in ipairs(Atlas.Maps()) do names[#names + 1] = m.inst .. "=" .. m.name end
 	UI.Print("usage: /mm map <id|name>  (" .. table.concat(names, ", ") .. ")")
@@ -453,6 +472,7 @@ function Menus.Map(owner, col, row)
 	if Model.waypointSet then -- (wherever it is)
 		items[#items + 1] = { "Clear waypoint", function() Command({ kind = "waypoint", pos = false }) end }
 	end
+	if inst then items[#items + 1] = { "Add marker here", function() UI.Markers.Add(inst, col, row) end } end
 	local info = UI.BigMap.big and UI.ZoneInfo.At(col, row) or nil
 	if not (items[1] or info) then return end
 	Menus.Show(owner, function(_, root)

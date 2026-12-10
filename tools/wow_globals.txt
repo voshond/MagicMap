@@ -29,6 +29,8 @@ ButtonFrameTemplate_HideButtonBar ButtonFrameTemplate_HidePortrait
 GameFontNormal GameFontNormalSmall GameFontNormalLarge GameFontHighlight GameFontHighlightSmall
 GameTooltip GameTooltipText GameTooltipTextSmall GameTooltipHeaderText STANDARD_TEXT_FONT
 MenuResponse MenuUtil LEVEL RAID_CLASS_COLORS
+# The client's dialogs (a marker's name: ui/Markers.lua)
+StaticPopupDialogs StaticPopup_Show ACCEPT CANCEL
 # The client's colour picker (the settings window's Custom…: ui/Feel.lua)
 ColorPickerFrame
 # Input state
@@ -41,10 +43,11 @@ seterrorhandler hooksecurefunc issecretvalue
 C_AddOnProfiler C_AddOns C_AreaPoiInfo C_CVar C_DeathInfo C_EncounterJournal C_Item C_Map C_MapExplorationInfo
 C_CurrencyInfo C_Minimap C_QuestLine C_TooltipInfo C_QuestLog C_SuperTrack C_TaxiMap C_Timer
 LibQuestieDB
-C_VignetteInfo Enum C_EventUtils
+C_VignetteInfo Enum C_EventUtils C_QuestInfoSystem
 # Functions
 AddQuestWatch ChatFrame_OpenChat
-GetBuildInfo GetCVar GetInstanceInfo Screenshot GetGameTime C_DateAndTime issecurevariable
+GetBuildInfo GetCVar GetInstanceInfo Screenshot GetGameTime GetServerTime
+GetAchievementNumCriteria GetAchievementCriteriaInfo C_DateAndTime issecurevariable
 GetPlayerFacing GetUnitSpeed GetRealZoneText GetSubZoneText GetZoneText
 IsFalling IsFlying IsSwimming UnitOnTaxi
 HideUIPanel ShowUIPanel ToggleWorldMap ToggleQuestLog IsIndoors

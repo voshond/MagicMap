@@ -1,4 +1,5 @@
--- Places, Known("places"): flight points, dungeon entrances, graveyards and area POIs. The game's
+-- Places, Known("places"): flight points, dungeon entrances, piers, spirit healers, meeting stones, graveyards and
+-- area POIs. The game's
 -- (obs.places: the map shown's, each asked of its continent's map and its zones') and Atlas's (flight
 -- points, area POIs, dungeon and raid entrances, Data/Places.lua) for Focus's instance (else yours),
 -- deduped:
@@ -13,6 +14,8 @@ local Model, Atlas = ns.Model, ns.Atlas
 
 local NONE = {}
 local FLIGHT = { A = "taxinode_alliance", H = "taxinode_horde" } -- a flight point's (C_TaxiMap's, by faction)
+-- A pier's, by what calls there (the client's: Blizzard's map art; a tram's none: the kind's dot)
+local PIER = { ship = "ShipMissionIcon-Training-Map", zeppelin = "flightpath" }
 
 local places -- obs.places, the last handed
 local marked = {} -- [inst][kind] = true: the game marks that kind there
@@ -45,6 +48,15 @@ local function Static(inst)
 			e.icon = { atlas = d.kind == "raid" and "raid" or "dungeon" }
 			out[#out + 1] = e
 		end
+	end
+	for _, s in ipairs(Atlas.Services(inst)) do
+		out[#out + 1] = Entry(s.place .. ":" .. s.id, s.place, s.name, inst, s.col, s.row, false)
+	end
+	for _, p in ipairs(Atlas.Piers(inst)) do
+		local e = Entry("pier:" .. p.id, "pier", p.name, inst, p.col, p.row, false)
+		e.faction, e.vessel, e.ways, e.links = p.faction, p.kind, p.ways, p.links
+		e.icon = { atlas = PIER[p.kind] }
+		out[#out + 1] = e
 	end
 	statics[inst] = out
 	return out

@@ -50,6 +50,7 @@
 ---@field chrome? MM.ViewChrome  Blizzard's Minimap rim parts while the Minimap is ours; nil: left as Blizzard has them
 ---@field here? { x: number, y: number, zoom: number, w: number }|false  you on the view (its pixels from TOPLEFT), its zoom
 ---                              (pixels per tile) and width: where the overlay spike lays Blizzard's Minimap; false: not on it
+---@field floors? boolean       the big map shows a dungeon's floor map (ui/Floors.lua): ours, not Blizzard's minimap, in there
 ---@field pathing? boolean      a path's line is drawn (ui/Path.lua: Path.drawing): the overlay steps aside, our zoom the map's
 ---@field trackedOnly? boolean  only tracked quests on the map (ui/Quests.lua's setting): Game borrows no other addon's
 ---                              icons for a quest in your log that isn't in Blizzard's tracker (Questie's untracked rule)
@@ -80,6 +81,7 @@
 ---@field strata string          the window's frame strata: the Minimap's overlay goes in it
 ---@field level integer          the window's frame level
 ---@field homeAlpha number       0..1: the Minimap's home corner (cluster), faded out while big
+---@field alpha number           0..1: the window's (Fade while moving): Blizzard's Minimap over it, seen, takes it too
 
 ---Layers Game acts on:
 ---  "flight", "quests", "pois"  ours are drawn: Game turns Blizzard's tracking of the same off (and back on when not)

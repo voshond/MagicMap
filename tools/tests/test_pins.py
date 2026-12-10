@@ -245,7 +245,7 @@ def test_track_icon():
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
 
 
-MAP_ART = ("Base", "Sea", "Repaint", "Patch")  # Textures/: the map art alone (the base, the sea, the repaints)
+MAP_ART = ("Base", "Sea", "Repaint", "Patch", "Dungeon")  # Textures/: the map art alone (the base, the sea, the repaints, the dungeons' floors)
 
 
 def test_pin_inventory():

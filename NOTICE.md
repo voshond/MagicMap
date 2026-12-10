@@ -22,6 +22,26 @@ MagicMap is not affiliated with or endorsed by the Questie project, and doesn't 
 logo for itself: it names Questie only to credit this data and, at runtime, to place Questie's own pins
 on its map when Questie is installed.
 
+## Boat, zeppelin and tram routes, zone facts
+
+`Data/Transports.lua` is derived by `tools/gen_transports.py` from **MapUtils** by D4KiR
+(https://github.com/d4kir92/MapUtils): its transport routes and piers, recorded by its author in game.
+`Data/Fishing.lua` and `Data/Legacy.lua` (each zone's fishing skill and Explore achievement) are derived from it by
+`tools/gen_zone_facts.py`, on the same terms. MapUtils
+is licensed under the GPLv3; the routes are used, modified (projected onto MagicMap's map coordinates and
+repacked) and redistributed under those terms. MagicMap is not affiliated with MapUtils.
+
+## Dungeon and raid maps
+
+`Textures/Dungeon*.blp` and `Data/Instances.lua` come from **MapUtils** (above) by `tools/gen_instances.py`. The pins'
+data is used under MapUtils' GPLv3. The pictures are **not covered by the GPLv3 licence** above: they're copied as
+MapUtils ships them. Most are the game's own dungeon map art, whose rights remain Blizzard Entertainment's. The WoW
+Forever dungeons' maps and some floors of the Temple of Atal'Hakkar are by Santiago Reyes, from his Atlas de Azeroth:
+Forever (https://asguevara433.wixsite.com/srmaps, sreyesmaps.com), which MapUtils uses with his general permission for
+addons; his watermarks and credits stay in the pictures, and the map names him under each of his floors. They're
+included so the dungeons have a map, and aren't offered for any other use. If you hold rights to one of these
+pictures and object, open an issue and it will be removed.
+
 ## Game data
 
 The map's terrain tiles, indoor maps, icons and the rest of `Data/` are read from the World of Warcraft

@@ -13,7 +13,7 @@
 --   * Model.Load(saved) / Model.SAVED: Game.Load("Model", Model.Load, Model.SAVED)
 -- OPEN: new kinds (strings), new optional MM.Known fields, Target / Route shapes
 -- beyond the fields below, new optional fields of Model.you, and
--- more of the Observation handed on unchanged (minimap, addons, levels, waypointSet, explored, exploredCells,
+-- more of the Observation handed on unchanged (minimap, addons, levels, waypointSet, explored, exploredCells, legacy,
 -- interior, tracking).
 
 ---@alias MM.KnownKind "rares"|"quests"|"offers"|"places"|"group"|"corpse"|"waypoint"|"vignettes"|string
@@ -158,6 +158,7 @@
 ---                                place line's names
 ---@field exploredCells? table<MM.Inst, table<integer, table<integer, boolean>>>  obs.exploredCells, the last handed
 ---                                (nil until known): the inspector's "Unexplored"
+---@field legacy? table<MM.UiMapID, integer[]>  obs.legacy, the last handed: each zone's Explore achievement, { done, total }
 ---@field interior? MM.ObsInterior|false  obs.interior, the last handed (nil until known; false: in no building):
 ---                                the building's rooms UI draws (ADR 0008)
 ---@field tracking MM.ObsTracking[]  obs.tracking, the last handed ({} until known): the gear's Tracking submenu
@@ -189,6 +190,12 @@ function Model.Route() end
 ---@param id MM.QuestID
 ---@return MM.PartyOnQuest
 function Model.PartyOnQuest(id) end
+
+---Route id's cycle now (s into its loop: Atlas.TransportAt's), or nil while its timetable isn't learned
+---(model/Transports.lua: by riding it).
+---@param id integer
+---@return number|nil
+function Model.Timetable(id) end
 
 ---Game's loader for Model's saved part (Game.Load("Model", Model.Load, Model.SAVED)),
 ---once SavedVariables are loaded. Model keeps the table and mutates it in place.

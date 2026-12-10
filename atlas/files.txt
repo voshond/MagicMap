@@ -22,6 +22,10 @@ Data/Items.lua
 Data/Quests.lua
 Data/Interiors.lua
 Data/Light.lua
+Data/Transports.lua
+Data/Fishing.lua
+Data/Legacy.lua
+Data/Instances.lua
 atlas/Coords.lua
 atlas/Tiles.lua
 atlas/Anchors.lua
@@ -34,3 +38,5 @@ atlas/Entities.lua
 atlas/Camera.lua
 atlas/Labels.lua
 atlas/Interiors.lua
+atlas/Transports.lua
+atlas/Instances.lua

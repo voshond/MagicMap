@@ -51,6 +51,8 @@ function Atlas.TileBounds(inst)
 		bounds[inst] = b
 	end
 	if b then return b[1], b[2], b[3], b[4] end
+	local floor = Atlas.FloorOf and Atlas.FloorOf(inst) -- (a floor map: its picture's rectangle)
+	if floor then return Atlas.FloorRect(Atlas.InstanceMap(floor).floors[1]) end
 end
 
 -- The picture for a sea tile that leaves a block in the sea (Data/Patches.lua, tools/gen_patches.py), its path; nil: none.

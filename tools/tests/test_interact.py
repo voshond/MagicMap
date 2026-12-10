@@ -72,9 +72,12 @@ def test_picker():
     assert ("radio", "Azshara Crater") in items(sub(root, "Other maps"))
     dungeons = sub(root, "Dungeons")
     assert items(dungeons) == [("button", "Eastern Kingdoms"), ("button", "Kalimdor"), ("button", "Other")]
-    assert items(sub(dungeons, "Eastern Kingdoms")) == [("radio", n) for n in ("Deadmines", "Scarlet Monastery",
-                                                                               "Scholomance", "Shadowfang Keep", "Stratholme")]
-    assert items(sub(sub(root, "Raids"), "Eastern Kingdoms")) == [("radio", "Blackwing Lair"), ("radio", "Zul'Gurub")]
+    # (an instance with floors by its floor map, ui/Floors.lua: The Deadmines, not its tiles' Deadmines)
+    assert items(sub(dungeons, "Eastern Kingdoms")) == [("radio", n) for n in (
+        "Blackrock Depths", "Blackrock Spire", "Gnomeregan", "Scarlet Monastery", "Scholomance", "Shadowfang Keep",
+        "Stratholme", "Temple of Atal'Hakkar", "The Deadmines", "The Stockade", "Uldaman")]
+    assert items(sub(sub(root, "Raids"), "Eastern Kingdoms")) == [("radio", n) for n in (
+        "Blackwing Lair", "Molten Core", "Zul'Gurub")]
     ek, kalimdor = sub(root, "Eastern Kingdoms"), sub(root, "Kalimdor")
     assert ek.isSelected() and not kalimdor.isSelected()
     # Picked: Kalimdor whole (its continent's rect at fit 1), following off.
@@ -93,7 +96,9 @@ def test_picker():
     L.execute("""local ns = ...
         local maps = { { inst = 0, name = "Eastern Kingdoms" }, { inst = 33, name = "Shadowfang Keep", kind = "dungeon", continent = 0 },
             { inst = 36, name = "Deadmines", kind = "dungeon", continent = 0 } }
-        ns.Atlas.Maps = function() return maps end""", ns)
+        ns.Atlas.Maps = function() return maps end
+        ns.Atlas.InstanceMaps = function() return {} end
+        ns.Atlas.InstanceMap = function() return nil end""", ns)
     sim.FireScript(hit, "OnClick", "LeftButton", False)
     assert items(sim.menu) == [("title", "Continents"), ("radio", "Eastern Kingdoms"), ("divider", None),
                                ("title", "Instances"), ("button", "Dungeons")]
@@ -371,7 +376,7 @@ def test_inspector():
         return items(sim.menu) if sim.menu else None
 
     # Small: the actions alone.
-    assert menu(32.28, 49.65) == [("button", "Waypoint here")]
+    assert menu(32.28, 49.65) == [("button", "Waypoint here"), ("button", "Add marker here")]
     sim.Press("M")
     sim.Run(1)
     gold, grey, white = "|cffffd100", "|cff9d9d9d", "|cffffffff"  # (ui/Tip.lua's one DIM)
@@ -383,7 +388,7 @@ def test_inspector():
         ("title", grey + "Level|r |cffffd1001-10|r" + SEP + white + "185 yd|r " + grey + "E of you|r"),
         ("title", grey + "Quest|r |cffffd100Gold Dust Exchange|r " + grey + "7|r"),
         ("title", grey + "Graveyard|r " + white + "Goldshire|r" + SEP + grey + "310 yd W|r"),  # (M4.1's places)
-        ("divider", None), ("button", "Waypoint here")]
+        ("divider", None), ("button", "Waypoint here"), ("button", "Add marker here")]
     # Quest areas off: no area drawn there (its parent off: Layers.lua:82-87, 2297).
     UI.Engine.SetLayer("questAreas", False)
     sim.Run(0.5)
@@ -407,7 +412,7 @@ def test_inspector():
     # A waypoint known (Model's): Clear waypoint.
     UI.Motion.SetFollow(False)
     lines = menu(32.5, 49.6)
-    assert lines[-2:] == [("button", "Waypoint here"), ("button", "Clear waypoint")]
+    assert lines[-3:] == [("button", "Waypoint here"), ("button", "Clear waypoint"), ("button", "Add marker here")]
     sub(sim.menu, "Clear waypoint").onSelect()
     sim.Step()
     assert sim.waypoint is None and obs.waypoint is False and len(ns.Model.Known("waypoint")[0]) == 0

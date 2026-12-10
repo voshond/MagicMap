@@ -44,7 +44,7 @@ def test_map():
     sim.Run(1)
     assert c.follow
     sim.Click(w.view, "RightButton")  # (small: no zone info; tools/tests/test_interact.py)
-    assert [e.text for e in sim.MenuItems().values()] == ["Waypoint here"]
+    assert [e.text for e in sim.MenuItems().values()] == ["Waypoint here", "Add marker here"]
     sim.Slash("/mm mapstats")
     sim.Slash("/mm toggle")
     assert not w.frame.IsShown(w.frame)

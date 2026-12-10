@@ -8,7 +8,9 @@
 -- so also after a quest is taken or given up or handed in (QUEST_ACCEPTED, QUEST_REMOVED: Forever's, as
 -- Questie's) or a level gained, not on every QUEST_LOG_UPDATE: the client makes a table an offer each read (130 on a
 -- continent: ~50 KB), and QUEST_LOG_UPDATE comes with every loot. Each offer is compared with its last
--- as it's read and kept if the same; a new table only when something changed.
+-- as it's read and kept if the same; a new table only when something changed. Each offer's kind, as Blizzard's world map
+-- picks its icon (Blizzard_SharedMapDataProviders/QuestOfferDataProvider.lua: C_QuestInfoSystem.GetQuestClassification),
+-- and whether it's a dungeon's or a raid's (C_QuestLog.GetQuestTagInfo), read when it's first seen.
 
 local _, ns = ...
 local Atlas, Game, Runtime = ns.Atlas, ns.Game, ns.Runtime
@@ -38,6 +40,23 @@ Runtime.On("QUESTLINE_UPDATE", "game.offers", function(_, again)
 	Soon()
 end)
 
+-- Enum.QuestClassification's values by name, and the quest tags a dungeon's or a raid's (Enum.QuestTag).
+local CLASSES = {}
+for name, v in pairs(Enum.QuestClassification or {}) do CLASSES[v] = name end
+local TAG = Enum.QuestTag or {}
+local GROUP = {}
+if TAG.Dungeon then GROUP[TAG.Dungeon] = "dungeon" end
+for _, k in ipairs({ "Raid", "Raid10", "Raid25" }) do
+	if TAG[k] then GROUP[TAG[k]] = "raid" end
+end
+
+-- Quest id's kind ("Campaign", "Recurring"...; nil: the client can't say) and group ("dungeon", "raid" or nil).
+local function Kind(id)
+	local class = C_QuestInfoSystem and C_QuestInfoSystem.GetQuestClassification and C_QuestInfoSystem.GetQuestClassification(id)
+	local tag = C_QuestLog.GetQuestTagInfo(id)
+	return class and CLASSES[class], tag and GROUP[tag.tagID]
+end
+
 -- Offer q on map as obs has it: its last if the same.
 local function Offer(map, q)
 	local id, name, line = q.questID, q.questName or ("Quest " .. q.questID), q.questLineName
@@ -47,6 +66,7 @@ local function Offer(map, q)
 	local p = o and o.pos
 	if o and o.name == name and o.line == line and p.inst == i and p.col == col and p.row == row then return o end
 	o = { questID = id, name = name, line = line, pos = { inst = i, col = col, row = row } }
+	o.class, o.group = Kind(id)
 	last[id] = o
 	return o
 end

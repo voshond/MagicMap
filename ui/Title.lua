@@ -11,6 +11,8 @@
 --   Coordinates: that zone's, the cursor's or yours
 --   Tracked target: its name (ui/You.lua's Target), "here" inside its area; Distance to target: the yards
 --     to it, outside it; both only while it's about you
+--   Zone facts: that zone's fishing skill (Atlas.Fishing: MapUtils'), where a skill is needed, red while yours is under
+--     it; and its WoW Forever Explore achievement, the criteria you have (Model.legacy): "Fishing 55 · Explored 3/7"
 --   Local time, Server time (Model.clock), as Blizzard's clock shows them (24 hours or 12) or as set, led by
 --     the minimap's day or night picture in its gold ring (Blizzard_Minimap's Diel.lua) rather than AM or PM
 -- Off your map on the big map, the hint to follow you again leads the subtitle; with /mm debug, last, grey:
@@ -137,12 +139,14 @@ frame:HookScript("OnSizeChanged", Runtime.Wrap("map: title fit", Fit))
 local COORDS = "%.1f, %.1f" -- a tenth of a percent
 local CLOCK = "%s%d:%02d%s" -- the day or night picture (and its room), hour, minute, AM or PM
 local FMT = { zone = "%s", subzone = "%s", coords = COORDS, target = "|cffffd27f%s|r%s",
-	distance = "%d yd", time = CLOCK, server = CLOCK }
-local N = { zone = 1, subzone = 1, coords = 2, target = 2, distance = 1, time = 4, server = 4 }
+	distance = "%d yd", time = CLOCK, server = CLOCK, facts = "%s" }
+local N = { zone = 1, subzone = 1, coords = 2, target = 2, distance = 1, time = 4, server = 4, facts = 1 }
 local PIECES = {
 	{ "Zone", "zone" }, { "Subzone", "subzone" }, { "Coordinates", "coords" }, { "Tracked target", "target" },
 	{ "Distance to target", "distance" }, { "Local time", "time" }, { "Server time", "server" },
+	{ "Zone facts", "facts" },
 }
+local LOW = "|cffff4040%d|r" -- a fishing skill over yours
 local HINT_BIT, DEBUG_BIT = 2 ^ #PIECES, 2 ^ (#PIECES + 1)
 
 -- The minimap's day and night pictures (Blizzard_Minimap's Diel.lua) inline before a time, a space after (the
@@ -218,7 +222,8 @@ local v, cur, shown = {}, {}, {}
 local shownList, shownKey, shownN
 local function Present(p)
 	if p == "zone" then return v.zone elseif p == "subzone" then return v.subzone elseif p == "coords" then return v.nx
-	elseif p == "target" then return v.tt elseif p == "distance" then return v.yd else return v.clock end
+	elseif p == "target" then return v.tt elseif p == "distance" then return v.yd elseif p == "facts" then return v.facts
+	else return v.clock end
 end
 local function Put(p, n)
 	if p == "coords" then
@@ -229,6 +234,8 @@ local function Put(p, n)
 		Clock(cur, n, v.clock.h, v.clock.m, v.clock.military, v.clock.day)
 	elseif p == "server" then
 		Clock(cur, n, v.clock.sh, v.clock.sm, v.clock.military, v.clock.day)
+	elseif p == "facts" then
+		cur[n + 1] = v.facts
 	else
 		cur[n + 1] = p == "zone" and v.zone or p == "subzone" and v.subzone or v.yd
 	end
@@ -313,6 +320,28 @@ local function Debug(inst, hovering)
 	return string.format(DEBUG, col, row, fdid and tostring(fdid) or "-", cam.zoom, tostring(BUILD))
 end
 
+-- A zone's facts, by its uiMap: "Fishing 55 (205)  ·  Explored 3/7", either alone; nil: neither known. Its fishing
+-- only where a skill is needed (1: anyone can fish there).
+local facts = {} -- uiMap -> its string, while Model.skills and Model.legacy are the same tables
+local factsFor = {}
+local function Facts(map)
+	if factsFor.skills ~= Model.skills or factsFor.legacy ~= Model.legacy then
+		facts, factsFor.skills, factsFor.legacy = {}, Model.skills, Model.legacy
+	end
+	local f = facts[map]
+	if f == nil then
+		local lo, pools = Atlas.Fishing(map)
+		local skill = Model.skills and Model.skills.fish
+		local fish = lo and lo > 1 and "Fishing " .. (skill and skill > 0 and skill < lo and LOW:format(lo) or lo)
+			.. (pools and " (" .. pools .. ")" or "")
+		local e = Model.legacy and Model.legacy[map]
+		local explored = e and "Explored " .. e[1] .. "/" .. e[2]
+		f = fish and explored and fish .. SEP .. explored or fish or explored or false
+		facts[map] = f
+	end
+	return f or nil
+end
+
 -- What it was last worked out from, so a still map works nothing out (and allocates nothing; the debug
 -- line, on, each update).
 local last = {}
@@ -341,18 +370,19 @@ local function Update()
 	local l = last
 	if not debug and not l.debug and l.inst == inst and l.big == big and l.hovering == hovering and l.a == a
 		and l.b == b and l.uiMap == you.uiMap and l.subzone == you.subzone and l.tt == tt and l.yd == yd
-		and l.zone == Camera.zone and l.list == list and l.clock == clock and l.rev == Feel.rev then return end
+		and l.zone == Camera.zone and l.list == list and l.clock == clock and l.rev == Feel.rev
+		and l.legacy == Model.legacy and l.skills == Model.skills then return end
 	l.inst, l.big, l.hovering, l.a, l.b, l.uiMap, l.subzone, l.tt, l.yd, l.zone, l.debug = inst, big, hovering, a, b,
 		you.uiMap, you.subzone, tt, yd, Camera.zone, debug
-	l.list, l.clock, l.rev = list, clock, Feel.rev
+	l.list, l.clock, l.rev, l.legacy, l.skills = list, clock, Feel.rev, Model.legacy, Model.skills
 	v.debug = debug and Debug(inst, hovering) or nil
 	v.tt, v.here, v.yd, v.clock = tt, tt and not yd, type(yd) == "number" and yd or nil, clock
 	v.subzone, v.hint = nil, nil
-	local x, y
+	local x, y, zoneMap -- (zoneMap: the zone the title names, its uiMap: its fishing and explored)
 	if hovering and not here then
 		local z = ZoneAt(inst, a, b)
 		if z then x, y = Atlas.TileToMap(z.mapID, a, b) end
-		v.zone = x and z.name or MapName(inst)
+		v.zone, zoneMap = x and z.name or MapName(inst), x and z.mapID
 	elseif onMap then
 		-- Your uiMap's name (the client's best map for you), else the client's zone, else the
 		-- zone you're in.
@@ -361,11 +391,12 @@ local function Update()
 		local mapID = map and map.id or zone and zone.mapID
 		local name = map and map.name or you.zone or zone and zone.name or MapName(inst)
 		if a and mapID and has.coords then x, y = Atlas.TileToMap(mapID, a, b) end
-		v.zone, v.subzone = name, you.subzone ~= name and you.subzone or nil
+		v.zone, v.subzone, zoneMap = name, you.subzone ~= name and you.subzone or nil, mapID
 	else
 		v.zone, v.hint = Camera.zone or MapName(inst), big
 	end
 	v.nx, v.ny = x and math.floor(x * 1000 + 0.5), y and math.floor(y * 1000 + 0.5)
+	v.facts = zoneMap and has.facts and Facts(zoneMap) or nil
 	Show(list)
 end
 
@@ -382,7 +413,7 @@ Feel.Add("title", nil, {
 	{ key = "title.rest", kind = "list", ordered = true, label = "At rest", options = PIECES, default = "time,zone",
 		tip = "What the title says while the pointer isn't over the small map, in this order: the first is the title, the rest follow it, smaller." },
 	{ key = "title.hover", kind = "list", ordered = true, label = "On hover", options = PIECES,
-		default = "coords,zone",
+		default = "coords,zone,facts",
 		tip = "What it says with the pointer over the map, and on the big map. Over the big map, or a map you're not on, the zone and coordinates are the ones under the pointer." },
 })
 Feel.Add("title", "Format", {

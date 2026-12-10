@@ -148,7 +148,7 @@ end
 
 -- look: { type? (its style's: ui/PinTypes.lua), size? (14), fixed? (not scaled by the settings),
 -- icon? = { texture | atlas, alt?, coords?, under?, tint?, inner?, scale?, aspect?, color? },
--- count? }: (a) a texture (coords: its part, a cell of a sheet), bare; (b) an atlas, at its own aspect
+-- count?, badge? (an atlas in its lower right corner, BADGE of its size) }: (a) a texture (coords: its part, a cell of a sheet), bare; (b) an atlas, at its own aspect
 -- (aspect: its width over height, else the client's); (c) an atlas over its under atlas tinted, the inner
 -- texture in it; (d) else (an atlas the client lacks too, and no alt: the look drawn instead when the atlas is
 -- missing) a dot of its colour on a dark ring; count: a line under it; sub (with subStyle): a second, under that.
@@ -172,6 +172,26 @@ local function Mark(icon)
 	end
 	marks[k] = m
 	return m
+end
+
+local BADGE = 0.6 -- a badge's share of its pin
+local function Badge(pin, badge, size)
+	local b = pin.badge
+	if not b then
+		if not badge then return end
+		b = pin:CreateTexture(nil, "OVERLAY", nil, 3)
+		b:SetSnapToPixelGrid(false)
+		b:SetTexelSnappingBias(0)
+		b:SetPoint("CENTER", pin, "BOTTOMRIGHT", -1, 1)
+		b.vis = true
+		pin.badge = b
+	end
+	local on = badge ~= nil and Has(badge)
+	if on then
+		Atlas(b, badge)
+		Size(b, size * BADGE, size * BADGE)
+	end
+	Shown(b, on)
 end
 
 local function Style(pin, look)
@@ -269,6 +289,7 @@ local function Style(pin, look)
 		Size(i, size * DOT, size * DOT)
 	end
 	if not inner then Shown(pin.inner, false) end
+	if look.badge or pin.badge then Badge(pin, look.badge, size) end
 end
 Pins.Style = Style -- (ui/Cluster.lua's pills)
 
