@@ -15,6 +15,7 @@ ui/Title.lua
 ui/BigMap.lua
 ui/Sea.lua
 ui/Tiles.lua
+ui/Shade.lua
 ui/Repaint.lua
 ui/Base.lua
 ui/Interiors.lua
