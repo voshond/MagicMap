@@ -59,7 +59,7 @@ local GROUPS = {
 -- group's rows in ORDER, a key not in it last.
 local ORDER = {}
 for i, key in ipairs({ "labels", "labelSubs", "quests", "questAreas", "offers",
-	"flight", "dungeons", "graveyards", "areaPOIs", "rares", "group" }) do
+	"flight", "dungeons", "transports", "graveyards", "areaPOIs", "rares", "group" }) do
 	ORDER[key] = i
 end
 local LAYERS = {}
@@ -114,7 +114,8 @@ end
 -- switch. Each layer itself stays on; a layer set before 3.1 (off, or graveyards and points of interest on) becomes
 -- its type's switch (once).
 local FEEL = { labels = "labels.zones", labelSubs = "labels.subs", quests = "pins.quests.show", offers = "pins.offer.show", rares = "pins.rares.show", group = "pins.party.show",
-	flight = "pins.flight.show", dungeons = "pins.dungeon.show", graveyards = "pins.graveyard.show", areaPOIs = "pins.poi.show" }
+	flight = "pins.flight.show", dungeons = "pins.dungeon.show", graveyards = "pins.graveyard.show", areaPOIs = "pins.poi.show",
+	transports = "pins.pier.show" }
 local function LayerOn(key)
 	local f = FEEL[key]
 	if f then return UI.Feel.Get(f) ~= false end
@@ -154,7 +155,7 @@ local ICON = {
 	labels = "Interface\\Icons\\INV_Misc_Note_01", labelSubs = "Interface\\Icons\\INV_Misc_Note_02",
 	questAreas = "Interface\\Icons\\INV_Misc_Map02",
 	quests = "A:Quest-In-Progress-Icon-yellow", offers = "A:QuestNormal", flight = "A:taxinode_neutral",
-	dungeons = "A:dungeon", graveyards = "A:poi-graveyard-neutral",
+	dungeons = "A:dungeon", graveyards = "A:poi-graveyard-neutral", transports = "A:ShipMissionIcon-Training-Map",
 	group = "Interface\\Icons\\Spell_Holy_PrayerOfFortitude",
 	rares = "A:vignettekill", areaPOIs = "Interface\\Icons\\INV_Misc_Map_01",
 }

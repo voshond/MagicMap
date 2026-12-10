@@ -41,6 +41,7 @@ local Art = {
 		"dungeon", "raid",                                         -- ui/Places.lua: dungeon and raid entrances
 		"taxinode_alliance", "taxinode_horde", "taxinode_neutral", -- ui/Places.lua: flight points
 		"poi-graveyard-neutral",                                   -- ui/Places.lua: graveyards
+		"ShipMissionIcon-Training-Map",                            -- ui/Places.lua: piers and ships under way
 		"vignetteloot",                                            -- ui/Places.lua: the vignettes' row (Settings > Pins)
 		"ui-hud-minimap-arrow-player",                             -- ui/You.lua: your arrow (the Minimap's)
 		"UI-HUD-Minimap-DayCycle", "UI-HUD-Minimap-NightCycle",    -- ui/Title.lua: day or night (the Minimap's Diel.lua)

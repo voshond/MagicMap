@@ -123,12 +123,12 @@ def test_gear():
                            ("button", "Reset to defaults"), ("divider", None), ("button", SETTINGS)]
     assert items(sub(root, "Map")) == [("checkbox", "All map"), ("divider", None), ("checkbox", "Zone names"), ("checkbox", "Subzone names"),
                                        ("divider", None), ("checkbox", "Quests"), ("checkbox", "Quest areas"),
-                                       ("checkbox", "Quests to pick up"), ("divider", None), ("checkbox", "Flight points"), ("checkbox", "Dungeons & raids"),
+                                       ("checkbox", "Quests to pick up"), ("divider", None), ("checkbox", "Flight points"), ("checkbox", "Dungeons & raids"), ("checkbox", "Boats & zeppelins"),
                                        ("checkbox", "Graveyards"), ("checkbox", "Points of interest"),
                                        ("divider", None), ("checkbox", "Rares & treasures"), ("checkbox", "Party & raid")]
     assert items(sub(root, "Tracking")) == [("checkbox", "Find Herbs"), ("checkbox", "Mailbox"), ("checkbox", "Innkeeper")]
     assert items(sub(root, "Other addons")) == [("checkbox", "All other addons"), ("divider", None), ("checkbox", "Questie")]  # (GatherMate2's minimap pins only: none)
-    assert plain(sub(root, "Map").text) == "Map  9/11"  # (graveyards and points of interest off till turned on)
+    assert plain(sub(root, "Map").text) == "Map  9/12"  # (boats, graveyards and points of interest off till turned on)
     # Default zoom (the small map's alone): a radio a Blizzard zoom it reaches, the default (the widest) marked
     # and chosen; a pick goes there. Settings' slider: those zooms alone.
     zooms = sub(root, "Default zoom")
@@ -373,7 +373,7 @@ def test_gear_tracking():
     assert sim.prints[len(sim.prints)] == (
         "|cffffd100MagicMap|r: layers: "
         f"|cffffd100Map:|r {on('zoneLabels')}, {on('labelSubs')}, {on('quests')}, {off('questAreas')}, {on('offers')}, {off('flight')}, {on('dungeons')}, "
-        f"{off('graveyards')}, {off('areaPOIs')}, {off('rares')}, {on('group')}. Toggle them from the gear. "
+        f"{off('transports')}, {off('graveyards')}, {off('areaPOIs')}, {off('rares')}, {on('group')}. Toggle them from the gear. "
         "Shift-click: /way at cursor. Ctrl-click: set waypoint. Ctrl-right-click: clear it.")
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
 
@@ -449,16 +449,16 @@ def test_gear_groups_and_reset():
     L, sim, ns, pin = shown()
     E = ns.UI.Menus
     root, rows = gear(sim, ns)
-    assert count(sim, ns, "Map") == "Map  9/11"  # (Graveyards and points of interest are off by default)
+    assert count(sim, ns, "Map") == "Map  9/12"  # (Graveyards and points of interest are off by default)
     rows["All map"].onSelect()  # (not all on, so all on)
     assert E.LayerOn("flight") and E.LayerOn("graveyards") and E.LayerOn("quests")
-    assert count(sim, ns, "Map") == "Map  11/11"
+    assert count(sim, ns, "Map") == "Map  12/12"
     rows["All map"].onSelect()
     assert not E.LayerOn("flight") and not E.LayerOn("quests")
-    assert count(sim, ns, "Map") == "Map  0/11"
+    assert count(sim, ns, "Map") == "Map  0/12"
     rows["Reset to defaults"].onSelect()
     assert E.LayerOn("quests") and E.LayerOn("flight") and not E.LayerOn("graveyards")  # (off by default)
-    assert count(sim, ns, "Map") == "Map  9/11"
+    assert count(sim, ns, "Map") == "Map  9/12"
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
 
 

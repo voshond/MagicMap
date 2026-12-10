@@ -44,7 +44,7 @@ LibQuestieDB
 C_VignetteInfo Enum C_EventUtils
 # Functions
 AddQuestWatch ChatFrame_OpenChat
-GetBuildInfo GetCVar GetInstanceInfo Screenshot GetGameTime C_DateAndTime issecurevariable
+GetBuildInfo GetCVar GetInstanceInfo Screenshot GetGameTime GetServerTime C_DateAndTime issecurevariable
 GetPlayerFacing GetUnitSpeed GetRealZoneText GetSubZoneText GetZoneText
 IsFalling IsFlying IsSwimming UnitOnTaxi
 HideUIPanel ShowUIPanel ToggleWorldMap ToggleQuestLog IsIndoors

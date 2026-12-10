@@ -21,7 +21,7 @@
 -- The client it simulates is WoW Forever (a Retail-engine client).
 -- Ported from the MagicMap spike (its QuestieDB mocks dropped).
 
-local Sim = { time = 0, frame = 0, errors = {}, timers = {}, prints = {} }
+local Sim = { time = 0, frame = 0, errors = {}, timers = {}, prints = {}, SERVER_EPOCH = 1765000000 }
 _G.Sim = Sim
 
 ---------------------------------------------------------------------------
@@ -2011,7 +2011,8 @@ function IsIndoors() return Sim.indoors == true end
 function IsFlying() return Sim.flying == true end
 function IsFalling() return false end
 function IsSwimming() return Sim.swimming == true end
-function UnitOnTaxi(unit) return false end
+function UnitOnTaxi(unit) return Sim.player.taxi == true end
+function GetServerTime() return math.floor(Sim.SERVER_EPOCH + Sim.time) end
 function GetZoneText()
 	local id = mapAt(Sim.player.inst, Sim.player.col, Sim.player.row, { [T.Zone] = true })
 	return id and Sim.maps[id][1] or ""
@@ -2188,6 +2189,7 @@ ATLASES["!UI-Frame-Metal-EdgeLeft"] = { 95, 128 }
 ATLASES["!UI-Frame-Metal-EdgeRight"] = { 95, 128 }
 ATLASES["UI-QuestPoi-QuestNumber"], ATLASES["deathrecap-icon-tombstone"] = { 32, 32 }, { 15, 20 }
 ATLASES["poi-graveyard-neutral"] = { 12, 16 }
+ATLASES["ShipMissionIcon-Training-Map"] = { 32, 32 } -- piers and ships under way (ui/Places.lua)
 ATLASES["Waypoint-MapPin-Tracked"] = { 30, 30 }
 ATLASES["WhiteCircle-RaidBlips"] = { 16, 16 } -- party and raid members (ui/Group.lua)
 ATLASES["worldquest-tracker-ring"] = { 64, 64 } -- a ping's ring (ui/Ping.lua)

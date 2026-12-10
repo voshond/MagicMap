@@ -1,0 +1,121 @@
+"""Boats, zeppelins and trams (Data/Transports.lua from MapUtils, tools/gen_transports.py):
+
+  test_transport_atlas: the piers sit on their harbours and link the routes that sail where they say; a route's
+    vessel is at its stop when its cycle says so, the cycle wraps at its loop's length; a ride's samples
+    match their route and time, a run on land none.
+  test_transports: on the simulated client, the piers are place pins with their tooltip (where it goes,
+    "timetable unknown" till ridden); riding the Maiden's Fancy out of Ratchet learns its timetable (saved),
+    and its vessel shows, moves with the clock, and its pier says when it comes; galloping on land learns none.
+"""
+from atlas_lua import load_atlas
+from test_addon import boot, errors
+
+TILE_YARDS = 1600 / 3
+
+
+def ids(t):
+    return list(t.values())
+
+
+def yards(a, b):
+    return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5 * TILE_YARDS
+
+
+def pier_lines(L, ns, e):
+    return list(L.eval("function(f, e) return { f(e) } end")(ns.UI.PierLines, e).values())
+
+
+def test_transport_atlas():
+    L, Atlas = load_atlas()
+    piers = {(p.name, p.dests[1]): p for inst in (0, 1) for p in ids(Atlas.Piers(inst))}
+    menethil = piers[("Menethil Harbor", "Theramore Isle")]
+    fp = next(f for f in ids(Atlas.FlightPoints(0)) if f.name.startswith("Menethil"))
+    assert menethil.kind == "ship" and yards((menethil.col, menethil.row), (fp.col, fp.row)) < 400
+    assert [(l.route, l.stop) for l in ids(menethil.links)] == [(6, 1)]  # The Lady Mehley, not The Bravery
+    ogz = piers[("Orgrimmar", "Undercity")]
+    assert ogz.kind == "zeppelin" and ogz.faction == "H" and [(l.route, l.stop) for l in ids(ogz.links)] == [(1, 1)]
+    assert piers[("Dwarven District", "Tinker Town")].kind == "tram"
+
+    r = Atlas.Transport(4)  # The Maiden's Fancy: Ratchet - Booty Bay
+    assert r.vessel == "The Maiden's Fancy" and r.n > 100 and r.t[r.n] == r.rtt
+    ratchet = piers[("Ratchet", "Booty Bay")]
+    stop = r.t[r.at[1]] - 1  # (a second before it leaves Ratchet)
+    inst, col, row, _, loading = Atlas.TransportAt(r, stop)
+    assert inst == 1 and not loading and yards((col, row), (ratchet.col, ratchet.row)) < 120
+    assert Atlas.TransportAt(r, stop + r.rtt)[1] == col  # (the loop wraps)
+    docked, wait, stay = Atlas.TransportStop(r, 1, stop)
+    assert docked and abs(wait - 1) < 1e-6 and stay > 10
+    docked, wait, _ = Atlas.TransportStop(r, 1, stop + 2)
+    assert not docked and 0 < wait < r.rtt
+
+    # A ride: where the vessel was each second for 8 s, a few yards off (you on its deck); the route and the time.
+    def ride(route, cycle, off=0.01):
+        samples = []
+        for k in range(8):
+            i, c, rw = Atlas.TransportAt(Atlas.Transport(route), cycle + k)[:3]
+            samples.append({"t": 1000 + k, "inst": i, "col": c + off, "row": rw})
+        return L.table_from([L.table_from(s) for s in samples])
+    mid = r.t[r.at[1]] + 60  # (a minute out of Ratchet)
+    got, cycle = Atlas.TransportMatch(ride(4, mid))
+    assert got == 4 and abs(cycle - (mid + 7)) < 1
+    land = L.table_from([L.table_from({"t": k, "inst": 0, "col": 32 + k * 0.03, "row": 49}) for k in range(8)])
+    assert Atlas.TransportMatch(land) is None  # (Elwynn: no route there)
+
+
+def test_transports():
+    L, sim, ns = boot()
+    G, S, UI, Atlas = L.globals(), sim.state, ns.UI, ns.Atlas
+    UI.Feel.Set("pins.pier.show", True)  # (off until turned on)
+    UI.Feel.Set("pins.vessel.show", True)
+    sim.Slash("/mm toggle")
+    sim.Run(1.5)
+    sim.Press("M")
+    sim.Run(1)
+    r = Atlas.Transport(4)
+    ratchet = next(p for p in ids(Atlas.Piers(1)) if p.name == "Ratchet")
+
+    # Galloping across Elwynn (14 yd/s): no ride.
+    sim.player.speed = 14
+    sim.Run(12)
+    sim.player.speed = 0
+    assert ns.Model.Timetable(4) is None and not G.MagicMap2DB.Model.transports[4]
+
+    # At Ratchet: its pier, where it goes, the timetable not known yet.
+    sim.player.inst, sim.player.col, sim.player.row = 1, ratchet.col + 0.05, ratchet.row
+    sim.Run(2)
+    ns.UI.Menus.ShowMap(1)
+    sim.Run(1)
+    e = next(e for e in ids(ns.Model.Known("places")[0]) if e.key == f"pier:{ratchet.id}")
+    assert pier_lines(L, ns, e) == ["Ratchet", "Ship to Booty Bay", "The Maiden's Fancy: timetable unknown, ride it once"]
+
+    # Riding the Maiden's Fancy out of Ratchet: aboard while it's docked, then carried along its route, standing still.
+    start = r.t[r.at[1]] - 3
+    L.execute("""local Sim, Atlas, r, start = ...
+        local t0 = Sim.time
+        Sim.onStep = function()
+            local i, col, row = Atlas.TransportAt(r, start + Sim.time - t0)
+            Sim.player.inst, Sim.player.col, Sim.player.row = i, col, row
+        end""", sim, Atlas, r, start)
+    t0 = sim.time
+    sim.Run(25)
+    cycle = ns.Model.Timetable(4)
+    assert cycle is not None and abs(cycle - (start + sim.time - t0) % r.rtt) < 1.5
+    saved = G.MagicMap2DB.Model.transports[4]
+    assert saved.phase and saved.build == ns.Model.build
+
+    # Its vessel on the map where the route says, moving with the clock.
+    sim.Run(1)
+    vessels = ids(ns.Model.Known("vessels")[0])
+    assert [v.route for v in vessels] == [4] and vessels[0].name == "The Maiden's Fancy"
+    pool = UI.Places.front.pools.pin
+    pin = pool[pool.at["vessel:4"]]
+    a = (pin.acol, pin.arow)
+    sim.Run(3)
+    pin = pool[pool.at["vessel:4"]]
+    assert yards(a, (pin.acol, pin.arow)) > 20 and S[pin.icon].atlas == "ShipMissionIcon-Training-Map"
+
+    # Ratchet's pier now says when the ship comes back.
+    text = pier_lines(L, ns, e)
+    assert text[:2] == ["Ratchet", "Ship to Booty Bay"]
+    assert text[2].startswith(("The Maiden's Fancy: arrives in ", "The Maiden's Fancy: here, leaves in "))
+    assert not errors(sim, ns), "\n\n".join(errors(sim, ns))

@@ -83,6 +83,12 @@
 ---@class MM.SavedModel: MM.SavedPart
 ---@field _v 1
 ---@field rares table<MM.Inst, table<string, MM.SavedRare>>  key "npc:<id>", else "at:<col*64 rounded>:<row*64 rounded>"
+---@field transports table<integer, MM.SavedTimetable>  the boats' and zeppelins' timetables learned by riding (model/Transports.lua), by route
+
+---@class MM.SavedTimetable
+---@field phase number    the server time (s) at which the route's cycle began
+---@field t MM.Epoch      when it was learned (older than 30 days: not used)
+---@field build? string   the game build it was learned on (another: not used)
 
 ---@class MM.SavedRare
 ---@field name string

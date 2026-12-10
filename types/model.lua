@@ -190,6 +190,12 @@ function Model.Route() end
 ---@return MM.PartyOnQuest
 function Model.PartyOnQuest(id) end
 
+---Route id's cycle now (s into its loop: Atlas.TransportAt's), or nil while its timetable isn't learned
+---(model/Transports.lua: by riding it).
+---@param id integer
+---@return number|nil
+function Model.Timetable(id) end
+
 ---Game's loader for Model's saved part (Game.Load("Model", Model.Load, Model.SAVED)),
 ---once SavedVariables are loaded. Model keeps the table and mutates it in place.
 ---@param saved MM.SavedModel

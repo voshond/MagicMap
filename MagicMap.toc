@@ -37,6 +37,7 @@ Data\Items.lua
 Data\Quests.lua
 Data\Interiors.lua
 Data\Light.lua
+Data\Transports.lua
 atlas\Coords.lua
 atlas\Tiles.lua
 atlas\Anchors.lua
@@ -49,6 +50,7 @@ atlas\Entities.lua
 atlas\Camera.lua
 atlas\Labels.lua
 atlas\Interiors.lua
+atlas\Transports.lua
 
 # Runtime
 runtime\Runtime.lua
@@ -62,6 +64,7 @@ model\QuestDetails.lua
 model\Party.lua
 model\Offers.lua
 model\Places.lua
+model\Transports.lua
 model\Group.lua
 model\Target.lua
 model\Route.lua
@@ -130,6 +133,7 @@ game\parts\Tracking.lua
 game\parts\Skills.lua
 game\parts\Buttons.lua
 game\parts\Clock.lua
+game\parts\Ride.lua
 
 # UI
 ui\Camera.lua

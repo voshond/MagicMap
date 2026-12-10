@@ -214,6 +214,16 @@ you turn them on in the gear menu); party and
 raid members in class colours; rares you've seen, remembered for every character on your account;
 the rares and treasures the game shows now; your corpse and waypoint.
 
+**Boats, zeppelins and trams.** Piers, zeppelin towers and tram stations (the gear's Boats & zeppelins, off until you
+turn it on), from
+MapUtils' routes (NOTICE.md): a ship's pier in Blizzard's ship icon, a zeppelin tower in its flight icon, a tram
+station a dot. The tooltip says where it goes ("Ship to Booty Bay") and, for each vessel calling there, when it
+comes ("The Maiden's Fancy: arrives in 2:05", or "here, leaves in 0:40"). Nothing in the game says when a boat
+leaves, so MagicMap learns each route's timetable by riding it: about ten seconds aboard, standing still, and the
+route is known (saved for the account, dropped after 30 days or a game patch). Until then its tooltip line says
+"timetable unknown, ride it once". A route you know shows its vessel moving on the map (Settings > Pins >
+Places > Vessel under way), its tooltip its next stop and when.
+
 **Crowded icons.** Where icons overlap they group into a small pill of up to two icons (`+N` for
 the rest, sized to its digits); click it for a grid of them all, each with its own tooltip and click
 Quest icons are never grouped, and nothing groups at the minimap's size.
@@ -225,8 +235,8 @@ map at any zoom (Settings > Pins > Other addons' > On the big map: Zoomed in hol
 minimap pins (GatherMate...) show around you. Nothing is drawn twice.
 
 **The gear menu** (by the zone name): **Map**, the layers in one list with an "All" box on top and its n/total
-in its name: zone labels; quests and quest areas; flight points, dungeons and raids, graveyards (off until you
-turn them on) and points of interest; rares and treasures, and party and raid. **Tracking**: Blizzard's tracking
+in its name: zone labels; quests and quest areas; flight points, dungeons and raids, then boats and zeppelins, graveyards and points of interest
+(these three off until you turn them on); rares and treasures, and party and raid. **Tracking**: Blizzard's tracking
 types, as Blizzard's own menu has them. **Keep tracking**: the tracker kept on (each tracking spell you know, or
 Off). **Default zoom** (the small map only): one of Blizzard's minimap zooms, by the yards across (the default marked auto). **Other addons**: a row each for the addons whose pins show. Then Use Blizzard's minimap (while ours replaces
 it) and Reset to defaults, then Settings.
@@ -295,6 +305,8 @@ only then; a row with more under it (Pins' families and types) has a plus that o
 - **Rotate Minimap**: MagicMap stays north up, and other addons' minimap pins hide while it's on.
 - **Other minimap addons** (SexyMap, square-minimap addons) may conflict. While FarmHud has the
   minimap, MagicMap leaves it to FarmHud.
+- **Boats and zeppelins** show where they are only once you've ridden them on this game build (no timetable is
+  shared between players). Trams have stations only.
 - **enUS** names only; no routes beyond walking; no per-character profiles
 
 

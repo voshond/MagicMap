@@ -6,6 +6,7 @@ model/QuestDetails.lua
 model/Party.lua
 model/Offers.lua
 model/Places.lua
+model/Transports.lua
 model/Group.lua
 model/Target.lua
 model/Route.lua
