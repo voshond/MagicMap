@@ -190,3 +190,80 @@ def test_harbours_never_grouped():
         p = UI.Places.front.pools.pin
         assert p.at[f"pier:{menethil.id}"] is not None and p.at[f"pier:{menethil.id}"] <= p.n, z
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
+
+
+def test_offer_kinds():
+    """Quests to pick up as Blizzard's world map draws them (QuestOfferDataProvider.lua): a campaign's banner, a
+    repeatable's blue; a dungeon's or raid's quest wears the quest log's dungeon or raid icon in its corner (its tag);
+    their tooltip line says so. Settings > Quests: Icons by kind off, the plain mark; Dungeon badge off, none."""
+    L, sim, ns, G = boot_offers()
+    S, UI = sim.state, ns.UI
+
+    def pin(q):
+        p = UI.Offers.front.pools.pin
+        i = p.at[f"quest:{q}"]
+        return p[i] if i is not None and i <= p.n else None
+    camp, dung, plain = pin(901), pin(902), pin(70)
+    assert S[camp.icon].atlas == "Quest-Campaign-Available" and S[plain.icon].atlas != S[camp.icon].atlas  # (the plain "!")
+    assert S[dung.icon].atlas == "UI-QuestPoiRecurring-QuestBang"
+    assert S[dung.badge].atlas == "questlog-questtypeicon-dungeon" and S[dung.badge].shown
+    assert not (plain.badge and S[plain.badge].shown)
+    assert dung.entry.text == "Dungeon quest" and camp.entry.text == "Campaign quest"
+    UI.Feel.Set("offers.byKind", False)
+    sim.Run(0.5)
+    assert S[pin(901).icon].texture == S[pin(70).icon].texture and S[pin(902).badge].shown  # (both the plain mark)
+    UI.Feel.Set("offers.badges", False)
+    sim.Run(0.5)
+    assert not S[pin(902).badge].shown
+    assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
+
+
+def boot_offers():
+    """Elwynn's offers and two more: a campaign quest, and a repeatable one for a dungeon."""
+    L, sim, ns = boot()
+    G = L.globals()
+    L.execute("""local Sim = ...
+        local e = Sim.offers[1429]
+        e[#e + 1] = { questID = 901, questName = "The Story", questLineName = "", questLineID = 2, x = 0.4, y = 0.6,
+            isHidden = false, inProgress = false, startMapID = 1429 }
+        e[#e + 1] = { questID = 902, questName = "Into the Mines", questLineName = "", questLineID = 3, x = 0.5, y = 0.6,
+            isHidden = false, inProgress = false, startMapID = 1429 }
+        Sim.offerClasses[901], Sim.offerClasses[902] = Enum.QuestClassification.Campaign, Enum.QuestClassification.Recurring
+        Sim.offerTags[902] = Enum.QuestTag.Dungeon""", sim)
+    sim.Slash("/mm toggle")
+    sim.Run(1.5)
+    sim.Press("M")
+    sim.Run(2)
+    return L, sim, ns, G
+
+
+def test_questie_shift():
+    """Shift over a Questie icon on our map draws its tooltip again (its "Hold Shift" details), as Questie does itself
+    only over Blizzard's maps; not for a tooltip that isn't a hosted icon's."""
+    L, sim, ns, G = client(big=True)
+    q = L.execute("""local sim = ...
+        local q = sim.LoadQuestie()
+        sim.FireEvent("ADDON_LOADED", "Questie")
+        local icon = sim.QuestieIcon({ Type = "available", Id = 4242 })
+        q:AddWorldMapIconMap(Questie, icon, 1429, 0.45, 0.6, HBD_PINS_WORLDMAP_SHOW_WORLD)
+        Icon = icon
+        return q""", sim)
+    sim.Run(3)
+    L.execute("""local tip = GameTooltip
+        Rebuilds = 0
+        tip._owner = Icon
+        tip._Rebuild = function(self) Rebuilds = Rebuilds + 1; self:AddLine("rebuilt") end
+        tip:SetOwner(Icon, "ANCHOR_CURSOR")
+        tip:AddLine("Brother Crowley")
+        tip:Show()""")
+    sim.FireEvent("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+    sim.Step()
+    assert G.Rebuilds == 1 and sim.state[G.GameTooltip].shown
+    sim.FireEvent("MODIFIER_STATE_CHANGED", "LCTRL", 1)
+    sim.Step()
+    assert G.Rebuilds == 1
+    L.execute("GameTooltip._owner = UIParent")  # (not a hosted icon's: left alone)
+    sim.FireEvent("MODIFIER_STATE_CHANGED", "RSHIFT", 0)
+    sim.Step()
+    assert G.Rebuilds == 1 and q is not None
+    assert not errors(sim, ns), "\n\n".join(errors(sim, ns))

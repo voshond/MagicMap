@@ -160,6 +160,8 @@
 ---@field name string
 ---@field line? string         the quest line's name when it isn't the quest's
 ---@field pos MM.Pos
+---@field class? string        its Enum.QuestClassification's name ("Campaign", "Recurring"...: the art Blizzard's map gives it)
+---@field group? "dungeon"|"raid"  a dungeon's or a raid's quest (its quest tag)
 
 ---@class MM.ObsTracking
 ---@field id integer           the tracking filter id (Enum.MinimapTrackingFilter) or, without one (a spell's: Find

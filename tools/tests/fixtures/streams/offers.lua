@@ -8,6 +8,7 @@ local P = {
 	[1] = {},
 	[2] = {
 		[1] = {
+			class = "Normal",
 			name = "Princess Must Die!",
 			pos = {
 				col = 31.377,
@@ -17,6 +18,7 @@ local P = {
 			questID = 88,
 		},
 		[2] = {
+			class = "Normal",
 			name = "Lost Necklace",
 			pos = {
 				col = 31.366,
@@ -26,6 +28,7 @@ local P = {
 			questID = 85,
 		},
 		[3] = {
+			class = "Normal",
 			name = "Red Linen Goods",
 			pos = {
 				col = 34.292,
@@ -35,6 +38,7 @@ local P = {
 			questID = 83,
 		},
 		[4] = {
+			class = "Normal",
 			line = "The Lost Guards",
 			name = "A Fishy Peril",
 			pos = {
@@ -45,6 +49,7 @@ local P = {
 			questID = 40,
 		},
 		[5] = {
+			class = "Normal",
 			name = "Goretusk Liver Pie",
 			pos = {
 				col = 30.046,
@@ -54,6 +59,7 @@ local P = {
 			questID = 22,
 		},
 		[6] = {
+			class = "Normal",
 			name = "Westfall Stew",
 			pos = {
 				col = 30.27,
@@ -65,6 +71,7 @@ local P = {
 	},
 	[3] = {
 		[1] = {
+			class = "Normal",
 			name = "Princess Must Die!",
 			pos = {
 				col = 31.377,
@@ -74,6 +81,7 @@ local P = {
 			questID = 88,
 		},
 		[2] = {
+			class = "Normal",
 			name = "Lost Necklace",
 			pos = {
 				col = 31.366,
@@ -83,6 +91,7 @@ local P = {
 			questID = 85,
 		},
 		[3] = {
+			class = "Normal",
 			name = "Red Linen Goods",
 			pos = {
 				col = 34.292,
@@ -92,6 +101,7 @@ local P = {
 			questID = 83,
 		},
 		[4] = {
+			class = "Normal",
 			name = "Goretusk Liver Pie",
 			pos = {
 				col = 30.046,
@@ -101,6 +111,7 @@ local P = {
 			questID = 22,
 		},
 		[5] = {
+			class = "Normal",
 			name = "Westfall Stew",
 			pos = {
 				col = 30.27,
@@ -112,6 +123,7 @@ local P = {
 	},
 	[4] = {
 		[1] = {
+			class = "Normal",
 			name = "Princess Must Die!",
 			pos = {
 				col = 31.377,
@@ -121,6 +133,7 @@ local P = {
 			questID = 88,
 		},
 		[2] = {
+			class = "Normal",
 			name = "Lost Necklace",
 			pos = {
 				col = 31.366,
@@ -130,6 +143,7 @@ local P = {
 			questID = 85,
 		},
 		[3] = {
+			class = "Normal",
 			name = "Red Linen Goods",
 			pos = {
 				col = 34.292,
@@ -139,6 +153,7 @@ local P = {
 			questID = 83,
 		},
 		[4] = {
+			class = "Normal",
 			name = "Goretusk Liver Pie",
 			pos = {
 				col = 30.046,
@@ -148,6 +163,7 @@ local P = {
 			questID = 22,
 		},
 		[5] = {
+			class = "Normal",
 			name = "Westfall Stew",
 			pos = {
 				col = 30.27,
@@ -157,6 +173,7 @@ local P = {
 			questID = 36,
 		},
 		[6] = {
+			class = "Normal",
 			name = "The Forgotten Heirloom",
 			pos = {
 				col = 30.278,

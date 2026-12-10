@@ -9,6 +9,19 @@ local Model = ns.Model
 local NONE = {}
 local ICON = { atlas = "QuestNormal", color = { 1, 0.82, 0 } }
 local TEXT = "Quest to pick up"
+-- Its icon by its kind, as Blizzard's world map draws it (QuestOfferDataProvider.lua's questOfferPinData), the rest ICON;
+-- and its line by its kind and group.
+local ICONS = {
+	Recurring = { atlas = "UI-QuestPoiRecurring-QuestBang", color = { 0.3, 0.6, 1 } },
+	Meta = { atlas = "quest-wrapper-available", color = ICON.color },
+	Calling = { atlas = "Quest-DailyCampaign-Available", color = ICON.color },
+	Campaign = { atlas = "Quest-Campaign-Available", color = ICON.color },
+	Legendary = { atlas = "UI-QuestPoiLegendary-QuestBang", color = { 1, 0.5, 0 } },
+	Important = { atlas = "importantavailablequesticon", color = ICON.color },
+}
+local KINDS = { Recurring = "Repeatable quest", Meta = "Meta quest", Calling = "Calling", Campaign = "Campaign quest",
+	Legendary = "Legendary quest", Important = "Important quest" }
+local GROUPS = { dungeon = "Dungeon quest", raid = "Raid quest" }
 
 local offers, log -- the obs parts the list is from
 local mine, n = {}, 0 -- [quest] = true for those in the log, and how many
@@ -39,9 +52,10 @@ Model.Part(function(obs)
 		if not entries[id] and not mine[id] then
 			local e = was[id]
 			if not (e and e.name == x.name and e.line == x.line and e.pos.inst == p.inst and e.pos.col == p.col
-				and e.pos.row == p.row) then
+				and e.pos.row == p.row and e.class == x.class and e.group == x.group) then
 				e = { key = "quest:" .. id, kind = "offers", pos = p, name = x.name, live = true, quest = id, line = x.line,
-					icon = ICON, text = TEXT }
+					icon = ICONS[x.class] or ICON, text = GROUPS[x.group] or KINDS[x.class] or TEXT, class = x.class,
+					group = x.group }
 			end
 			entries[id] = e
 			out[#out + 1] = e

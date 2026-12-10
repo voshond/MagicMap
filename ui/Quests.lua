@@ -131,19 +131,33 @@ UI.Quests = Pins.Layer("quests", 15, Fill(false), Rev, QUEST_OPTS)
 UI.TurnIns = Pins.Layer("turnins", TURN_INS, Fill(true), Rev, QUEST_OPTS)
 UI.TurnIns.idle = function() return not UI.Engine.LayerOn("quests") end
 
-local offers = {} -- an offer's icon -> its look
-UI.Offers = Pins.Layer("offers", 14, function(put)
-	for _, e in ipairs(Model.Known("offers")) do
-		local look = offers[e.icon]
-		if not look then
-			local icon = UI.Art.Icon(e.icon.atlas)
-			icon.color = e.icon.color
-			look = { size = OFFER, icon = icon, type = "offer" }
-			offers[e.icon] = look
-		end
-		put(e, look)
+-- An offer's look: its kind's icon (Model's: Blizzard's world map's, a campaign's banner, a repeatable's blue...) or,
+-- with Settings > Quests > Quests to pick up: By kind off, the plain one; a dungeon's or raid's quest with its badge
+-- (Blizzard's quest log's dungeon and raid icons), with Dungeon badge on.
+local BADGES = { dungeon = "questlog-questtypeicon-dungeon", raid = "questlog-questtypeicon-raid" }
+local PLAIN = { atlas = "QuestNormal", color = { 1, 0.82, 0 } } -- (model/Offers.lua's)
+local byKind, badges, offerRev = true, true, 0
+local offers = {} -- an offer's icon -> its badge (or "") -> its look
+local function OfferLook(e)
+	local art = byKind and e.icon or PLAIN
+	local badge = badges and BADGES[e.group] or ""
+	local by = offers[art]
+	if not by then
+		by = {}
+		offers[art] = by
 	end
-end, function() return select(2, Model.Known("offers")) end, {
+	local look = by[badge]
+	if not look then
+		local icon = UI.Art.Icon(art.atlas)
+		icon.color = art.color
+		look = { size = OFFER, icon = icon, type = "offer", badge = badge ~= "" and badge or nil }
+		by[badge] = look
+	end
+	return look
+end
+UI.Offers = Pins.Layer("offers", 14, function(put)
+	for _, e in ipairs(Model.Known("offers")) do put(e, OfferLook(e)) end
+end, function() return select(2, Model.Known("offers")) * 64 + offerRev % 64 end, {
 	lines = function(e) return e.name, e.text .. (e.line and SEP .. e.line or "") end,
 	-- (never grouped, as the quests)
 })
@@ -158,4 +172,10 @@ Feel.Add("quests", "On the map", {
 	{ key = "quests.smallText", kind = "toggle", label = "Names on small map", default = false,
 		apply = function(v) smallText = v end,
 		tip = "On the small map, each quest's name under its pin, in its difficulty's colour, and its progress under that." },
+	{ key = "offers.byKind", kind = "toggle", label = "Icons by kind", default = byKind,
+		apply = function(v) byKind, offerRev = v, offerRev + 1 end,
+		tip = "Quests to pick up in Blizzard's own icons for their kind, as its world map draws them: a campaign's banner, a repeatable's blue, a legendary's orange. Off: the plain yellow mark for all." },
+	{ key = "offers.badges", kind = "toggle", label = "Dungeon badge", default = badges,
+		apply = function(v) badges, offerRev = v, offerRev + 1 end,
+		tip = "A quest to pick up for a dungeon or raid wears the quest log's dungeon or raid icon in its corner." },
 })
