@@ -1,6 +1,7 @@
 ui/Camera.lua
 ui/Tip.lua
 ui/Window.lua
+ui/Kit.lua
 ui/Popup.lua
 ui/Feel.lua
 ui/Chrome.lua
@@ -36,7 +37,6 @@ ui/CityTint.lua
 ui/Quests.lua
 ui/ZoneInfo.lua
 ui/PartyQuest.lua
-ui/Kit.lua
 ui/QuestLog.lua
 ui/QuestDetails.lua
 ui/QuestChain.lua

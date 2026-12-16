@@ -1,5 +1,6 @@
 -- UI.Kit: MagicMap's FramesUI-1.0 context (Libs/FramesUI, fetched by scripts/fetch-framesui.sh: NOTICE.md), in its
--- gold theme: the big map's quest log is drawn with it (ui/QuestLog.lua, ui/QuestDetails.lua, ui/QuestChain.lua).
+-- gold theme: the map window's border and its layout (ui/Chrome.lua: the map's pane, the quest log's), and the quest
+-- log in it (ui/QuestLog.lua, ui/QuestDetails.lua, ui/QuestChain.lua).
 -- Its widgets call back what MagicMap hands them: each such callback is a Runtime.Wrap closure, so an error in it is
 -- caught and timed as the rest of the addon's scripts (tools/tests/replays/R-P6.lua).
 -- The library finds its art by its own file's path (debugstack); a loader that hides it gets this copy's folder.
