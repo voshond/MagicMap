@@ -30,12 +30,12 @@ local Command = ns.Game.Command
 local PartyQuest = UI.PartyQuest
 
 local MIN_MAP = 400 -- px of map it leaves at least: a narrower big window has no quest log
-local HEAD = 32 -- the pane's head: the tabs and the count
+local HEAD = 28 -- the pane's head, down to its rail's cell: the tabs and the count
 local BOTTOM = 0 -- the list's room above the pane's bottom (its border's line is the window's)
 local SEARCH_H = 36 -- the search box's band, under it (FramesUI's md control and a gap)
 local HEADER_H = 24
 local PAD = 8
-local CHECK_BOX = 14 -- the tracking box
+local CHECK_BOX = 18 -- the tracking box
 local REWARD_GAP = 3 -- between a row's reward icons
 local MEMBER_GAP, TIP_MEMBER = 2, 14 -- between a row's party icons; a member's icon in its tooltip
 local GOLD, WHITE, RED = { 1, 0.82, 0 }, { 1, 1, 1 }, { 1, 0.13, 0.13 }
@@ -59,7 +59,7 @@ QuestLog.Font = Font
 
 local frame = Window.frame
 -- The quest log's pane in the window's layout (ui/Chrome.lua's split): shown with the quest log (Chrome.SetSide), its
--- width dragged on its rail. Its head holds the tabs and the count; the pages fill the rest.
+-- width dragged on its rail. Its head holds the tabs and the count, over FramesUI's rail; the pages fill the rest.
 local panel = Chrome.questPane
 panel:EnableMouse(true) -- (the map beside it takes no press through it)
 panel:Hide() -- (shown with the quest log: the step below)
@@ -72,18 +72,30 @@ do
 	local r, g, b = Kit:ColorRGBA("panel")
 	fill:SetColorTexture(r, g, b, 1)
 end
+-- The head's frame out to the lines around the pane (the split's rail on its left, the window's box on its right and
+-- top), where a box's lines would be: FramesUI's tabs draw their rail on it, teed into those lines.
 local head = CreateFrame("Frame", nil, panel)
-head:SetPoint("TOPLEFT")
-head:SetPoint("TOPRIGHT")
-head:SetHeight(HEAD)
+local function PlaceHead()
+	local lead, trail = Chrome.split:Edges()
+	head:ClearAllPoints()
+	head:SetPoint("TOPLEFT", panel, "TOPLEFT", -lead, lead)
+	head:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", trail, -trail)
+end
+PlaceHead()
 QuestLog.head = head
+
+-- Where the pages start under the pane's top: under the tabs' rail (its row: a border size), as a Panel's content.
+local function Top()
+	local size = Kit.Pieces.Metrics(panel, Kit.theme.border.size)
+	return HEAD + size - Chrome.split:Edges()
+end
 
 -- The pages' size, and who sizes by it (the list, the details, the diagram): the pane's width (Chrome.side) and the
 -- window's height inside the border, under the head. Set from the window's size and the pane's width (a scroll area
 -- sized by two anchors hears no change in every client).
 local fits, insets = {}, Chrome.border.insets
 local function PageSize()
-	return math.max(1, Chrome.side), math.max(1, frame:GetHeight() - insets[2] - insets[4] - HEAD)
+	return math.max(1, Chrome.side), math.max(1, frame:GetHeight() - insets[2] - insets[4] - Top())
 end
 function QuestLog.OnSize(fn)
 	fits[#fits + 1] = fn
@@ -100,19 +112,22 @@ end
 QuestLog.Fit = Fit
 Chrome.OnInsets(function(now)
 	insets = now
+	PlaceHead()
 	Fit()
 end)
 Chrome.OnSide(Fit)
 frame:HookScript("OnSizeChanged", Runtime.Wrap("map: quest log size", Fit))
 
-local count = Font(head:CreateFontString(nil, "OVERLAY"), "label")
-count:SetPoint("RIGHT", -PAD - 2, 0)
+local count = Font(panel:CreateFontString(nil, "OVERLAY"), "label")
 QuestLog.count = count
 
 -- The pages under the tabs: Quests (the list, or a quest's details in its place) and Chain.
 local content = CreateFrame("Frame", nil, panel)
-content:SetPoint("TOPLEFT", 0, -HEAD)
+content:SetPoint("TOPLEFT", 0, -Top())
 content:SetPoint("BOTTOMRIGHT")
+Chrome.OnInsets(function()
+	content:SetPoint("TOPLEFT", 0, -Top())
+end)
 local pages = {}
 QuestLog.pages = pages
 for _, name in ipairs({ "quests", "chain" }) do
@@ -193,14 +208,17 @@ function QuestLog.Page(name)
 	if name ~= "quests" then search.edit:ClearFocus() end
 end
 
--- The tabs: FramesUI's segment control in the head (a Panel's Tabs need a panel of their own: the pane is the window's).
-QuestLog.tabs = Kit:SegmentButton(head, {
-	options = { { value = "quests", label = "Quests" }, { value = "chain", label = "Chain" } },
+-- The tabs: FramesUI's tab bar on the head (its own rail: the pane is the window's split's, no Panel of its own), the
+-- chosen one open into its page; the count at the head's right, on the tabs' line.
+QuestLog.tabs = Kit:Tabs(head, {
+	header = HEAD,
+	tabs = { { value = "quests", label = "Quests" }, { value = "chain", label = "Chain" } },
 	value = "quests",
+	left = PAD,
 	size = "sm",
 	onChange = Runtime.Wrap("map: quest log tab", function(_, value) QuestLog.Page(value) end),
 })
-QuestLog.tabs:SetPoint("LEFT", head, "LEFT", PAD, 0)
+count:SetPoint("RIGHT", panel, "TOPRIGHT", -PAD - 2, -(HEAD - Chrome.split:Edges()) / 2)
 
 -- The map grown with the log out (a big window too narrow for it: false, the client's log instead).
 local function Out(id)
@@ -318,17 +336,21 @@ local function RewardLeft() Command({ kind = "tooltip", owner = false }) end
 
 -- A quest's row (the quest log's A3 look), built of parts, top down, each left aligned at X0 past the box:
 --   * its box: FramesUI's compact checkbox, in its own column, centred top to bottom (tracked: the questwatch Command)
---   * the title: its level as a pill in its difficulty's colour, its name; its chain step ("2/3") a pill at the top right
+--   * the title: its level as a pill in its difficulty's colour (done: a green tick in its place), its name; its chain
+--     step ("2/3") a pill at the top right
 --   * its objectives: a counted one (2 or more to do) a bar (a segment each, up to SEGMENTS) and its words; others
---     their words; done, a tick and the log's completion line ("Ready to turn in"), in green
+--     their words; done, the log's completion line ("Ready to turn in"), in green
 --   * its foot: its rewards (chamfered icons: what you choose from, then what you get; hovered, the item's tooltip),
 --     the experience and the money; at its right, the party's class icons (chamfered; ui/PartyQuest.lua)
-local COL = 26 -- the box's column
+--   * under it, ROW_GAP to the next row
+local COL = 30 -- the box's column
 local X0 = COL + 2 -- where every part starts
 local TOP_H, OBJ_H, FOOT_H = 22, 17, 22 -- the title's line, an objective's, the foot's
 local BAR_W, BAR_GAP, SEGMENTS = 72, 6, 12
 local REWARD_ICON, MEMBER_ICON = 18, 16
 local DONE_GREEN = { 0.25, 0.75, 0.25 }
+local DONE_TICK = 16 -- the tick in the level pill's place
+local ROW_GAP = 8 -- under a quest's row, to the next
 
 local function HasRewards(w)
 	return w and (#w.choices > 0 or #w.items > 0 or w.money > 0 or w.xp > 0)
@@ -352,10 +374,10 @@ end
 -- Objective o counted: two or more to do, a bar for it.
 local function Counted(o) return o.need and o.need > 1 and o.type ~= "progressbar" end
 
--- Quest r's row height: its title, a line each objective, its foot (rewards or party) if it has one.
+-- Quest r's row height: its title, a line each objective, its foot (rewards or party) if it has one, the gap under it.
 local function QuestHeight(r)
 	local foot = HasRewards(r.rewards) or PartyCount(r.id) > 0
-	return TOP_H + #r.objectives * OBJ_H + (foot and FOOT_H or 4)
+	return TOP_H + #r.objectives * OBJ_H + (foot and FOOT_H or 4) + ROW_GAP
 end
 
 local function QuestRow(row)
@@ -363,19 +385,25 @@ local function QuestRow(row)
 		onChange = Runtime.Wrap("map: quest log track", function()
 			if row.data then Watch(row.data) end
 		end) })
-	row.check:SetPoint("LEFT", row, "LEFT", (COL - CHECK_BOX) / 2 + 2, 0)
+	row.check:SetPoint("LEFT", row, "LEFT", (COL - CHECK_BOX) / 2 + 2, ROW_GAP / 2) -- (centred above the gap)
 	row.level = Kit:Badge(row, { text = "" })
 	row.level:SetPoint("TOPLEFT", row, "TOPLEFT", X0, -4)
+	row.done = row:CreateTexture(nil, "ARTWORK")
+	row.done:SetSize(DONE_TICK, DONE_TICK)
+	row.done:SetPoint("LEFT", row, "TOPLEFT", X0, -TOP_H / 2)
+	Kit.Pieces.SetIcon(row.done, "check")
+	row.done:SetVertexColor(DONE_GREEN[1], DONE_GREEN[2], DONE_GREEN[3])
+	row.done:Hide()
 	row.chain = Kit:Badge(row, { text = "" })
 	row.chain:SetPoint("TOPRIGHT", row, "TOPRIGHT", -PAD, -4)
 	row.text = Font(row:CreateFontString(nil, "ARTWORK"), "body")
 	row.text:SetJustifyH("LEFT")
 	row.text:SetWordWrap(false)
-	row.lines, row.bars, row.ticks, row.rewards, row.members = {}, {}, {}, {}, {}
+	row.lines, row.bars, row.rewards, row.members = {}, {}, {}, {}
 	QuestLog.rows[#QuestLog.rows + 1] = row
 end
 
--- Objective line k: its words (made once), its bar and its tick (made as first needed).
+-- Objective line k: its words (made once) and its bar (made as first needed).
 local function Line(row, k)
 	local fs = row.lines[k]
 	if not fs then
@@ -396,34 +424,14 @@ local function Bar(row, k)
 	end
 	return bar
 end
-local function Tick(row, k)
-	local t = row.ticks[k]
-	if not t then
-		t = row:CreateTexture(nil, "ARTWORK")
-		t:SetSize(12, 12)
-		Kit.Pieces.SetIcon(t, "check")
-		t:SetVertexColor(DONE_GREEN[1], DONE_GREEN[2], DONE_GREEN[3])
-		row.ticks[k] = t
-	end
-	return t
-end
 
--- Objective o on line k at y: a tick and its words (done), a bar and its words (counted), or its words.
+-- Objective o on line k at y: its words in green (done), a bar and its words (counted), or its words.
 local function Objective(row, o, k, y, complete)
 	local fs = Line(row, k)
 	local mid = -y - OBJ_H / 2
 	local x = X0
-	local tick, bar = row.ticks[k], row.bars[k]
-	if complete then
-		tick = Tick(row, k)
-		tick:ClearAllPoints()
-		tick:SetPoint("LEFT", row, "TOPLEFT", X0, mid)
-		tick:Show()
-		x = X0 + 16
-		fs:SetTextColor(DONE_GREEN[1], DONE_GREEN[2], DONE_GREEN[3])
-	elseif tick then
-		tick:Hide()
-	end
+	local bar = row.bars[k]
+	if complete then fs:SetTextColor(DONE_GREEN[1], DONE_GREEN[2], DONE_GREEN[3]) end
 	if not complete and Counted(o) then
 		bar = Bar(row, k)
 		bar:ClearAllPoints()
@@ -538,9 +546,12 @@ local function BindQuest(row, item)
 	local r = item.data
 	row.data = r
 	local c = r.failed and RED or r.color
-	-- The title: the level's pill, the name after it (short of the chain's pill).
-	row.level:SetShown(r.level ~= nil)
-	if r.level then
+	-- The title: the level's pill (done: the tick in its place), the name after it (short of the chain's pill).
+	local done = r.complete and not r.failed
+	local pill = r.level ~= nil and not done
+	row.done:SetShown(done)
+	row.level:SetShown(pill)
+	if pill then
 		row.level:SetText(tostring(r.level))
 		row.level:SetColor({ c[1], c[2], c[3], 1 }, "onAccent")
 	end
@@ -548,7 +559,11 @@ local function BindQuest(row, item)
 	row.chain:SetShown(step ~= nil)
 	if step then row.chain:SetText(step .. "/" .. total) end
 	row.text:ClearAllPoints()
-	row.text:SetPoint("LEFT", r.level and row.level:GetFrame() or row, r.level and "RIGHT" or "LEFT", r.level and 5 or X0, 0)
+	if done then
+		row.text:SetPoint("LEFT", row.done, "RIGHT", 5, 0)
+	else
+		row.text:SetPoint("LEFT", pill and row.level:GetFrame() or row, pill and "RIGHT" or "LEFT", pill and 5 or X0, 0)
+	end
 	row.text:SetPoint("RIGHT", step and row.chain:GetFrame() or row, step and "LEFT" or "RIGHT", step and -6 or -PAD, 0)
 	row.text:SetText(r.failed and (r.title .. " (Failed)") or r.title)
 	row.text:SetTextColor(c[1], c[2], c[3])
@@ -562,7 +577,6 @@ local function BindQuest(row, item)
 	for k = #r.objectives + 1, #row.lines do
 		row.lines[k]:Hide()
 		if row.bars[k] then row.bars[k]:Hide() end
-		if row.ticks[k] then row.ticks[k]:Hide() end
 	end
 	-- The foot.
 	row.footY = y
@@ -632,7 +646,9 @@ end
 -- The list's items: one a model row, the same table while Model keeps the row (the list binds only what changed)
 ---------------------------------------------------------------------------
 
-local items = setmetatable({}, { __mode = "k" }) -- Model.questlog's row -> its list item
+-- Weak both ways: an item holds its row (item.data), and Lua 5.1 keeps a weak key its own value refers to, so weak keys
+-- alone kept every row the log ever had (the soak's growth). An item lives while the list holds it.
+local items = setmetatable({}, { __mode = "kv" }) -- Model.questlog's row -> its list item
 
 local function ItemOf(r)
 	local item = items[r]

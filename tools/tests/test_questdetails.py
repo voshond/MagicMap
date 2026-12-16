@@ -267,11 +267,11 @@ def test_questlog_rewards_line():
     assert count(widgets[2]) == "5" and count(widgets[0]) == ""
     assert candles.xp.GetText(candles.xp) == "450 XP" and candles.xp.IsShown(candles.xp)
     assert candles.money.GetText(candles.money) == "1" + GOLD_ICON + " 25" + SILVER_ICON
-    assert abs(sim.state[candles].height - (22 + 17 + 22)) < 1e-6  # (title, objective, foot)
+    assert abs(sim.state[candles].height - (22 + 17 + 22 + 8)) < 1e-6  # (title, objective, foot, gap)
     assert all(abs(b.GetTop(b) - icons[0].GetTop(icons[0])) < 1e-6 for b in icons)  # (all in a line)
     assert icons[0].GetTop(icons[0]) <= candles.GetTop(candles) - 22 - 17 + 2  # (under its objective)
     assert not any(b.IsShown(b) for b in seq(frontier.rewards)) and not (frontier.xp and frontier.xp.IsShown(frontier.xp))
-    assert abs(sim.state[frontier].height - (22 + 17 + 4)) < 1e-6
+    assert abs(sim.state[frontier].height - (22 + 17 + 4 + 8)) < 1e-6
     selects = sim.selects
     sim.FireScript(icons[3], "OnEnter", False)
     sim.Step()
