@@ -628,6 +628,7 @@ function Frame:SetResizable(on) S[self].resizable = on end
 function Frame:SetClampedToScreen(on) S[self].clamped = not not on end
 function Frame:IsClampedToScreen() return S[self].clamped == true end
 function Frame:SetClipsChildren(on) S[self].clips = not not on end
+function Frame:DoesClipChildren() return S[self].clips or false end
 function Frame:SetHitRectInsets(l, r, t, b)
 	assert(type(l) == "number" and type(r) == "number" and type(t) == "number" and type(b) == "number", "SetHitRectInsets: numbers expected")
 	S[self].hitInsets = { l, r, t, b }

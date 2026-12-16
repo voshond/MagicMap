@@ -118,6 +118,7 @@ function Sockets.Update(v)
 	local level = window.level + 1 + MINI -- (the view's: the window's + 1)
 	changed = changed or moved or v.sockets.minimap ~= mini or mini.level ~= level
 		or mini.zoom ~= cam.zoom or mini.inst ~= inst
+	mini.cx, mini.cy, mini.width, mini.height = cam.cx, cam.cy, w, h
 	mini.inst, mini.zoom, mini.level = inst, cam.zoom, level
 	local across = math.max(w, h) / cam.zoom -- tiles; /: never 0 (the camera's zoom is > 0)
 	wide = not (window.big and bigAlways)

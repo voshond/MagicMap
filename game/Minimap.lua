@@ -87,6 +87,34 @@ local function Move(obj, from, to)
 	end)
 end
 
+-- Questie can create its patrol overlay after Take moved the other children. Its
+-- player mask identifies the anonymous frame. Give it the same undo as an early one.
+local function PatrolOverlay(parent)
+	for _, child in ipairs({ parent:GetChildren() }) do
+		if child.DoesClipChildren and child:DoesClipChildren() then
+			for _, region in ipairs({ child:GetRegions() }) do
+				if region:GetObjectType() == "MaskTexture" then
+					local texture = region:GetTexture()
+					if not issecretvalue(texture) and type(texture) == "string"
+						and texture:lower():find("icons\\minimap-player-mask.tga", 1, true) then
+						return child
+					end
+				end
+			end
+		end
+	end
+end
+
+function Game.HideQuestiePatrol()
+	if InCombatLockdown() then return end
+	if PatrolOverlay(standIn) then return true end
+	local child = PatrolOverlay(Minimap)
+	if child then
+		Move(child, Minimap, standIn)
+		return child:GetParent() == standIn
+	end
+end
+
 -- Blizzard's parts that hang off the Minimap without being its children (borders, the zone
 -- text, its buttons), a few levels down from the cluster: onto the stand-in.
 local function ReanchorAround(frame, depth)
