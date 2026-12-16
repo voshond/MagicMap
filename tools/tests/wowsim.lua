@@ -496,7 +496,9 @@ local FONTS = {}
 for _, path in ipairs({ "Fonts\\FRIZQT__.TTF", "Fonts\\MORPHEUS.TTF", "Fonts\\ARIALN.TTF", "Fonts\\skurri.ttf" }) do FONTS[path:lower()] = true end
 function FontString:SetFont(path, size, flags)
 	assert(type(path) == "string" and type(size) == "number", "SetFont: path and size expected")
-	if not FONTS[(path:lower():gsub("/", "\\"))] then return false end
+	local key = path:lower():gsub("/", "\\")
+	-- (the client's fonts, and an addon's own: a library's TTF under Interface\AddOns)
+	if not FONTS[key] and not key:find("^interface\\addons\\.+%.ttf$") then return false end
 	S[self].font = { path, size, flags }
 	return true
 end
@@ -565,7 +567,7 @@ local SCRIPTS = {
 	OnMouseDown = true, OnMouseUp = true, OnMouseWheel = true, OnDragStart = true, OnDragStop = true,
 	OnSizeChanged = true, OnLoad = true, OnReceiveDrag = true, OnDoubleClick = true, OnTooltipCleared = true,
 	OnValueChanged = true, OnTextChanged = true, OnEscapePressed = true, OnEnterPressed = true,
-	OnEditFocusGained = true, OnEditFocusLost = true,
+	OnEditFocusGained = true, OnEditFocusLost = true, OnKeyDown = true, OnKeyUp = true, OnArrowPressed = true, OnCursorChanged = true,
 }
 function Frame:SetScript(name, fn)
 	assert(SCRIPTS[name], "SetScript: unknown script " .. tostring(name))
@@ -643,7 +645,14 @@ function Frame:GetChildren() return unpack(S[self].children) end
 function Frame:GetNumChildren() return #S[self].children end
 function Frame:GetRegions() return unpack(S[self].regions) end
 function Frame:GetNumRegions() return #S[self].regions end
-function Frame:SetResizeBounds(minW, minH, maxW, maxH) end
+function Frame:SetResizeBounds(minW, minH, maxW, maxH) S[self].bounds = { minW, minH, maxW, maxH } end
+function Frame:GetResizeBounds()
+	local b = S[self].bounds or {}
+	return b[1] or 0, b[2] or 0, b[3] or 0, b[4] or 0
+end
+function Frame:EnableKeyboard(on) S[self].keyboard = not not on end
+function Frame:IsKeyboardEnabled() return S[self].keyboard == true end
+function Frame:SetPropagateKeyboardInput(on) S[self].propagateKeys = not not on end
 
 local Button = class("Button", "Frame")
 local function buttonTexture(self, key, tex)
@@ -725,12 +734,21 @@ end
 function EditBox:GetText() return S[self].text or "" end
 function EditBox:HasText() return (S[self].text or "") ~= "" end
 function EditBox:SetFocus() Sim.focus = self end
+function EditBox:SetMultiLine(on) S[self].multiLine = not not on end
+function EditBox:IsMultiLine() return S[self].multiLine == true end
+function EditBox:SetNumeric(on) S[self].numeric = not not on end
+function EditBox:SetCursorPosition(at) S[self].cursor = at end
+function EditBox:GetCursorPosition() return S[self].cursor or 0 end
 function EditBox:ClearFocus() if Sim.focus == self then Sim.focus = nil end end
 function EditBox:HasFocus() return Sim.focus == self end
 function EditBox:SetAutoFocus(on) S[self].autoFocus = on end
 function EditBox:IsAutoFocus() return S[self].autoFocus == true end
 function EditBox:SetMaxLetters(n) S[self].maxLetters = n end
-function EditBox:SetFontObject(f) S[self].font = f end
+-- (an edit box is a font instance too: a font of its own, or its font object's)
+EditBox.SetFont, EditBox.GetFont, EditBox.GetFontObject = FontString.SetFont, FontString.GetFont, FontString.GetFontObject
+EditBox.SetTextColor, EditBox.GetTextColor, EditBox.SetJustifyH = FontString.SetTextColor, FontString.GetTextColor, FontString.SetJustifyH
+EditBox.SetShadowOffset, EditBox.SetShadowColor = FontString.SetShadowOffset, FontString.SetShadowColor
+function EditBox:SetFontObject(f) S[self].fontObject = f end
 function EditBox:SetTextInsets(l, r, t, b) S[self].insets = { l, r, t, b } end
 function Sim.Type(box, text)
 	box:SetFocus()
@@ -829,6 +847,10 @@ function Tooltip:SetQuestLogItem(kind, index)
 end
 function Tooltip:GetRightLine(i) return S[self].rights and S[self].rights[i] end
 function Tooltip:SetText(text, r, g, b, a, wrap) self:ClearLines(); self:AddLine(text) end
+-- An item's or spell's tooltip, by link or ID (FramesUI's icons): its name a line, as the sim knows it.
+function Tooltip:SetHyperlink(link) self:ClearLines(); self:AddLine(tostring(link)); S[self].link = link end
+function Tooltip:SetItemByID(id) self:ClearLines(); self:AddLine("item:" .. tostring(id)); S[self].link = "item:" .. tostring(id) end
+function Tooltip:SetSpellByID(id) self:ClearLines(); self:AddLine("spell:" .. tostring(id)); S[self].link = "spell:" .. tostring(id) end
 function Tooltip:NumLines() return S[self].numLines or 0 end
 function Tooltip:GetLeftLine(i) return S[self].lines and S[self].lines[i] end
 -- The Minimap's hover: Sim.blip names the blip under the cursor; with none
@@ -1121,6 +1143,7 @@ local endOfFrame = { layOut }
 -- One rendered frame: timers, then every visible frame's OnUpdate, then the end of the frame.
 function Sim.Step(elapsed)
 	elapsed = elapsed or 1 / 60
+	Sim.tick = elapsed
 	Sim.time = Sim.time + elapsed
 	Sim.frame = Sim.frame + 1
 	if Sim.onStep then Sim.onStep(elapsed) end
@@ -1299,6 +1322,7 @@ end
 function Sim.Spend(ms) Sim.priced = Sim.priced + ms end
 
 function GetTime() return Sim.time end
+function GetTickTime() return Sim.tick or 0 end -- the last frame's elapsed seconds
 time = os.time
 date = os.date
 
@@ -1341,6 +1365,7 @@ function Screenshot()
 end
 
 function GetCursorPosition() return Sim.cursorX, Sim.cursorY end
+function GetPhysicalScreenSize() return 1920, 1080 end -- (the sim's screen: UIParent's 768 high at scale 1)
 function IsMouseButtonDown(button) return Sim.buttonsDown[button or "LeftButton"] == true end
 function IsShiftKeyDown() return Sim.modifiers.shift end
 function IsControlKeyDown() return Sim.modifiers.ctrl end
