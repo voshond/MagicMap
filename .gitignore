@@ -21,3 +21,6 @@ demo/ai/
 # Promo videos: game footage (Blizzard art), never committed
 promo/
 /demo/walkquads/
+
+# FramesUI (scripts/fetch-framesui.sh at .framesui-version): fetched, never committed
+/Libs/

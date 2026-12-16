@@ -1,7 +1,8 @@
 #!/bin/sh
 # The release zip of a committed ref, one MagicMap/ folder to drop into Interface/AddOns, with LICENSE and
 # NOTICE.md: dist/MagicMap-<ref>.zip. Everything committed ships, the quest data from QuestieDB and Questie
-# too (GPLv3: D1, NOTICE.md).
+# too (GPLv3: D1, NOTICE.md), and FramesUI (git-ignored Libs/, fetched at .framesui-version: its Lua, art, fonts
+# and licences).
 # The TOC is stamped (## X-Stamped: game/Validate.lua's one build's log).
 # A tag v<x> must be the TOC's ## Version, which it keeps; another ref's ## Version becomes the ref's build.
 # Each zip is then unzipped into a scratch AddOns folder and loaded in the sim from there, a first login
@@ -28,7 +29,9 @@ trap 'rm -rf "$tmp"' EXIT
 build() {  # $1 its build's stamp
 	dir="$tmp/zip"
 	mkdir -p "$dir"
-	git archive --prefix=MagicMap/ "$ref" MagicMap.toc LICENSE NOTICE.md Data Textures atlas runtime game model ui | tar -x -C "$dir"
+	git archive --prefix=MagicMap/ "$ref" MagicMap.toc LICENSE NOTICE.md .framesui-version Data Textures atlas runtime game model ui scripts/fetch-framesui.sh | tar -x -C "$dir"
+	FRAMES_UI_SRC=${FRAMES_UI_SRC:-} bash "$dir/MagicMap/scripts/fetch-framesui.sh"
+	rm -rf "$dir/MagicMap/scripts" "$dir/MagicMap/.framesui-version" "$dir/MagicMap/Libs/FramesUI/.ref" "$dir/MagicMap/Libs/FramesUI/files.txt" "$dir/MagicMap/Libs/FramesUI/lib.xml"
 	toc="$dir/MagicMap/MagicMap.toc"
 	"$py" tools/install.py --stamp "$toc" "$1"
 	sed "s/^## Version: .*/## Version: $version/" "$toc" > "$toc.new" && mv "$toc.new" "$toc"
@@ -44,7 +47,9 @@ import luacheck
 root, data = sys.argv[1], bool(sys.argv[2])
 luacheck.ROOT, luacheck.TOC = root, os.path.join(root, "MagicMap.toc")
 import sim
-want = [f for f in luacheck.toc_files() if data or f not in sim.QUESTIE] + ["Textures/BaseEasternKingdoms.blp", "Textures/BaseKalimdor.blp", *sorted("Textures/" + f for f in os.listdir(os.path.join(root, "Textures")) if f.startswith(("Patch", "Sea", "Repaint", "Dungeon")))] + ["LICENSE", "NOTICE.md"]
+import install
+install.ROOT = root
+want = [f for f in luacheck.toc_files() if data or f not in sim.QUESTIE] + [f for f in install.texture_files() if f.startswith("Libs/")] + ["Textures/BaseEasternKingdoms.blp", "Textures/BaseKalimdor.blp", *sorted("Textures/" + f for f in os.listdir(os.path.join(root, "Textures")) if f.startswith(("Patch", "Sea", "Repaint", "Dungeon")))] + ["LICENSE", "NOTICE.md"]
 missing = [f for f in want if not os.path.isfile(os.path.join(root, f))]
 extra = [f for f in sim.QUESTIE if not data and os.path.exists(os.path.join(root, f))]
 extra += [os.path.relpath(os.path.join(d, n), root) for d, ds, _ in os.walk(root) for n in ds if n == ".wut"]

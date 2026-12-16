@@ -478,7 +478,9 @@ def main() -> None:
         paths, problems = [os.path.abspath(f) for f in ns.files], 0
     else:
         problems = check_toc()
-        paths = [os.path.join(ROOT, f) for f in existing_toc_files() if os.path.exists(os.path.join(ROOT, f))]
+        # (a library under Libs/ is its own: its repo lints it, and MagicMap's rules aren't its)
+        paths = [os.path.join(ROOT, f) for f in existing_toc_files()
+                 if os.path.exists(os.path.join(ROOT, f)) and not f.startswith("Libs/")]
     problems += check(paths, ns.globals, os.path.abspath(ns.allow))
     if not ns.globals:
         print(f"{len(paths)} files, {problems} problem{'s' if problems != 1 else ''}")

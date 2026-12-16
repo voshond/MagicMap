@@ -1561,9 +1561,10 @@ Minimap:SetScript("OnLeave", function(self)
 	GameTooltip:Hide()
 end)
 -- LibStub: callable, and its libraries listed in .libs as in the real one
--- (HereBeDragons' copies: Sim.HBDPins, below the world).
+-- (HereBeDragons' copies: Sim.HBDPins, below the world). Minor 0: a real LibStub an addon embeds (FramesUI's)
+-- takes this table over, as it does an older copy, its libraries kept.
 Sim.libs = {}
-LibStub = setmetatable({ libs = Sim.libs, minors = {} }, {
+LibStub = setmetatable({ libs = Sim.libs, minors = {}, minor = 0 }, {
 	__call = function(self, name, silent)
 		local lib = Sim.libs[name]
 		if not lib and not silent then error("Cannot find a library instance of " .. tostring(name)) end

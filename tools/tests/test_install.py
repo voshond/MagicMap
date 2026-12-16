@@ -20,6 +20,7 @@ def wow(tmp_path, monkeypatch):
     monkeypatch.setattr(install, "existing_toc_files", lambda: list(FILES))
     monkeypatch.setattr(install, "toc_files", lambda: list(FILES))
     monkeypatch.setattr(install, "texture_files", lambda: [TEXTURE])
+    monkeypatch.setattr(install, "fetch_libs", lambda: None)  # (Libs/ fetched already: tools/check.sh)
     for name in ("MAGICMAP_WOW", "MAGICMAP_HOST", "MAGICMAP_HOST_WOW"):
         monkeypatch.delenv(name, raising=False)
     return root
