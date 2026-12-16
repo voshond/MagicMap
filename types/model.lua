@@ -162,6 +162,14 @@
 ---@field state MM.QuestState
 ---@field this? boolean             the quest asked about (a step of its own chain)
 
+---Model.QuestDiagram(id): a quest of the diagram, with what it needs first (before) or opens (after).
+---@class MM.ChainNode : MM.ChainQuest
+---@field children? MM.ChainNode[]  the next ring out: what it needs first (a before node), what it opens (an after node)
+---@field before? MM.ChainNode[]    the quest's own: what it needs first
+---@field after? MM.ChainNode[]     the quest's own: what it opens
+---@field cutBefore? boolean        some left out: too far or too many
+---@field cutAfter? boolean
+
 ---@class MM.ModelRead
 ---@field you MM.ModelYou
 ---@field hooked MM.HookedInput[]  this frame's hooked keys, handed on from obs.hooked unchanged (ADR 0003)
@@ -192,6 +200,7 @@
 ---@field ChainStep fun(id: integer): integer?, integer?  quest id's step in its chain and how many it has; nil: in none
 ---@field QuestState fun(id: integer): MM.QuestState
 ---@field QuestChain fun(id: integer): MM.QuestChain
+---@field QuestDiagram fun(id: integer): MM.ChainNode  quest id among the quests around it (the Chain tab's diagram)
 ---@field clock? MM.ObsClock       obs.clock, the last handed (nil until known): the title's time and day or night
 ---@field SAVED MM.SavedSpec       Model's saved part's spec (types/saved.lua MM.SavedModel)
 local Model = {}

@@ -99,3 +99,22 @@ function Model.QuestChain(id)
 	chains[id] = c
 	return c
 end
+
+-- Quest id among the quests around it, for the diagram (Atlas.Chain.Diagram): { id, name, level, state, before, after,
+-- cutBefore, cutAfter }, before and after lists of the same with children (before: what each needs first; after: what
+-- each opens).
+function Model.QuestDiagram(id)
+	local d = Chain.Diagram(id, who)
+	local function Nodes(list)
+		local out = {}
+		for k, n in ipairs(list) do
+			local e = Entry(n.id)
+			e.children = Nodes(n.children)
+			out[k] = e
+		end
+		return out
+	end
+	local out = Entry(id, true)
+	out.before, out.after, out.cutBefore, out.cutAfter = Nodes(d.before), Nodes(d.after), d.cutBefore, d.cutAfter
+	return out
+end
