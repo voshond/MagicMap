@@ -35,7 +35,7 @@ local BOTTOM = 0 -- the list's room above the pane's bottom (its border's line i
 local SEARCH_H = 36 -- the search box's band, under it (FramesUI's md control and a gap)
 local HEADER_H = 24
 local PAD = 8
-local CHECK_BOX = 14 -- the tracking box
+local CHECK_BOX = 18 -- the tracking box
 local REWARD_GAP = 3 -- between a row's reward icons
 local MEMBER_GAP, TIP_MEMBER = 2, 14 -- between a row's party icons; a member's icon in its tooltip
 local GOLD, WHITE, RED = { 1, 0.82, 0 }, { 1, 1, 1 }, { 1, 0.13, 0.13 }
@@ -318,17 +318,21 @@ local function RewardLeft() Command({ kind = "tooltip", owner = false }) end
 
 -- A quest's row (the quest log's A3 look), built of parts, top down, each left aligned at X0 past the box:
 --   * its box: FramesUI's compact checkbox, in its own column, centred top to bottom (tracked: the questwatch Command)
---   * the title: its level as a pill in its difficulty's colour, its name; its chain step ("2/3") a pill at the top right
+--   * the title: its level as a pill in its difficulty's colour (done: a green tick in its place), its name; its chain
+--     step ("2/3") a pill at the top right
 --   * its objectives: a counted one (2 or more to do) a bar (a segment each, up to SEGMENTS) and its words; others
---     their words; done, a tick and the log's completion line ("Ready to turn in"), in green
+--     their words; done, the log's completion line ("Ready to turn in"), in green
 --   * its foot: its rewards (chamfered icons: what you choose from, then what you get; hovered, the item's tooltip),
 --     the experience and the money; at its right, the party's class icons (chamfered; ui/PartyQuest.lua)
-local COL = 26 -- the box's column
+--   * under it, ROW_GAP to the next row
+local COL = 30 -- the box's column
 local X0 = COL + 2 -- where every part starts
 local TOP_H, OBJ_H, FOOT_H = 22, 17, 22 -- the title's line, an objective's, the foot's
 local BAR_W, BAR_GAP, SEGMENTS = 72, 6, 12
 local REWARD_ICON, MEMBER_ICON = 18, 16
 local DONE_GREEN = { 0.25, 0.75, 0.25 }
+local DONE_TICK = 16 -- the tick in the level pill's place
+local ROW_GAP = 8 -- under a quest's row, to the next
 
 local function HasRewards(w)
 	return w and (#w.choices > 0 or #w.items > 0 or w.money > 0 or w.xp > 0)
@@ -352,10 +356,10 @@ end
 -- Objective o counted: two or more to do, a bar for it.
 local function Counted(o) return o.need and o.need > 1 and o.type ~= "progressbar" end
 
--- Quest r's row height: its title, a line each objective, its foot (rewards or party) if it has one.
+-- Quest r's row height: its title, a line each objective, its foot (rewards or party) if it has one, the gap under it.
 local function QuestHeight(r)
 	local foot = HasRewards(r.rewards) or PartyCount(r.id) > 0
-	return TOP_H + #r.objectives * OBJ_H + (foot and FOOT_H or 4)
+	return TOP_H + #r.objectives * OBJ_H + (foot and FOOT_H or 4) + ROW_GAP
 end
 
 local function QuestRow(row)
@@ -363,19 +367,25 @@ local function QuestRow(row)
 		onChange = Runtime.Wrap("map: quest log track", function()
 			if row.data then Watch(row.data) end
 		end) })
-	row.check:SetPoint("LEFT", row, "LEFT", (COL - CHECK_BOX) / 2 + 2, 0)
+	row.check:SetPoint("LEFT", row, "LEFT", (COL - CHECK_BOX) / 2 + 2, ROW_GAP / 2) -- (centred above the gap)
 	row.level = Kit:Badge(row, { text = "" })
 	row.level:SetPoint("TOPLEFT", row, "TOPLEFT", X0, -4)
+	row.done = row:CreateTexture(nil, "ARTWORK")
+	row.done:SetSize(DONE_TICK, DONE_TICK)
+	row.done:SetPoint("LEFT", row, "TOPLEFT", X0, -TOP_H / 2)
+	Kit.Pieces.SetIcon(row.done, "check")
+	row.done:SetVertexColor(DONE_GREEN[1], DONE_GREEN[2], DONE_GREEN[3])
+	row.done:Hide()
 	row.chain = Kit:Badge(row, { text = "" })
 	row.chain:SetPoint("TOPRIGHT", row, "TOPRIGHT", -PAD, -4)
 	row.text = Font(row:CreateFontString(nil, "ARTWORK"), "body")
 	row.text:SetJustifyH("LEFT")
 	row.text:SetWordWrap(false)
-	row.lines, row.bars, row.ticks, row.rewards, row.members = {}, {}, {}, {}, {}
+	row.lines, row.bars, row.rewards, row.members = {}, {}, {}, {}
 	QuestLog.rows[#QuestLog.rows + 1] = row
 end
 
--- Objective line k: its words (made once), its bar and its tick (made as first needed).
+-- Objective line k: its words (made once) and its bar (made as first needed).
 local function Line(row, k)
 	local fs = row.lines[k]
 	if not fs then
@@ -396,34 +406,14 @@ local function Bar(row, k)
 	end
 	return bar
 end
-local function Tick(row, k)
-	local t = row.ticks[k]
-	if not t then
-		t = row:CreateTexture(nil, "ARTWORK")
-		t:SetSize(12, 12)
-		Kit.Pieces.SetIcon(t, "check")
-		t:SetVertexColor(DONE_GREEN[1], DONE_GREEN[2], DONE_GREEN[3])
-		row.ticks[k] = t
-	end
-	return t
-end
 
--- Objective o on line k at y: a tick and its words (done), a bar and its words (counted), or its words.
+-- Objective o on line k at y: its words in green (done), a bar and its words (counted), or its words.
 local function Objective(row, o, k, y, complete)
 	local fs = Line(row, k)
 	local mid = -y - OBJ_H / 2
 	local x = X0
-	local tick, bar = row.ticks[k], row.bars[k]
-	if complete then
-		tick = Tick(row, k)
-		tick:ClearAllPoints()
-		tick:SetPoint("LEFT", row, "TOPLEFT", X0, mid)
-		tick:Show()
-		x = X0 + 16
-		fs:SetTextColor(DONE_GREEN[1], DONE_GREEN[2], DONE_GREEN[3])
-	elseif tick then
-		tick:Hide()
-	end
+	local bar = row.bars[k]
+	if complete then fs:SetTextColor(DONE_GREEN[1], DONE_GREEN[2], DONE_GREEN[3]) end
 	if not complete and Counted(o) then
 		bar = Bar(row, k)
 		bar:ClearAllPoints()
@@ -538,9 +528,12 @@ local function BindQuest(row, item)
 	local r = item.data
 	row.data = r
 	local c = r.failed and RED or r.color
-	-- The title: the level's pill, the name after it (short of the chain's pill).
-	row.level:SetShown(r.level ~= nil)
-	if r.level then
+	-- The title: the level's pill (done: the tick in its place), the name after it (short of the chain's pill).
+	local done = r.complete and not r.failed
+	local pill = r.level ~= nil and not done
+	row.done:SetShown(done)
+	row.level:SetShown(pill)
+	if pill then
 		row.level:SetText(tostring(r.level))
 		row.level:SetColor({ c[1], c[2], c[3], 1 }, "onAccent")
 	end
@@ -548,7 +541,11 @@ local function BindQuest(row, item)
 	row.chain:SetShown(step ~= nil)
 	if step then row.chain:SetText(step .. "/" .. total) end
 	row.text:ClearAllPoints()
-	row.text:SetPoint("LEFT", r.level and row.level:GetFrame() or row, r.level and "RIGHT" or "LEFT", r.level and 5 or X0, 0)
+	if done then
+		row.text:SetPoint("LEFT", row.done, "RIGHT", 5, 0)
+	else
+		row.text:SetPoint("LEFT", pill and row.level:GetFrame() or row, pill and "RIGHT" or "LEFT", pill and 5 or X0, 0)
+	end
 	row.text:SetPoint("RIGHT", step and row.chain:GetFrame() or row, step and "LEFT" or "RIGHT", step and -6 or -PAD, 0)
 	row.text:SetText(r.failed and (r.title .. " (Failed)") or r.title)
 	row.text:SetTextColor(c[1], c[2], c[3])
@@ -562,7 +559,6 @@ local function BindQuest(row, item)
 	for k = #r.objectives + 1, #row.lines do
 		row.lines[k]:Hide()
 		if row.bars[k] then row.bars[k]:Hide() end
-		if row.ticks[k] then row.ticks[k]:Hide() end
 	end
 	-- The foot.
 	row.footY = y

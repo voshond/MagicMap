@@ -26,7 +26,10 @@ def shown_rows(ns):
 
 
 def title(r):
-    """A row's title as read: a quest's level (its pill) in brackets before its name; a header's name."""
+    """A row's title as read: a quest's level (its pill), or [✓] for its tick (done), in brackets before its name; a
+    header's name."""
+    if r.done and r.done.IsShown(r.done):
+        return "[✓] %s" % r.text.GetText(r.text)
     lvl = r.level
     if lvl and lvl.IsShown(lvl):
         return "[%s] %s" % (lvl.GetText(lvl), r.text.GetText(r.text))
@@ -132,7 +135,7 @@ def test_questlog_panel():
                         ("quest", "[11] Protect the Frontier", ["Prowler slain: 2/8"]),
                         ("quest", "[7] Kobold Candles", ["Large Candle: 3/8"]),
                         ("header", "Westfall", []),
-                        ("quest", "[6] Young Lovers", ["Ready for turn-in"])]
+                        ("quest", "[✓] Young Lovers", ["Ready for turn-in"])]
     assert ql.count.GetText(ql.count) == "3/40"
     frontier, candles = row(ns, "[11] Protect the Frontier"), row(ns, "[7] Kobold Candles")
     assert tuple(frontier.text.GetTextColor(frontier.text))[:3] == (1, 0.5, 0.25)  # 3 over you (8): orange
@@ -141,18 +144,18 @@ def test_questlog_panel():
     # Each row as tall as it's set, its lines under its name (a RIGHT anchor would size it from the list's middle).
     for r in shown_rows(ns):
         assert abs(sim.Rect(r)[3] - sim.state[r].height) < 1e-6, r.text.GetText(r.text)
-    # (the A3 row: its title 22, an objective 17, no foot without rewards or a party: 4)
-    assert sim.state[candles].height == 22 + 17 + 4 and sim.state[row(ns, "Elwynn Forest")].height == 24
+    # (the A3 row: its title 22, an objective 17, no foot without rewards or a party: 4; the gap to the next: 8)
+    assert sim.state[candles].height == 22 + 17 + 4 + 8 and sim.state[row(ns, "Elwynn Forest")].height == 24
     # Its parts left aligned: the level's pill, a counted objective's bar; the bar's words after it, under the title.
     lvl, bar = candles.level.GetFrame(candles.level), candles.bars[1].GetFrame(candles.bars[1])
     obj = next(fs for fs in candles.lines.values() if fs.IsShown(fs))
     at = next(obj.GetPoint(obj, i) for i in range(1, obj.GetNumPoints(obj) + 1) if obj.GetPoint(obj, i)[0] == "LEFT")
     assert abs(lvl.GetLeft(lvl) - bar.GetLeft(bar)) < 1e-6 and at[3] > bar.GetRight(bar) - candles.GetLeft(candles)
     assert bar.GetTop(bar) <= lvl.GetBottom(lvl) and candles.bars[1].GetValue(candles.bars[1]) == (3, 8)
-    # The box centred top to bottom in its column, left of everything.
+    # The box centred top to bottom in its column (above the gap under the row), left of everything.
     b = box(candles)
     mid = lambda f: f.GetBottom(f) + f.GetHeight(f) / 2  # noqa: E731
-    assert abs(mid(b) - mid(candles)) < 1 and b.GetRight(b) < lvl.GetLeft(lvl)
+    assert abs(mid(b) - (mid(candles) + 4)) < 1 and b.GetRight(b) < lvl.GetLeft(lvl)
 
     # The box: out of Blizzard's tracker (a quest taken is in it), and in again.
     assert ticked(candles)
@@ -165,7 +168,7 @@ def test_questlog_panel():
 
     # A header folds its quests away (kept by name), and back.
     sim.Click(row(ns, "Elwynn Forest"))
-    assert [r[1] for r in rows(ns)] == ["Elwynn Forest", "Westfall", "[6] Young Lovers"]
+    assert [r[1] for r in rows(ns)] == ["Elwynn Forest", "Westfall", "[✓] Young Lovers"]
     assert UI.saved.questCollapsed["Elwynn Forest"]
     sim.Click(row(ns, "Elwynn Forest"))
     assert len(rows(ns)) == 5 and not UI.saved.questCollapsed["Elwynn Forest"]
@@ -281,7 +284,7 @@ def test_questlog_zone_order():
     big(sim)
     assert [r.title for r in seq(ns.Game.obs.questlog) if r.header] == ["Westfall", "Elwynn Forest", "Mage"]
     # You're in Elwynn (7-12): first, though Mage's quest (6) is lower; then Mage, then Westfall (9-18).
-    assert [r[1] for r in rows(ns)] == ["Elwynn Forest", "[7] Kobold Candles", "Mage", "[6] Young Lovers",
+    assert [r[1] for r in rows(ns)] == ["Elwynn Forest", "[7] Kobold Candles", "Mage", "[✓] Young Lovers",
                                         "Westfall", "[11] Protect the Frontier"]
     pills = {h: row(ns, h).badge for h in ("Elwynn Forest", "Mage", "Westfall")}
     assert {h: b.GetText(b) for h, b in pills.items()} == {"Elwynn Forest": "7-12", "Mage": "6", "Westfall": "9-18"}
@@ -312,7 +315,7 @@ def test_questlog_search():
     sim.Click(row(ns, "Westfall"))
     assert [r[1] for r in rows(ns)][-1] == "Westfall"
     sim.Type(box, "westf")
-    assert [r[1] for r in rows(ns)] == ["Westfall", "[6] Young Lovers"]
+    assert [r[1] for r in rows(ns)] == ["Westfall", "[✓] Young Lovers"]
     westfall = row(ns, "Westfall")
     assert not westfall.item.collapsed
     sim.Click(westfall)
