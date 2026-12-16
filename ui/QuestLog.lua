@@ -9,7 +9,7 @@
 --   * a header a zone, its quests under it, and at its right its level range in its colour for your level; the zone
 --     you're in first, then the lowest range (model/QuestLog.lua); a click folds or unfolds it (UI.saved.questCollapsed:
 --     by its name)
---   * a quest: its level and name in its difficulty's colour (the pins'), its icon (in progress, or ready to turn in),
+--   * a quest: its level and name in its difficulty's colour (the pins'), its step in its chain ("2/5"), its icon (in progress, or ready to turn in),
 --     the glow on the one you follow, a box ticked while it's in Blizzard's tracker (a click: the questwatch
 --     Command), under it what it still needs (done: the log's completion line), and under that its rewards in a
 --     line: small icons of what you choose from and what you get (hovered: the item's tooltip, the tooltip Command,
@@ -49,6 +49,7 @@ local WHEEL = 3 * TITLE_H -- px a notch
 local GOLD, WHITE, RED = { 1, 0.82, 0 }, { 1, 1, 1 }, { 1, 0.13, 0.13 }
 local XP_COLOR = { 0.6, 0.6, 1 }
 local LINE_GREY = 0.8
+local CHAIN = "|cffa59f8b" -- a quest's step in its chain, after its name ("2/5": model/Chain.lua)
 -- Blizzard's own art (QuestMapFrame.xml, ListTemplates.lua), each drawn only where the client has it.
 local BACKGROUND, DIVIDER = "QuestLog-main-background", "QuestLog-frame-devider"
 local CHECK_BOX, CHECK_MARK, GLOW = "questlog-icon-ticksquare", "questlog-icon-checkmark-yellow", "questlog-quest-glow-yellow"
@@ -481,6 +482,8 @@ local function Quest(row, r)
 	local c = r.failed and RED or r.color
 	local name = r.level and ("[" .. r.level .. "] " .. r.title) or r.title
 	if r.failed then name = name .. " (Failed)" end
+	local step, total = Model.ChainStep(r.id)
+	if step then name = name .. "  " .. CHAIN .. step .. "/" .. total .. "|r" end
 	row.icon:ClearAllPoints()
 	row.icon:SetPoint("TOPLEFT", PAD, -1)
 	local atlas = r.complete and TURN_IN or ACTIVE

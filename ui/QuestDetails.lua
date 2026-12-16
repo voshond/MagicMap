@@ -3,7 +3,9 @@
 -- read for the quest we name with the questdetails Command), laid out again only when its rev changes:
 --   * a band: a Back button (the list again, its scroll kept) and the quest's title
 --   * a scroll: the title, "Quest Objectives" (what it asks and each objective, done ones greyed and ticked),
---     in a party "Party" (who has it, who hasn't, who can't and why: ui/PartyQuest.lua), "Description", and "Rewards": what you choose one of, what you receive (an icon with its count, its name in its quality's
+--     in a party "Party" (who has it, who hasn't, who can't and why: ui/PartyQuest.lua), "Description", "Quest Chain"
+--     (its steps, what it needs first and what it opens, each marked done, in your log, to pick up or not yet:
+--     Model.QuestChain), and "Rewards": what you choose one of, what you receive (an icon with its count, its name in its quality's
 --     colour, two a row as QuestInfoRewardsFrame), money and experience; hovering a reward shows the item's tooltip (the tooltip Command)
 --   * a bar: Abandon, Share (while the quest can be shared: you're in a group), Track or Untrack
 -- Opened by a click on a quest in the list (ui/QuestLog.lua), shown once Game has read it, laid out again when the party
@@ -30,6 +32,15 @@ local DONE_GREY = 0.6
 local DIVIDER, BACK_ATLAS = "QuestLog-frame-devider", "common-icon-backarrow"
 local BACK_TEXTURE = "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-%s"
 local TICK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t "
+-- A chain quest's mark by its state (Model.QuestState), as the quest givers' and OneMoreQuest's: done, in your log,
+-- to pick up, not yet (greyed); and its name's colour.
+local STATE_MARK = {
+	done = TICK,
+	log = "|TInterface\\GossipFrame\\ActiveQuestIcon:12|t ",
+	open = "|TInterface\\GossipFrame\\AvailableQuestIcon:12|t ",
+	later = "|TInterface\\GossipFrame\\AvailableQuestIcon:12:12:0:0:16:16:0:16:0:16:110:110:110|t ",
+}
+local STATE_COLOR = { done = { DONE_GREY, DONE_GREY, DONE_GREY }, log = WHITE, open = BODY, later = { 0.72, 0.68, 0.55 } }
 
 local QuestDetails = {}
 UI.QuestDetails = QuestDetails
@@ -206,6 +217,28 @@ local function Rewards(d)
 	if d.xp > 0 then Text("Experience: " .. d.xp, GameFontHighlight, WHITE) end
 end
 
+-- A chain quest's line: its mark, its level and name; the quest itself in gold.
+local function ChainLine(e)
+	local name = (e.level and ("[" .. e.level .. "] ") or "") .. e.name
+	Text(STATE_MARK[e.state] .. name, GameFontHighlight, e.this and GOLD or STATE_COLOR[e.state])
+end
+
+-- The quests around the quest (Model.QuestChain): its chain step by step, what it needs first, what it opens.
+local function Chain(d)
+	local c = Model.QuestChain(d.id)
+	if #c.steps == 0 and #c.requires == 0 and #c.unlocks == 0 then return end
+	Heading(c.step and ("Quest Chain (" .. c.step .. " of " .. c.total .. ")") or "Before and After")
+	for _, e in ipairs(c.steps) do ChainLine(e) end
+	if #c.requires > 0 then
+		Text(c.any and "Needs one of these first:" or "Needs first:", GameFontNormal, GOLD)
+		for _, e in ipairs(c.requires) do ChainLine(e) end
+	end
+	if #c.unlocks > 0 then
+		Text(#c.unlocks == 1 and "Unlocks:" or ("Unlocks " .. #c.unlocks .. " quests:"), GameFontNormal, GOLD)
+		for _, e in ipairs(c.unlocks) do ChainLine(e) end
+	end
+end
+
 local function Party(d)
 	if not PartyQuest.Any() then return end
 	Heading("Party")
@@ -213,10 +246,11 @@ local function Party(d)
 end
 
 local opened, seen -- the quest asked for; Game's read of it came
-local laidRev, laidId, laidParty -- the Model.questdetails rev laid out, its quest, and the party's rev (PartyQuest.Rev)
+local laidRev, laidId, laidParty, laidChain -- the Model.questdetails rev laid out, its quest, the party's rev
+-- (PartyQuest.Rev) and the chains' (Model.chainRev)
 
 local function Fill(d)
-	laidRev, laidParty = d.rev, PartyQuest.Rev()
+	laidRev, laidParty, laidChain = d.rev, PartyQuest.Rev(), Model.chainRev
 	y, textN, itemN = PAD, 0, 0
 	band:SetText(d.title)
 	Text(d.title, GameFontNormalLarge, GOLD)
@@ -236,6 +270,7 @@ local function Fill(d)
 		Heading("Description")
 		Paragraphs(d.text)
 	end
+	Chain(d)
 	Rewards(d)
 	for i = textN + 1, #texts do texts[i]:Hide() end
 	for i = itemN + 1, #items do items[i]:Hide() end
@@ -281,7 +316,7 @@ Runtime.Step("ui", "map: quest details", function()
 		return
 	end
 	seen = true
-	if d.rev ~= laidRev or PartyQuest.Rev() ~= laidParty then Fill(d) end
+	if d.rev ~= laidRev or PartyQuest.Rev() ~= laidParty or Model.chainRev ~= laidChain then Fill(d) end
 	if not details:IsShown() then
 		QuestLog.SetListShown(false)
 		details:Show()
