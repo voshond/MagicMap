@@ -11,7 +11,7 @@
 local _, ns = ...
 local UI = ns.UI
 local Atlas, Model, Runtime = ns.Atlas, ns.Model, ns.Runtime
-local Camera, Window, Chrome, Menus = UI.Camera, UI.Window, UI.Chrome, UI.Menus
+local Camera, Window, Chrome, Menus, Kit = UI.Camera, UI.Window, UI.Chrome, UI.Menus, UI.Kit
 
 local HEADER_ICON = 20 -- px
 local PAD = 12 -- px from the map's edges
@@ -190,15 +190,14 @@ Controls.zoomPin = zoomPin
 -- it is that quest's pin: hovering it shows the quest's tooltip and lights its area, a click (either button) grows it
 -- into the popup (ui/Popup.lua; ui/Track.lua's Actions: Stop tracking or pathing, the other mode, Open in quest log).
 -- Otherwise it takes no mouse. While it shows what you track or path to (not your corpse), a small x at its right
--- end lets it go (Track.Clear). Its look is Forever's progress bar (below).
+-- end lets it go (Track.Clear). Its look is FramesUI's progress bar (ui/Kit.lua: below).
 ---------------------------------------------------------------------------
 
 -- The pill's layout (Settings > Advanced > Pill layout; these its defaults, px in the pill's own units): its height;
 -- the padding at its ends (the icon's left, the x glyph's right; without the x, PAD_PLAIN more); the icon's size
 -- and its gap to the text; the text's size (the rest's a point smaller) and the gap before the rest; the gap
--- left of the x and its alpha at rest; the border's size (its art's scale: FRAME_BORDER px of it) and alpha.
-local LOOK = { height = 20, pad = 4, icon = 10, iconGap = 2.3, text = 9, textGap = 5, xGap = 5.4, xAlpha = 0.35,
-	border = 0.45, borderAlpha = 0.85 }
+-- left of the x and its alpha at rest.
+local LOOK = { height = 20, pad = 4, icon = 10, iconGap = 2.3, text = 9, textGap = 5, xGap = 5.4, xAlpha = 0.35 }
 local PAD_PLAIN = 3
 local ZOOM_COL = 30 -- px at the map's right kept clear of the line: the zoom buttons' column and a gap
 local EVERY = 0.3 -- s between looks: three or so a second (the yards change as you walk)
@@ -230,146 +229,32 @@ local ICONS = { quest = questAtlas, corpse = "deathrecap-icon-tombstone", waypoi
 local icon = line:CreateTexture(nil, "ARTWORK")
 if questAtlas then icon:SetAtlas(questAtlas) else icon:Hide() end
 local iconKind = "quest"
--- The pill's art: Forever's own progress bar (its legacy bar, the c60 art: GetAtlasInfo takes the first name the
--- client has), a dark rounded track, the fill over it (Bar colour, Bar
--- opacity; Blizzard's white status bar tinted), a thin bronze frame round both; on a client without it, plain rectangles and no frame. Each a strip
--- of three (its ends kept, its middle stretched), file and coords set here (not SetAtlas) so the fill can be cut
--- at its share.
-local function Info(...)
-	for i = 1, select("#", ...) do
-		local info = C_Texture.GetAtlasInfo(select(i, ...))
-		if info then return info end
-	end
-end
-local TRACK = Info("legacy-progressbar-bg-c60", "legacy-progressbar-bg")
--- (the fill: Blizzard's white status bar, tinted; the legacy bar's own green, greyed and tinted, read too dark)
-local FILL = Info("widgetstatusbar-fill-white", "ui-frame-bar-fill-white")
-local FRAME = Info("legacy-progressbar-frame-c60", "legacy-progressbar-frame")
-local TRACK_END = 4 -- the track art's px of each end kept whole (its rounding)
--- The frame: of its 131 x 26 art only the border's box (FRAME_BOX: px 4..126 across, 3..21 down; past it the art's
--- drop shadow, below and right, left out), its border 5 px of it each side round the opening, nine-sliced (FRAME_END
--- px of each edge kept, the border and its soft inner shade) at LOOK.border: the border FRAME_BORDER times it px, all
--- round the pill's edge, outside it. Its alpha.
-local FRAME_BOX, FRAME_BORDER, FRAME_END = { 4, 3, 126, 21 }, 5, 8
-local TRACK_OUT = 1 -- px the track reaches past the pill's edge: under the border, inside its outer edge
-local PILL_A = 0.35 -- the track's alpha: faint ("pills.alpha" sets it live: SetPillAlpha)
-
--- A strip of three textures on line, out px past its edges: info's file (its ends: ends px of the art each, drawn
--- at k), else a plain colour.
-local function Strip(layer, sub, info, ends, out, k)
-	local parts = {}
-	for i = 1, 3 do
-		local t = line:CreateTexture(nil, layer, nil, sub)
-		if info then t:SetTexture(info.file) else t:SetColorTexture(1, 1, 1) end
-		parts[i] = t
-	end
-	local l, r, top, bottom = 0, 1, 0, 1
-	if info then l, r, top, bottom = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord end
-	local e = info and ends or 0
-	local u = info and e * (r - l) / info.width or 0 -- /: never 0 (an atlas's width > 0)
-	parts[1]:SetTexCoord(l, l + u, top, bottom)
-	parts[2]:SetTexCoord(l + u, r - u, top, bottom)
-	parts[3]:SetTexCoord(r - u, r, top, bottom)
-	parts[1]:SetPoint("TOPLEFT", -out, out)
-	parts[1]:SetPoint("BOTTOMLEFT", -out, -out)
-	parts[1]:SetWidth(e * (k or 1))
-	parts[3]:SetPoint("TOPRIGHT", out, out)
-	parts[3]:SetPoint("BOTTOMRIGHT", out, -out)
-	parts[3]:SetWidth(e * (k or 1))
-	parts[2]:SetPoint("TOPLEFT", parts[1], "TOPRIGHT")
-	parts[2]:SetPoint("BOTTOMRIGHT", parts[3], "BOTTOMLEFT")
-	if e == 0 then parts[1]:Hide(); parts[3]:Hide() end
-	return parts
-end
-local function Tint(parts, c, a)
-	for _, t in ipairs(parts) do t:SetVertexColor(c[1], c[2], c[3], a) end
-end
-
--- The frame nine-sliced: box (art px) of info, its edges ends px each kept at k, its border FRAME_BORDER * k px
--- past the pill's edges; its middle (the art's clear opening) not drawn. Its textures, and its Place(k).
-local function Frame(layer, sub, info, box, ends, k)
-	local l, r, top, bottom = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
-	local function U(x) return l + (r - l) * x / info.width end -- /: never 0 (an atlas's width > 0)
-	local function V(y) return top + (bottom - top) * y / info.height end -- /: never 0 (as above)
-	local us = { U(box[1]), U(box[1] + ends), U(box[3] - ends), U(box[3]) }
-	local vs = { V(box[2]), V(box[2] + ends), V(box[4] - ends), V(box[4]) }
-	local parts, at = {}, { "TOP", "", "BOTTOM" }
-	local side = { "LEFT", "", "RIGHT" }
-	local grid = {}
-	for row = 1, 3 do
-		for col = 1, 3 do
-			if row ~= 2 or col ~= 2 then
-				local t = line:CreateTexture(nil, layer, nil, sub)
-				t:SetTexture(info.file)
-				t:SetTexCoord(us[col], us[col + 1], vs[row], vs[row + 1])
-				parts[#parts + 1] = t
-				grid[(row - 1) * 3 + col] = t
-			end
-		end
-	end
-	local function P(row, col) return grid[(row - 1) * 3 + col] end
-	-- Its corners at k (the edges between them follow): again whenever the border's size changes.
-	local function Place(k)
-		local e, out = ends * k, FRAME_BORDER * k
-		for row = 1, 3, 2 do
-			for col = 1, 3, 2 do
-				local corner, t = at[row] .. side[col], P(row, col)
-				t:ClearAllPoints()
-				t:SetPoint(corner, line, corner, col == 1 and -out or out, row == 1 and out or -out)
-				t:SetSize(e, e)
-			end
-		end
-	end
-	Place(k)
-	-- The edges between the corners.
-	for row = 1, 3 do
-		for col = 1, 3 do
-			if (row == 2) ~= (col == 2) then
-				local tl = P(row == 2 and 1 or row, col == 2 and 1 or col)
-				local br = P(row == 2 and 3 or row, col == 2 and 3 or col)
-				P(row, col):SetPoint("TOPLEFT", tl, row == 2 and "BOTTOMLEFT" or "TOPRIGHT")
-				P(row, col):SetPoint("BOTTOMRIGHT", br, row == 2 and "TOPRIGHT" or "BOTTOMLEFT")
-			end
-		end
-	end
-	return parts, Place
-end
-
-local backing = Strip("BACKGROUND", 0, TRACK, TRACK_END, TRACK_OUT)
-local function SetPillAlpha(a) Tint(backing, { 0, 0, 0 }, a) end
+-- The pill's art: FramesUI's ProgressBar (ui/Kit.lua: the Slider's track, the fill inside it at its share), as wide
+-- as the pill, under its icon, texts and x. The fill's colour and opacity (Bar colour, Bar opacity); the track's
+-- darkness (Backing) as the bar's alpha, full at PILL_A and up.
+local PILL_A = 0.35 -- the backing's default ("pills.alpha" sets it live: SetPillAlpha)
+local bar = Kit:ProgressBar(line, { width = 100, value = 0, max = 1, thin = false })
+bar:SetPoint("LEFT", line, "LEFT", 0, 0)
+local barFrame = bar:GetFrame()
+barFrame:SetFrameLevel(line:GetFrameLevel()) -- (under the icon and texts: regions on the line, drawn over a child's)
+local fillM = bar.fill
+local function SetPillAlpha(a) barFrame:SetAlpha(math.min(1, a / PILL_A)) end -- /: never 0 (PILL_A is a constant)
 SetPillAlpha(PILL_A)
-local frame, PlaceFrame
-if FRAME then frame, PlaceFrame = Frame("ARTWORK", -1, FRAME, FRAME_BOX, FRAME_END, LOOK.border) end
-
--- The fill: one texture, the bar's art cut at its share of the width (its left end kept, cut on the right).
-local fillM = line:CreateTexture(nil, "BORDER")
-if FILL then
-	fillM:SetTexture(FILL.file)
-else
-	fillM:SetColorTexture(1, 1, 1)
-end
-fillM:SetPoint("TOPLEFT")
-fillM:SetPoint("BOTTOMLEFT")
 -- The fill's colour (a preset's name or "#rrggbb") and its opacity.
 local function SetBarColor(v)
 	local _, c = UI.Feel.RGB(BAR_COLORS, v, BAR_COLORS[1][1])
 	BAR[1], BAR[2], BAR[3] = c[1], c[2], c[3]
-	fillM:SetVertexColor(BAR[1], BAR[2], BAR[3], BAR[4])
+	bar:SetColor({ BAR[1], BAR[2], BAR[3], BAR[4] })
 end
 local function SetBarAlpha(v)
 	BAR[4] = v
 	SetBarColor(UI.Feel.Get("pills.barColor"))
 end
 SetBarColor(BAR_COLORS[1][1])
+-- The fill at frac of the pill (nil: none); the bar as wide as the pill (w).
 local function Fill(frac, w)
-	local f = math.min(1, frac or 0)
-	fillM:SetShown(f > 0)
-	if f <= 0 then return end
-	fillM:SetWidth(f * w)
-	if FILL then
-		local l, r = FILL.leftTexCoord, FILL.rightTexCoord
-		fillM:SetTexCoord(l, l + (r - l) * f, FILL.topTexCoord, FILL.bottomTexCoord)
-	end
+	if w and bar:GetWidth() ~= w then bar:SetWidth(w) end
+	bar:SetValue(math.min(1, frac or 0))
 end
 
 -- The x: what the pill shows (a followed quest, a tracked or pathed icon, your waypoint) let go (Track.Clear); not
@@ -414,10 +299,6 @@ local function Layout()
 	close:ClearAllPoints()
 	close:SetPoint("RIGHT", line, "RIGHT", -XRight(), 0)
 	glyph:SetVertexColor(0.95, 0.9, 0.8, LOOK.xAlpha)
-	if frame then
-		PlaceFrame(LOOK.border)
-		Tint(frame, { 1, 1, 1 }, LOOK.borderAlpha)
-	end
 end
 Layout()
 
@@ -914,8 +795,4 @@ UI.Feel.Add("advanced", "Pill text and close", {
 	Slider("textGap", "Text spacing", 0, 16, 0.5, "The space between the first piece and the rest."),
 	Slider("xGap", "Close spacing", 0, 16, 0.1, "The space between the text and the x."),
 	Slider("xAlpha", "Close opacity", 0.1, 1, 0.05, "The x's opacity until you point at it.", true),
-})
-UI.Feel.Add("advanced", "Pill border", {
-	Slider("border", "Border size", 0.25, 1, 0.05, "The bronze border's size (100%: its art's own, about 5 px).", true),
-	Slider("borderAlpha", "Border opacity", 0, 1, 0.05, "The bronze border's opacity. 0%: none.", true),
 })
