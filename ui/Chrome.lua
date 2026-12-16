@@ -1,4 +1,4 @@
--- The window's chrome: the template's frame gives way to FramesUI's box (ui/Kit.lua: the gold theme's tooltip border),
+-- The window's chrome: the template's frame gives way to FramesUI's box (ui/Kit.lua: the bagsmith theme's border),
 -- or, by Settings > General > Map window > Border, the client's metal border on all four sides (its frame atlases) or
 -- Blizzard's tooltip edge (Chrome.SetBorder). Inside it, the window's layout: FramesUI's SplitPanel, the map's pane on
 -- the left (the view fills it) and the quest log's on the right (ui/QuestLog.lua), its rail dragged to size it, the
@@ -91,7 +91,7 @@ local function Tooltip(level)
 	return b
 end
 
--- FramesUI's box (the gold theme's tooltip border): the window's own look, its lines over the map's edge; its fill is
+-- FramesUI's box (the bagsmith theme's border): the window's own look, its lines over the map's edge; its fill is
 -- the frame's own (framedFill, below: under the view). Its insets: the split's edge, where its panes start
 -- (SplitPanel.Edges), so the rail tees into its walls.
 local function Framed(level)
