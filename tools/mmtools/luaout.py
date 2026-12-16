@@ -52,6 +52,7 @@ FORMATS = {
     "Fishing": 1,    # Data/Fishing.lua (tools/gen_zone_facts.py)
     "Legacy": 1,     # Data/Legacy.lua (tools/gen_zone_facts.py)
     "Instances": 1,  # Data/Instances.lua (tools/gen_instances.py)
+    "QuestChains": 1,  # Data/QuestChains.lua (tools/gen_chains.py)
 }
 
 
