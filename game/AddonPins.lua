@@ -6,7 +6,7 @@
 -- and gives each back where it was (parent, points, shown, level) when that stops: a frame is in one
 -- place only, and the library takes back the ones it shows itself. One it has placed again meanwhile is
 -- left be. Ours is a zone map close up and a continent's zoomed out, so past CONTINENT_ZOOM only pins
--- flagged for continents come; pins for their own zone map alone (Questie's -1, its route lines), frames
+-- eligible for continents come. Frames
 -- bigger than pins, and Questie's "?" or "!" where our quests or offers layer shows the same are never
 -- borrowed, nor, with only tracked quests on the map (View.trackedOnly), an untracked quest's icons
 -- (Questie's hideUntrackedQuestsMapIcons rule). A Questie icon's tooltip lists the icons on our map while
@@ -326,8 +326,8 @@ end
 -- Only tracked quests on the map (View.trackedOnly, the pass's): a Questie icon for a quest in your log that isn't in
 -- Blizzard's tracker, but a quest to pick up (Questie's own rule: QuestieFrame.lua's hideUntrackedQuestsMapIcons).
 local trackedOnly, untracked = false, {} -- the pass's; quest -> true/false, asked once till the log or tracker changes
-local function Untracked(icon)
-	if not trackedOnly then return false end
+local function Untracked(icon, only)
+	if not only then return false end
 	local d = rawget(icon, "data")
 	local id = type(d) == "table" and d.Type ~= "available" and type(d.Id) == "number" and d.Id
 	if not id then return false end
@@ -346,10 +346,25 @@ for _, event in ipairs({ "QUEST_WATCH_LIST_CHANGED", "SUPER_TRACKING_CHANGED", "
 	Runtime.On(event, "game.addon pins", function() dirty = true; wipe(untracked) end)
 end
 
+-- Questie's provider projects zone registrations onto neighbouring maps and continents.
+-- Its current-map flag restricts a real icon to the zone zoom band. Older route textures
+-- share that flag but have no icon data. World coordinates alone still need the HBD flag.
+local function Eligible(data, icon, questie, continent, hideContinents)
+	local flag = data.worldMapShowFlag
+	if questie and continent and hideContinents then return false end
+	if questie and data.uiMapID then
+		if flag == -1 then return not continent and type(rawget(icon, "data")) == "table" end
+		return flag >= 0
+	end
+	return flag >= SHOW_CONTINENT or not continent and flag >= 0
+end
+
 -- Borrow what should be on the socket, give back what shouldn't (another socket's or map's too:
 -- not seen here), at the pass's level and zoom band (passLevel, passContinent).
 local function Sync()
 	local level, continent = passLevel, passContinent
+	local profile = Questie and Questie.db and Questie.db.profile
+	local hideContinents = profile and profile.hideIconsOnContinents
 	wipe(seen)
 	for _, copy in ipairs(copies) do
 		local pins = copy.lib.worldmapPins
@@ -357,9 +372,9 @@ local function Sync()
 			if on["addon:" .. Key(copy, ref)] then
 				for icon in pairs(icons) do
 					local data = pins[icon]
-					local flag = data and data.worldMapShowFlag
-					if data and data.instanceID == inst and flag >= 0 and (flag >= SHOW_CONTINENT or not continent)
-						and not Repeats(icon) and not Untracked(icon)
+					if data and data.instanceID == inst
+						and Eligible(data, icon, copy.tag == "Questie", continent, hideContinents)
+						and not Repeats(icon) and not Untracked(icon, trackedOnly)
 						and not Faded(icon) then
 						local rec = hosted[icon]
 						if rec and icon:GetParent() ~= socket then Restore(icon, rec); rec = nil end -- the library took it back
@@ -822,6 +837,7 @@ Game.Apply("addon pins", function(view)
 	report = view.pins
 	WorldPins(view)
 	MinimapPins(view)
+	Game.QuestiePaths(view, Untracked)
 end)
 
 -- Blizzard's world map gets them back as it opens.

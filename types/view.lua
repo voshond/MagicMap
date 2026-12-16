@@ -102,6 +102,10 @@
 ---@field frame table            a Frame (UI's)
 ---@field inst MM.Inst
 ---@field zoom number            pixels per tile on the frame
+---@field cx? number             minimap socket camera centre in tiles
+---@field cy? number
+---@field width? number          minimap socket viewport in pixels
+---@field height? number
 ---@field level? integer         frame level for the pins (default: the frame's + 1)
 
 ---What Game falls back to when it can't use the View (unknown `v`, UI.View

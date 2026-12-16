@@ -263,6 +263,9 @@ Blizzard's blips so their tooltips work; on the small map only zoomed in to abou
 map at any zoom (Settings > Pins > Other addons' > On the big map: Zoomed in holds them to about three). Their
 minimap pins (GatherMate...) show around you. Nothing is drawn twice. Holding Shift over a Questie icon shows its
 details, as over Blizzard's map (Questie redraws its tooltip only there; MagicMap does it over ours).
+Questie's NPC patrols follow the whole visible map. The small map uses Questie's minimap visibility settings
+and the big map uses its world map settings. Shared patrols draw once, with Questie's colour, width and highlight.
+Questie's current-zone icons show at zone zoom. Its option to hide icons on continents applies at continent zoom.
 
 **The gear menu** (by the zone name): **Map**, the layers in one list with an "All" box on top and its n/total
 in its name: zone labels; quests and quest areas; flight points, dungeons and raids, then boats and zeppelins, graveyards and points of interest
