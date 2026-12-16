@@ -231,6 +231,64 @@ def test_questlog_clicks():
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
 
 
+def test_questlog_search():
+    L, sim, ns, G = client([CANDLES, FRONTIER, LOVERS])
+    ql = ns.UI.QuestLog
+    box = ql.search
+    L.execute("local Sim = ...; Sim.quests[106].header = 'Westfall'", sim)
+    sim.FireEvent("QUEST_LOG_UPDATE")
+    sim.Run(1.5)
+    big(sim)
+    assert box.IsVisible(box) and not box.IsAutoFocus(box) and not box.HasFocus(box)
+    # Under the title band, the list under it.
+    assert box.GetTop(box) < ql.rule.GetBottom(ql.rule) + 8 and ql.scroll.GetTop(ql.scroll) <= box.GetBottom(box)
+    # Its name's text, any case: those quests under their zones.
+    sim.Type(box, "  CANDLE ")
+    assert [r[1] for r in rows(ns)] == ["Elwynn Forest", "[7] Kobold Candles"]
+    # A zone's name: its quests, folded or not; its header's click doesn't fold it.
+    sim.Type(box, "")
+    sim.Click(row(ns, "Westfall"))
+    assert [r[1] for r in rows(ns)][-1] == "Westfall"
+    sim.Type(box, "westf")
+    assert [r[1] for r in rows(ns)] == ["Westfall", "[6] Young Lovers"]
+    westfall = row(ns, "Westfall")
+    assert westfall.icon.GetAtlas(westfall.icon) == "common-button-list-minus"
+    sim.Click(westfall)
+    assert len(rows(ns)) == 2
+    # Nothing has it: said so.
+    sim.Type(box, "murloc")
+    assert rows(ns) == [] and ql.none.IsVisible(ql.none)
+    # Cleared: the log as it was, Westfall still folded; "No quests found" gone.
+    sim.Click(box.clearButton)
+    assert [r[1] for r in rows(ns)] == ["Elwynn Forest", "[11] Protect the Frontier", "[7] Kobold Candles", "Westfall"]
+    assert not ql.none.IsShown(ql.none) and not box.HasFocus(box)
+    # Typing, then the map closed: it gives the keyboard back.
+    sim.Type(box, "kob")
+    assert box.HasFocus(box)
+    sim.Press("M")
+    sim.Run(0.6)
+    assert not box.HasFocus(box)
+    assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
+
+
+def test_questlog_shift_click():
+    """A shift-click puts the quest's link in the chat box: into it where it's open, else it opens holding the link;
+    it doesn't follow the quest."""
+    L, sim, ns, G = client([CANDLES, FRONTIER])
+    big(sim)
+    link = "|cffffff00|Hquest:60:7|h[Kobold Candles]|h|r"
+    L.execute("local Sim = ...; Sim.modifiers.shift = true", sim)
+    sim.Click(row(ns, "[7] Kobold Candles"))
+    sim.Run(0.1)
+    assert sim.chat == link and sim.superTracked != 60
+    L.execute("local Sim = ...; Sim.chat = 'look: '", sim)
+    sim.Click(row(ns, "[7] Kobold Candles"))
+    sim.Run(0.1)
+    assert sim.chat == "look: " + link
+    L.execute("local Sim = ...; Sim.modifiers.shift = false", sim)
+    assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
+
+
 def test_questlog_untracked_off_the_map():
     """Only tracked quests on the map (on by default): unticking a quest's box in the quest log takes its pin and its
     area off the map; followed, it's back (and tracked again, as Blizzard's super-track does); the setting off, every

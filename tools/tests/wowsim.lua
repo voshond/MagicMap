@@ -564,7 +564,8 @@ local SCRIPTS = {
 	OnUpdate = true, OnEvent = true, OnShow = true, OnHide = true, OnClick = true, OnEnter = true, OnLeave = true,
 	OnMouseDown = true, OnMouseUp = true, OnMouseWheel = true, OnDragStart = true, OnDragStop = true,
 	OnSizeChanged = true, OnLoad = true, OnReceiveDrag = true, OnDoubleClick = true, OnTooltipCleared = true,
-	OnValueChanged = true,
+	OnValueChanged = true, OnTextChanged = true, OnEscapePressed = true, OnEnterPressed = true,
+	OnEditFocusGained = true, OnEditFocusLost = true,
 }
 function Frame:SetScript(name, fn)
 	assert(SCRIPTS[name], "SetScript: unknown script " .. tostring(name))
@@ -710,6 +711,30 @@ function CheckButton:GetCheckedTexture() return S[self].checkedTex end
 function CheckButton:Click(button)
 	S[self].checked = not S[self].checked
 	Sim.FireScript(self, "OnClick", button or "LeftButton", false)
+end
+
+-- EditBox: its text, and focus (Sim.focus: the one box that has it). SetText fires OnTextChanged (userInput false);
+-- Sim.Type(box, text) is the player typing it: focus, then OnTextChanged with userInput true.
+local EditBox = class("EditBox", "Frame")
+function EditBox:SetText(t)
+	assert(type(t) == "string", "SetText: string expected")
+	S[self].text = t
+	Sim.FireScript(self, "OnTextChanged", false)
+end
+function EditBox:GetText() return S[self].text or "" end
+function EditBox:HasText() return (S[self].text or "") ~= "" end
+function EditBox:SetFocus() Sim.focus = self end
+function EditBox:ClearFocus() if Sim.focus == self then Sim.focus = nil end end
+function EditBox:HasFocus() return Sim.focus == self end
+function EditBox:SetAutoFocus(on) S[self].autoFocus = on end
+function EditBox:IsAutoFocus() return S[self].autoFocus == true end
+function EditBox:SetMaxLetters(n) S[self].maxLetters = n end
+function EditBox:SetFontObject(f) S[self].font = f end
+function EditBox:SetTextInsets(l, r, t, b) S[self].insets = { l, r, t, b } end
+function Sim.Type(box, text)
+	box:SetFocus()
+	S[box].text = text
+	Sim.FireScript(box, "OnTextChanged", true)
 end
 
 -- Slider: a value between its bounds, on its step; SetValue fires OnValueChanged when it moves (userInput false).
@@ -993,7 +1018,7 @@ end
 function POI:GetTooltipIndex() return 0 end
 
 local FRAME_TYPES = { Frame = "Frame", Button = "Button", CheckButton = "CheckButton", Slider = "Slider",
-	GameTooltip = "GameTooltip", ScrollFrame = "ScrollFrame" }
+	GameTooltip = "GameTooltip", ScrollFrame = "ScrollFrame", EditBox = "EditBox" }
 FRAME_TYPES.QuestPOIFrame = "QuestPOIFrame"
 
 local TEMPLATES = { UIPanelCloseButton = true, UIPanelButtonTemplate = true, GameTooltipTemplate = true, ButtonFrameTemplate = true,
@@ -1125,13 +1150,15 @@ Sim.cursorX, Sim.cursorY = UI_W / 2, UI_H / 2
 Sim.buttonsDown = {}
 
 -- The frames with the mouse (the client's: the topmost under the cursor that takes it); here: the shown frames taking
--- the mouse whose rect holds the cursor, the highest strata and level first.
+-- the mouse whose rect holds the cursor, the highest strata and level first. One engine call in the client: it reads
+-- each frame's state, not its widget methods, so the counted clock (Sim.Counted) charges none per frame.
 local STRATA_ORDER = { WORLD = 0, BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+local mouseOver = Region.IsMouseOver -- (taken before Sim.Counted wraps it)
 function GetMouseFoci()
 	local best, bs, bl
 	for _, f in ipairs(allFrames) do
-		if S[f].mouseMotion and f:IsVisible() and f:IsMouseOver() then
-			local st, lv = STRATA_ORDER[f:GetFrameStrata()] or 3, f:GetFrameLevel()
+		if S[f].mouseMotion and mouseOver(f) then
+			local st, lv = STRATA_ORDER[S[f].strata] or 3, S[f].level
 			if not best or st > bs or st == bs and lv >= bl then best, bs, bl = f, st, lv end
 		end
 	end
@@ -1406,8 +1433,17 @@ function print(...)
 	for i = 1, select("#", ...) do parts[i] = tostring((select(i, ...))) end
 	DEFAULT_CHAT_FRAME:AddMessage(table.concat(parts, " "))
 end
+-- The chat box: Sim.chat its text once opened (nil: closed). InsertLink adds a link to it where it's open, as the
+-- client's does to the chat box that has focus; closed, it's false and nothing changes.
 function ChatFrame_OpenChat(text) Sim.chat = text end
 ChatFrameUtil = { OpenChat = function(text) Sim.chat = text end }
+function ChatFrameUtil.InsertLink(link)
+	if not link or Sim.chat == nil then return false end
+	Sim.chat = Sim.chat .. link
+	return true
+end
+ChatEdit_InsertLink = ChatFrameUtil.InsertLink
+SEARCH = "Search"
 
 GameFontNormal = { GetFont = function() return STANDARD_TEXT_FONT, 12, "" end }
 GameFontNormalSmall = { GetFont = function() return STANDARD_TEXT_FONT, 10, "" end }
@@ -1912,6 +1948,35 @@ TEMPLATE_SETUP.BackdropTemplate = function(f)
 	end
 end
 
+-- SearchBoxTemplate (SharedUIPanelTemplates.xml, an EditBox's): the grey "Search" while empty, a magnifier, and a
+-- clear button shown while it holds text (SearchBoxTemplate_OnTextChanged), which empties it and drops its focus;
+-- Escape and Enter drop the focus.
+TEMPLATES.SearchBoxTemplate = true
+TEMPLATE_SETUP.SearchBoxTemplate = function(f)
+	f.Instructions = f:CreateFontString(nil, "ARTWORK")
+	f.Instructions:SetText(SEARCH)
+	f.Instructions:SetPoint("LEFT", 16, 0)
+	f.searchIcon = f:CreateTexture(nil, "OVERLAY")
+	f.searchIcon:SetPoint("LEFT", 1, -1)
+	f.clearButton = CreateFrame("Button", nil, f)
+	f.clearButton:SetSize(17, 17)
+	f.clearButton:SetPoint("RIGHT", -3, 0)
+	f.clearButton:Hide()
+	local function Clear(self)
+		local box = self:GetParent()
+		box:SetText("")
+		box:ClearFocus()
+	end
+	INTRINSIC[Clear] = true -- (set past its own CreateFrame: the template's still)
+	f.clearButton:SetScript("OnClick", Clear)
+	f:SetScript("OnTextChanged", function(self)
+		self.Instructions:SetShown(not self:HasText())
+		self.clearButton:SetShown(self:HasText())
+	end)
+	f:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	f:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+end
+
 -- ColorSwatchTemplate (Blizzard_SharedXMLBase/ColorSwatch.xml): a 16 px swatch, its border white, gold under the cursor.
 TEMPLATES.ColorSwatchTemplate = true
 TEMPLATE_SETUP.ColorSwatchTemplate = function(f)
@@ -2405,6 +2470,11 @@ function C_QuestLog.GetLogIndexForQuestID(questID)
 end
 function GetQuestUiMapID(questID) local q = Sim.quests[questID]; return q and q.map or 0 end
 function QuestLogPushQuest(index) Sim.pushed = index end
+-- A quest's chat link (the client's: "|cffffff00|Hquest:<id>:<level>|h[<title>]|h|r"), nil for one it doesn't know.
+function GetQuestLink(questID)
+	local q = Sim.quests[questID]
+	return q and ("|cffffff00|Hquest:%d:%d|h[%s]|h|r"):format(questID, q.level, q.title) or nil
+end
 function QuestMapQuestOptions_AbandonQuest(questID) Sim.abandonAsked = questID end
 Constants = { QuestWatchConsts = { MAX_QUEST_WATCHES = 25 }, QuestLogConsts = { MAXIMUM_NUM_QUESTS_LOG_CAN_ACCEPT = 40 } }
 QUEST_WATCH_QUEST_READY = "Ready for turn-in"

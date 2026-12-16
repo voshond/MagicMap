@@ -4,6 +4,8 @@
 -- (game/parts/QuestLog.lua: Game reads it only while the big map is up), laid out again only when its rev changes
 -- or a header is folded:
 --   * a title band, "Quest Log" and how many quests of how many the log holds (red when over)
+--   * a search box under it: typed in, only the quests whose name or zone has the text, every zone unfolded
+--     ("No quests found" where none has it)
 --   * a header a zone, its quests under it; a click folds or unfolds it (UI.saved.questCollapsed: by its name)
 --   * a quest: its level and name in its difficulty's colour (the pins'), its icon (in progress, or ready to turn in),
 --     the glow on the one you follow, a box ticked while it's in Blizzard's tracker (a click: the questwatch
@@ -15,7 +17,8 @@
 -- Hovering a quest lights its area on the map and shows its pin's tooltip (ui/QuestTooltip.lua), where it has a pin,
 -- and under it who in your party has it, who hasn't and who can't (laid out again when the party's rev changes too).
 -- A click follows it (the follow Command: Blizzard's super-tracked quest) and flies the map there: to its pin, else
--- its zone whole, and opens its details in the panel (ui/QuestDetails.lua), in the list's place. A right-click:
+-- its zone whole, and opens its details in the panel (ui/QuestDetails.lua), in the list's place. A shift-click puts
+-- its link in chat (the questlink Command), as Blizzard's quest log does. A right-click:
 -- Details, Track or Untrack, Follow or Stop following, Share, Abandon, Open in quest log.
 -- The wheel scrolls it. The chevron at the map's top right puts it away and brings it back, as Settings > Tracking >
 -- Quest log > Quest log on the big map does. With Replace quest log (ui/Replace.lua), L opens the big map with it
@@ -31,6 +34,7 @@ local WIDTH = 300
 local MIN_MAP = 400 -- px of map it leaves at least: a narrower big window has no quest log
 local LEVEL = 500 -- over the frame's: under the border's (ui/Chrome.lua's 505), over the map's
 local HEAD = 30 -- the title band
+local SEARCH_H = 26 -- the search box's band, under it
 local HEADER_H, TITLE_H, LINE_H = 24, 18, 14
 local PAD = 10
 local TEXT_X = 26 -- a quest's name, past its icon
@@ -95,9 +99,25 @@ rule:SetPoint("TOPLEFT", 4, -HEAD + 6)
 rule:SetPoint("TOPRIGHT", -4, -HEAD + 6)
 rule:SetHeight(8)
 
+-- The search box under the title band (as QuestScrollFrame's SearchBox): typed in, the list holds only the quests
+-- whose name or zone has the text.
+local search = CreateFrame("EditBox", nil, panel, "SearchBoxTemplate")
+search:SetAutoFocus(false) -- (else it takes the keyboard as it shows)
+search:SetHeight(SEARCH_H - 4)
+search:SetPoint("TOPLEFT", PAD + 5, -HEAD)
+search:SetPoint("TOPRIGHT", -PAD, -HEAD)
+QuestLog.search = search
+local none = panel:CreateFontString(nil, "OVERLAY")
+none:SetFontObject(GameFontHighlightSmall)
+none:SetTextColor(LINE_GREY, LINE_GREY, LINE_GREY)
+none:SetPoint("TOP", 0, -HEAD - SEARCH_H - PAD)
+none:SetText("No quests found")
+none:Hide()
+QuestLog.none = none
+
 local scroll = CreateFrame("ScrollFrame", nil, panel)
 QuestLog.rule = rule
-scroll:SetPoint("TOPLEFT", 0, -HEAD)
+scroll:SetPoint("TOPLEFT", 0, -HEAD - SEARCH_H)
 scroll:SetPoint("BOTTOMRIGHT", 0, 4)
 scroll:EnableMouseWheel(true)
 local content = CreateFrame("Frame", nil, scroll)
@@ -118,12 +138,23 @@ end))
 ---------------------------------------------------------------------------
 
 local Layout -- (below)
+local query -- the search box's text, lowercased and trimmed; nil while empty
 
 local function Collapsed()
 	local s = UI.saved
 	s.questCollapsed = s.questCollapsed or {}
 	return s.questCollapsed
 end
+
+-- (A hook: the template's own OnTextChanged shows its clear button.)
+search:HookScript("OnTextChanged", Runtime.Wrap("map: quest log search", function(self)
+	local text = self:GetText():match("^%s*(.-)%s*$"):lower()
+	local q = text ~= "" and text or nil
+	if q == query then return end
+	query = q
+	scroll:SetVerticalScroll(0)
+	Layout()
+end, Runtime.FRAME_MS))
 
 -- Its pin (Known("quests"): the quests on your map's zones and the shown one's), if it has one.
 local function Pin(id)
@@ -203,11 +234,14 @@ local function Clicked(row, button)
 	local r = row.data
 	if not r then return end
 	if r.header then
+		if query then return end -- (searching, every zone shows its matches, folded or not)
 		local c = Collapsed()
 		c[r.title] = not c[r.title] or nil
 		Layout()
 	elseif button == "RightButton" then
 		Menu(row, r)
+	elseif IsShiftKeyDown() then
+		Command({ kind = "questlink", quest = r.id })
 	else
 		Command({ kind = "follow", quest = r.id })
 		Fly(r)
@@ -255,11 +289,14 @@ function QuestLog.SetListShown(on)
 				if GameTooltip:IsOwned(b) then Command({ kind = "tooltip", owner = false }) end
 			end
 		end
+		search:ClearFocus()
 	end
 	title:SetShown(on)
 	count:SetShown(on)
 	rule:SetShown(on)
+	search:SetShown(on)
 	scroll:SetShown(on)
+	none:SetShown(on and none.want == true)
 end
 
 local function NewRow()
@@ -410,8 +447,7 @@ local function HasRewards(w)
 	return w and (#w.choices > 0 or #w.items > 0 or w.money > 0 or w.xp > 0)
 end
 
-local function Header(row, r)
-	local folded = Collapsed()[r.title]
+local function Header(row, r, folded)
 	row:SetHeight(HEADER_H)
 	row.icon:ClearAllPoints()
 	row.icon:SetPoint("CENTER", row, "LEFT", PAD + (ICON - 2) / 2, 0)
@@ -474,6 +510,33 @@ local function Quest(row, r)
 	return h
 end
 
+local function Matches(text) return text:lower():find(query, 1, true) ~= nil end
+
+-- The log's entries to show, top down, and whether each header is folded: every header and the quests under the
+-- unfolded ones; searching, only the quests whose name or zone has the text, under their headers (none folded).
+local function Shown(log)
+	local out, folded = {}, {}
+	local header, hit, fold, added
+	for _, r in ipairs(log or {}) do
+		if r.header then
+			header, added = r, false
+			fold = not query and Collapsed()[r.title] == true
+			hit = query and Matches(r.title)
+			if not query then
+				out[#out + 1], folded[r] = r, fold
+			end
+		elseif not query then
+			if not fold then out[#out + 1] = r end
+		elseif hit or Matches(r.title) then
+			if header and not added then
+				out[#out + 1], folded[header], added = header, false, true
+			end
+			out[#out + 1] = r
+		end
+	end
+	return out, folded
+end
+
 local laidRev, laidParty -- the Model.questlog rev laid out, and the party's painted (PartyQuest.Rev)
 -- Each row set again only where it shows something else, or the same somewhere else (Model keeps a quest's row while
 -- it's the same): a count going up touches its own row, those under it only move. Its party's icons come on the next
@@ -481,34 +544,38 @@ local laidRev, laidParty -- the Model.questlog rev laid out, and the party's pai
 function Layout()
 	local log = Model.questlog
 	laidRev, laidParty = log and log.rev, nil
-	local n, y, folded = 0, 0, false
-	for _, r in ipairs(log or {}) do
-		if r.header then folded = Collapsed()[r.title] == true end
-		if r.header or not folded then
-			n = n + 1
-			local row = rows[n] or NewRow()
-			rows[n] = row
-			if row.data ~= r or (r.header and row.folded ~= folded) then
-				for _, fs in ipairs(row.lines) do fs:Hide() end
-				row.data, row.folded = r, r.header and folded
-				row.h = r.header and Header(row, r) or Quest(row, r)
-			end
-			if row.top ~= y then
-				row.top = y
-				row:ClearAllPoints()
-				row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
-				row:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -y) -- (a RIGHT would centre it on the list: its height from the two)
-			end
-			y = y + row.h
-			row:Show()
+	local list, folds = Shown(log)
+	local y = 0
+	for n, r in ipairs(list) do
+		local folded = folds[r] == true
+		local row = rows[n] or NewRow()
+		rows[n] = row
+		if row.data ~= r or (r.header and row.folded ~= folded) then
+			for _, fs in ipairs(row.lines) do fs:Hide() end
+			row.data, row.folded = r, r.header and folded
+			row.h = r.header and Header(row, r, folded) or Quest(row, r)
 		end
+		if row.top ~= y then
+			row.top = y
+			row:ClearAllPoints()
+			row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+			row:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -y) -- (a RIGHT would centre it on the list: its height from the two)
+		end
+		y = y + row.h
+		row:Show()
 	end
+	local n = #list
 	for i = n + 1, #rows do
 		rows[i].data, rows[i].top, rows[i].party = nil, nil, nil
 		rows[i]:Hide()
 	end
 	content:SetHeight(math.max(1, y))
 	ScrollTo(scroll:GetVerticalScroll())
+	local want = query ~= nil and n == 0
+	if none.want ~= want then
+		none.want = want
+		none:SetShown(want and scroll:IsShown())
+	end
 	local quests, max = log and log.quests or 0, log and log.max
 	local c = max and quests > max and RED or GOLD
 	count:SetText(max and (quests .. "/" .. max) or tostring(quests))
@@ -574,6 +641,7 @@ Runtime.Step("ui", "map: quest log", function()
 	if panelShown ~= want then
 		panelShown = want
 		panel:SetShown(want)
+		if not want then search:ClearFocus() end -- (the keyboard back to the game)
 		Chrome.SetSide(want and WIDTH or 0)
 	end
 	if not want then return end
@@ -586,6 +654,7 @@ Runtime.Step("ui", "map: quest log", function()
 end, { shownOnly = frame, budgetMs = Runtime.FRAME_MS }) -- (the first layout makes every row's widgets: the frame's budget)
 -- Hidden while big comes back small (ui/BigMap.lua): the panel and its chevron go with it, not shown again with the window.
 frame:HookScript("OnHide", Runtime.Wrap("map: quest log hidden", function()
+	search:ClearFocus()
 	panel:Hide()
 	toggle:Hide()
 	panelShown, toggleShown = false, false

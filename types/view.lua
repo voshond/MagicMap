@@ -123,7 +123,7 @@ local SAFE_VIEW = {
 -- shows in the next Observation (the same frame for one carried out in Input).
 -- One that fails is reported (Runtime) and dropped, never retried.
 
----@alias MM.Command MM.CmdFollow|MM.CmdQuestLog|MM.CmdQuestWatch|MM.CmdQuestShare|MM.CmdQuestAbandon|MM.CmdQuestDetails|MM.CmdWaypoint|MM.CmdPing|MM.CmdWay|MM.CmdTracking|MM.CmdTooltip|MM.CmdSlash|MM.CmdLoad|MM.CmdRun|MM.CmdButton|MM.CmdButtons
+---@alias MM.Command MM.CmdFollow|MM.CmdQuestLog|MM.CmdQuestWatch|MM.CmdQuestShare|MM.CmdQuestLink|MM.CmdQuestAbandon|MM.CmdQuestDetails|MM.CmdWaypoint|MM.CmdPing|MM.CmdWay|MM.CmdTracking|MM.CmdTooltip|MM.CmdSlash|MM.CmdLoad|MM.CmdRun|MM.CmdButton|MM.CmdButtons
 
 ---Follow a quest: the game's super-tracked quest (and watched); false: follow none.
 ---@class MM.CmdFollow
@@ -144,6 +144,11 @@ local SAFE_VIEW = {
 ---Share a quest with your group (not idempotent: each shares once).
 ---@class MM.CmdQuestShare
 ---@field kind "questshare"
+---@field quest MM.QuestID
+
+---A quest's chat link into the open chat box, else the chat box opened holding it (not sent).
+---@class MM.CmdQuestLink
+---@field kind "questlink"
 ---@field quest MM.QuestID
 
 ---The client's Abandon Quest dialog for a quest (not idempotent: each asks once).

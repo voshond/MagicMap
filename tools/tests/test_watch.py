@@ -54,6 +54,8 @@ def test_watch(tmp_path, capsys):
     G.OverOurs = icon({"Type": "monster", "Id": 60, "Name": "Kobold Worker"}, a.col, a.row)
     alone = icon({"Type": "event", "Id": 62}, b.col + 40 / cam.zoom, b.row)
     sim.Run(1.5)
+    G.OursOver = ns.UI.Controls.zoomIn  # (the client's answer: a button of ours has the mouse, not the icon under it)
+    L.execute("function GetMouseFoci() return { OursOver } end")
     sim.MoveCursorTo(view, *at(a.col, a.row))
     sim.Run(1)
     assert odd() == [] and s.counts["rest: under something else"] == 1
