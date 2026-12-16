@@ -181,7 +181,7 @@ def test_chain_tab():
     L, sim, ns, G = chain_client()
     ql, qc = ns.UI.QuestLog, ns.UI.QuestChain
     # The tab alone: the followed quest's, else the log's first.
-    sim.Click(ql.tabs.segments[2])
+    sim.Click(ql.tabs.tabs[2])
     sim.Run(0.3)
     assert ql.page == "chain" and qc.diagram.IsShown(qc.diagram)
     ql.ShowChain(61)

@@ -30,7 +30,7 @@ local Command = ns.Game.Command
 local PartyQuest = UI.PartyQuest
 
 local MIN_MAP = 400 -- px of map it leaves at least: a narrower big window has no quest log
-local HEAD = 32 -- the pane's head: the tabs and the count
+local HEAD = 28 -- the pane's head, down to its rail's cell: the tabs and the count
 local BOTTOM = 0 -- the list's room above the pane's bottom (its border's line is the window's)
 local SEARCH_H = 36 -- the search box's band, under it (FramesUI's md control and a gap)
 local HEADER_H = 24
@@ -59,7 +59,7 @@ QuestLog.Font = Font
 
 local frame = Window.frame
 -- The quest log's pane in the window's layout (ui/Chrome.lua's split): shown with the quest log (Chrome.SetSide), its
--- width dragged on its rail. Its head holds the tabs and the count; the pages fill the rest.
+-- width dragged on its rail. Its head holds the tabs and the count, over FramesUI's rail; the pages fill the rest.
 local panel = Chrome.questPane
 panel:EnableMouse(true) -- (the map beside it takes no press through it)
 panel:Hide() -- (shown with the quest log: the step below)
@@ -72,18 +72,30 @@ do
 	local r, g, b = Kit:ColorRGBA("panel")
 	fill:SetColorTexture(r, g, b, 1)
 end
+-- The head's frame out to the lines around the pane (the split's rail on its left, the window's box on its right and
+-- top), where a box's lines would be: FramesUI's tabs draw their rail on it, teed into those lines.
 local head = CreateFrame("Frame", nil, panel)
-head:SetPoint("TOPLEFT")
-head:SetPoint("TOPRIGHT")
-head:SetHeight(HEAD)
+local function PlaceHead()
+	local lead, trail = Chrome.split:Edges()
+	head:ClearAllPoints()
+	head:SetPoint("TOPLEFT", panel, "TOPLEFT", -lead, lead)
+	head:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", trail, -trail)
+end
+PlaceHead()
 QuestLog.head = head
+
+-- Where the pages start under the pane's top: under the tabs' rail (its row: a border size), as a Panel's content.
+local function Top()
+	local size = Kit.Pieces.Metrics(panel, Kit.theme.border.size)
+	return HEAD + size - Chrome.split:Edges()
+end
 
 -- The pages' size, and who sizes by it (the list, the details, the diagram): the pane's width (Chrome.side) and the
 -- window's height inside the border, under the head. Set from the window's size and the pane's width (a scroll area
 -- sized by two anchors hears no change in every client).
 local fits, insets = {}, Chrome.border.insets
 local function PageSize()
-	return math.max(1, Chrome.side), math.max(1, frame:GetHeight() - insets[2] - insets[4] - HEAD)
+	return math.max(1, Chrome.side), math.max(1, frame:GetHeight() - insets[2] - insets[4] - Top())
 end
 function QuestLog.OnSize(fn)
 	fits[#fits + 1] = fn
@@ -100,19 +112,22 @@ end
 QuestLog.Fit = Fit
 Chrome.OnInsets(function(now)
 	insets = now
+	PlaceHead()
 	Fit()
 end)
 Chrome.OnSide(Fit)
 frame:HookScript("OnSizeChanged", Runtime.Wrap("map: quest log size", Fit))
 
-local count = Font(head:CreateFontString(nil, "OVERLAY"), "label")
-count:SetPoint("RIGHT", -PAD - 2, 0)
+local count = Font(panel:CreateFontString(nil, "OVERLAY"), "label")
 QuestLog.count = count
 
 -- The pages under the tabs: Quests (the list, or a quest's details in its place) and Chain.
 local content = CreateFrame("Frame", nil, panel)
-content:SetPoint("TOPLEFT", 0, -HEAD)
+content:SetPoint("TOPLEFT", 0, -Top())
 content:SetPoint("BOTTOMRIGHT")
+Chrome.OnInsets(function()
+	content:SetPoint("TOPLEFT", 0, -Top())
+end)
 local pages = {}
 QuestLog.pages = pages
 for _, name in ipairs({ "quests", "chain" }) do
@@ -193,14 +208,17 @@ function QuestLog.Page(name)
 	if name ~= "quests" then search.edit:ClearFocus() end
 end
 
--- The tabs: FramesUI's segment control in the head (a Panel's Tabs need a panel of their own: the pane is the window's).
-QuestLog.tabs = Kit:SegmentButton(head, {
-	options = { { value = "quests", label = "Quests" }, { value = "chain", label = "Chain" } },
+-- The tabs: FramesUI's tab bar on the head (its own rail: the pane is the window's split's, no Panel of its own), the
+-- chosen one open into its page; the count at the head's right, on the tabs' line.
+QuestLog.tabs = Kit:Tabs(head, {
+	header = HEAD,
+	tabs = { { value = "quests", label = "Quests" }, { value = "chain", label = "Chain" } },
 	value = "quests",
+	left = PAD,
 	size = "sm",
 	onChange = Runtime.Wrap("map: quest log tab", function(_, value) QuestLog.Page(value) end),
 })
-QuestLog.tabs:SetPoint("LEFT", head, "LEFT", PAD, 0)
+count:SetPoint("RIGHT", panel, "TOPRIGHT", -PAD - 2, -(HEAD - Chrome.split:Edges()) / 2)
 
 -- The map grown with the log out (a big window too narrow for it: false, the client's log instead).
 local function Out(id)

@@ -303,8 +303,8 @@ def test_questlog_search():
     sim.Run(1.5)
     big(sim)
     assert box.IsVisible(box) and not box.IsAutoFocus(box) and not box.HasFocus(box)
-    # Under the head (the tabs and the count), the list under it.
-    header = ql.head
+    # Under the tabs (their rail), the list under it.
+    header = ql.tabs.GetFrame(ql.tabs)
     lst = ql.list.frame
     assert box.GetTop(box) <= header.GetBottom(header) and lst.GetTop(lst) <= box.GetBottom(box)
     # Its name's text, any case: those quests under their zones.
