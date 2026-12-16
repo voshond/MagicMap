@@ -8,6 +8,8 @@ questabandon Commands) on the simulated client, as Forever's world map lists you
     leave it; a header and its quests in their difficulty's colour, their lines under them, the count; the box tracks
     and untracks; a header folds (kept in UI.saved) and unfolds; turned off in Settings, or a window too narrow, it's
     gone and the map whole again; hidden with the window.
+  test_questlog_zone_order: each header's level range at its right (its zone map's, else its quests'), in its colour;
+    the zone you're in first, then the lowest range first.
   test_questlog_clicks: a click follows the quest (Blizzard's super-tracked quest), flies to its pin, else to its
     zone whole on its own map, and opens its details (test_questdetails.py); the right-click menu opens the details,
     tracks, follows, shares and asks to abandon.
@@ -228,6 +230,24 @@ def test_questlog_clicks():
     assert sim.pushed == L.globals().C_QuestLog.GetLogIndexForQuestID(52)
     pick("Abandon")
     assert sim.abandonAsked == 52
+    assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
+
+
+def test_questlog_zone_order():
+    L, sim, ns, G = client([CANDLES, FRONTIER, LOVERS], before="local Sim = ...; Sim.mapLevels[1429] = { 7, 12 }")
+    L.execute("""local Sim = ...; Sim.quests[52].header = 'Westfall'; Sim.quests[60].header = 'Elwynn Forest'
+        Sim.quests[106].header = 'Mage'""", sim)
+    sim.FireEvent("QUEST_LOG_UPDATE")
+    sim.Run(1.5)
+    big(sim)
+    assert [r.title for r in seq(ns.Game.obs.questlog) if r.header] == ["Westfall", "Elwynn Forest", "Mage"]
+    # You're in Elwynn (7-12): first, though Mage's quest (6) is lower; then Mage, then Westfall (9-18).
+    assert [r[1] for r in rows(ns)] == ["Elwynn Forest", "[7] Kobold Candles", "Mage", "[6] Young Lovers",
+                                        "Westfall", "[11] Protect the Frontier"]
+    ranges = {h: row(ns, h).range for h in ("Elwynn Forest", "Mage", "Westfall")}
+    assert {h: fs.GetText(fs) for h, fs in ranges.items()} == {"Elwynn Forest": "7-12", "Mage": "6", "Westfall": "9-18"}
+    westfall = ranges["Westfall"]
+    assert tuple(westfall.GetTextColor(westfall))[:3] == tuple(ns.Model.ZoneColor(9, 18).values())
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
 
 
