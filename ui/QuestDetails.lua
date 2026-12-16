@@ -64,7 +64,7 @@ QuestDetails.band = band
 
 local view = Kit:ScrollArea(details, { width = WIDTH, height = 200 })
 view:SetPoint("TOPLEFT", details, "TOPLEFT", 0, -BAND)
-view:SetPoint("BOTTOMRIGHT", details, "BOTTOMRIGHT", 0, BAR)
+QuestLog.OnHeight(function(h) view:SetSize(WIDTH, math.max(1, h - BAND - BAR)) end)
 local body = view:GetContent()
 QuestDetails.scroll, QuestDetails.body = view, body
 
@@ -105,6 +105,7 @@ local function Text(str, style, c, x)
 		fs = body:CreateFontString(nil, "ARTWORK")
 		fs:SetJustifyH("LEFT")
 		fs:SetJustifyV("TOP")
+		fs:SetWordWrap(true)
 		texts[textN] = fs
 	end
 	x = x or PAD

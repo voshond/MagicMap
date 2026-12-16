@@ -37,7 +37,10 @@ for _, state in ipairs(STATE_ORDER) do
 	legendParts[#legendParts + 1] = QuestDetails.STATE_MARK[state] .. STATE_WORDS[state]
 end
 local legend = Font(page:CreateFontString(nil, "OVERLAY"), "small")
+legend:SetJustifyH("LEFT")
+legend:SetWordWrap(false)
 legend:SetPoint("BOTTOMLEFT", PAD, 6)
+legend:SetPoint("BOTTOMRIGHT", -PAD, 6)
 legend:SetText(table.concat(legendParts, "   "))
 QuestChain.legend = legend
 
@@ -180,7 +183,7 @@ end)
 local diagram = Kit:Diagram(page, { width = WIDTH, height = 200, minZoom = 0.4, maxZoom = 1.5,
 	onNodeClick = NodeClicked, onNodeEnter = NodeEntered, onNodeLeave = NodeLeft })
 diagram:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -CAPTION)
-diagram:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, LEGEND)
+QuestLog.OnHeight(function(h) diagram:SetSize(WIDTH, math.max(1, h - CAPTION - LEGEND)) end)
 QuestChain.diagram = diagram
 
 -- The quest the tab shows: asked for, else the details', the followed one, the log's first.

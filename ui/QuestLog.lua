@@ -33,6 +33,7 @@ local WIDTH = 300
 local MIN_MAP = 400 -- px of map it leaves at least: a narrower big window has no quest log
 local LEVEL = 500 -- over the frame's: under the border's (ui/Chrome.lua's 505), over the map's
 local HEAD = 32 -- the panel's header: the tabs and the count
+local BOTTOM = 10 -- the list's room above the panel's bottom border
 local SEARCH_H = 36 -- the search box's band, under it (FramesUI's md control and a gap)
 local HEADER_H, TITLE_H, LINE_H = 24, 18, 14
 local PAD = 8
@@ -47,6 +48,7 @@ local XP_COLOR = { 0.6, 0.6, 1 }
 local LINE_GREY = 0.8
 local CHAIN = "|cffa59f8b" -- a quest's step in its chain, after its name ("2/5": model/Chain.lua)
 local ACTIVE, TURN_IN = "Quest-In-Progress-Icon-yellow", "questturnin" -- the client's quest icons, where it has them
+local BOX, TICK = "checkbox-minimal", "checkmark-minimal" -- the tracking box
 
 local QuestLog = { on = true, WIDTH = WIDTH, PAD = PAD }
 UI.QuestLog = QuestLog
@@ -64,18 +66,36 @@ end
 QuestLog.Font = Font
 
 local frame = Window.frame
-local box = Kit:Panel(frame, { header = HEAD, padding = 0, shine = false })
-local panel = box:GetFrame()
+-- The panel's host, at its level before FramesUI builds in it: a frame's children start one level over it, and raising
+-- it after would leave them under its fill and the map.
+local panel = CreateFrame("Frame", nil, frame)
 panel:SetFrameLevel(frame:GetFrameLevel() + LEVEL)
 panel:SetWidth(WIDTH)
+local box = Kit:Panel(panel, { header = HEAD, padding = 0, shine = false })
+box:SetAllPoints(panel)
 panel:EnableMouse(true) -- (the map under it takes no press)
 panel:Hide()
 QuestLog.box, QuestLog.panel = box, panel
-Chrome.OnInsets(function(insets)
+-- The pages' height, and who sizes by it (the list, the details, the diagram): the window's height inside the border,
+-- under the tabs. Set from the window's size (a scroll area sized by two anchors hears no change in every client).
+local fits, insets = {}, Chrome.border.insets
+local function PageHeight() return frame:GetHeight() - insets[2] - insets[4] - HEAD end
+function QuestLog.OnHeight(fn)
+	fits[#fits + 1] = fn
+	fn(PageHeight())
+end
+local function Fit()
+	local h = PageHeight()
+	for _, fn in ipairs(fits) do fn(h) end
+end
+Chrome.OnInsets(function(now)
+	insets = now
 	panel:ClearAllPoints()
-	panel:SetPoint("TOPRIGHT", -insets[3], -insets[2])
-	panel:SetPoint("BOTTOMRIGHT", -insets[3], insets[4])
+	panel:SetPoint("TOPRIGHT", -now[3], -now[2])
+	panel:SetPoint("BOTTOMRIGHT", -now[3], now[4])
+	Fit()
 end)
+frame:HookScript("OnSizeChanged", Runtime.Wrap("map: quest log size", Fit))
 
 local count = Font(box:GetHeader():CreateFontString(nil, "OVERLAY"), "label")
 count:SetPoint("RIGHT", -PAD - 2, 0)
@@ -317,31 +337,23 @@ local function QuestRow(row)
 	row.text = Font(row:CreateFontString(nil, "ARTWORK"), "body")
 	row.text:SetJustifyH("LEFT")
 	row.text:SetWordWrap(false)
+	row.text:SetPoint("TOPLEFT", TEXT_X, -2)
+	row.text:SetPoint("TOPRIGHT", -PAD - CHECK - 4, -2)
+	row.memberN = 0 -- (its name placed for no party icons: Members moves it)
 	-- (the box and the reward icons are plain textures, not FramesUI's bordered widgets: a row of each costs the
 	-- first layout a frame's budget when the log fills the list)
 	local check = CreateFrame("Button", nil, row)
 	check:SetSize(CHECK_BOX, CHECK_BOX)
 	check:SetPoint("TOPRIGHT", -PAD, -2)
-	local edge = check:CreateTexture(nil, "BORDER")
-	edge:SetAllPoints()
-	edge:SetColorTexture(Kit:ColorRGBA("border"))
-	local fill = check:CreateTexture(nil, "ARTWORK")
-	fill:SetPoint("TOPLEFT", 1, -1)
-	fill:SetPoint("BOTTOMRIGHT", -1, 1)
-	fill:SetColorTexture(0.05, 0.05, 0.06, 1)
+	check:SetNormalAtlas(BOX) -- (the client's minimal box and tick, as FramesUI's Checkbox draws them)
 	check.mark = check:CreateTexture(nil, "OVERLAY")
 	check.mark:SetAllPoints()
-	Kit.Pieces.SetIcon(check.mark, "check")
-	check.mark:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
+	check.mark:SetAtlas(TICK)
 	check:SetScript("OnClick", Runtime.Wrap("map: quest log track", function()
 		if row.data then Watch(row.data) end
 	end))
 	row.check = check
 	row.lines, row.rewards, row.members = {}, {}, {}
-	row.xp = Font(row:CreateFontString(nil, "ARTWORK"), "small")
-	row.xp:SetTextColor(XP_COLOR[1], XP_COLOR[2], XP_COLOR[3])
-	row.money = Font(row:CreateFontString(nil, "ARTWORK"), "small")
-	row.money:SetTextColor(WHITE[1], WHITE[2], WHITE[3])
 	QuestLog.rows[#QuestLog.rows + 1] = row
 end
 
@@ -390,6 +402,15 @@ local function Fact(fs, str, x, mid)
 	return x + fs:GetStringWidth() + 8
 end
 
+-- A row's experience and money texts, made the first time it shows a quest with rewards.
+local function Facts(row)
+	if row.xp then return end
+	row.xp = Font(row:CreateFontString(nil, "ARTWORK"), "small")
+	row.xp:SetTextColor(XP_COLOR[1], XP_COLOR[2], XP_COLOR[3])
+	row.money = Font(row:CreateFontString(nil, "ARTWORK"), "small")
+	row.money:SetTextColor(WHITE[1], WHITE[2], WHITE[3])
+end
+
 local function HasRewards(w)
 	return w and (#w.choices > 0 or #w.items > 0 or w.money > 0 or w.xp > 0)
 end
@@ -397,6 +418,7 @@ end
 -- Quest r's rewards in a line at y under its name: the choices' and items' icons, its experience, its money; how
 -- many icons it used.
 local function Rewards(row, r, y)
+	Facts(row)
 	local w, n, x = r.rewards, 0, LINE_X
 	for _, list in ipairs({ { w.choices, "choice" }, { w.items, "reward" } }) do
 		for _, item in ipairs(list[1]) do
@@ -439,10 +461,14 @@ local function Members(row, r)
 		end
 	end
 	for k = n + 1, #row.members do row.members[k]:Hide() end
+	if row.memberN == n then return end -- (its name placed for so many already)
+	row.memberN = n
 	row.text:ClearAllPoints()
 	row.text:SetPoint("TOPLEFT", TEXT_X, -2)
 	row.text:SetPoint("TOPRIGHT", -PAD - CHECK - 4 - n * (MEMBER + MEMBER_GAP), -2)
 end
+
+local partyLater = false -- a new log's rows bind without their party's icons, painted the frame after (Paint)
 
 -- Quest r's row height: its name, a line each objective, its rewards' line.
 local function QuestHeight(r)
@@ -458,7 +484,10 @@ local function BindQuest(row, item)
 	local step, total = Model.ChainStep(r.id)
 	if step then name = name .. "  " .. CHAIN .. step .. "/" .. total .. "|r" end
 	local atlas = r.complete and TURN_IN or ACTIVE
-	if Has(atlas) then row.icon:SetAtlas(atlas) end
+	if row.atlas ~= atlas then
+		row.atlas = atlas
+		if Has(atlas) then row.icon:SetAtlas(atlas) end
+	end
 	row.icon:SetShown(not r.failed and Has(atlas))
 	row.text:SetText(name)
 	row.text:SetTextColor(c[1], c[2], c[3])
@@ -473,12 +502,24 @@ local function BindQuest(row, item)
 	local used = 0
 	if HasRewards(r.rewards) then
 		used = Rewards(row, r, TITLE_H + #r.objectives * LINE_H + 3)
-	else
+	elseif row.xp then
 		row.xp:Hide()
 		row.money:Hide()
 	end
 	for k = used + 1, #row.rewards do row.rewards[k]:Hide() end
-	Members(row, r)
+	row.party = nil
+	if not partyLater then Members(row, r) end
+end
+
+-- The party's icons on the rows in view whose party isn't painted: the frame after a new log's rows (Layout).
+local function Paint()
+	partyLater = false
+	for _, row in ipairs(QuestLog.rows) do
+		if row.item and row:IsShown() and row.party == nil then
+			row.party = true
+			Members(row, row.data)
+		end
+	end
 end
 
 QuestLog.rows = {} -- every quest row the list made (QuestRow)
@@ -500,8 +541,8 @@ local list = Kit:VirtualList(pages.quests, {
 	onLeave = Runtime.Wrap("map: quest log left", function(_, item, row) Left(item, row) end),
 })
 list:SetPoint("TOPLEFT", pages.quests, "TOPLEFT", 0, -SEARCH_H)
-list:SetPoint("BOTTOMRIGHT", pages.quests, "BOTTOMRIGHT", 0, 4)
 QuestLog.list = list
+QuestLog.OnHeight(function(h) list:SetSize(WIDTH, math.max(1, h - SEARCH_H - BOTTOM)) end)
 
 -- The list (the search box and the rows) shown, or put away while a quest's details take its place (its scroll kept).
 function QuestLog.SetListShown(on)
@@ -560,6 +601,7 @@ function Layout()
 	local log = Model.questlog
 	laidRev, laidParty, laidChain = log and log.rev, PartyQuest.Rev(), Model.chainRev
 	local shown = Shown(log)
+	partyLater = true -- (a whole new log fills the frame's budget alone)
 	list:SetItems(shown)
 	local followed
 	for _, item in ipairs(shown) do
@@ -626,11 +668,14 @@ Runtime.Step("ui", "map: quest log", function()
 		panel:SetShown(want)
 		if not want then search.edit:ClearFocus() end -- (the keyboard back to the game)
 		Chrome.SetSide(want and WIDTH or 0)
+		if want then return end -- (the map narrowed this frame: the list's first rows on the next one)
 	end
 	if not want then return end
 	local log = Model.questlog
 	if (log and log.rev) ~= laidRev then
 		Layout()
+	elseif partyLater then
+		Paint()
 	elseif PartyQuest.Rev() ~= laidParty or Model.chainRev ~= laidChain then
 		laidParty, laidChain = PartyQuest.Rev(), Model.chainRev
 		list:Rebind()
