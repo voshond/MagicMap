@@ -12,7 +12,7 @@ on the simulated client:
 """
 from test_addon import errors
 from test_questdetails import open_candles, shown_texts
-from test_questlog import big, row, seq
+from test_questlog import big, box, row, seq
 from test_quests import CANDLES, FRONTIER, LOVERS, client
 
 PARTY = {
@@ -81,8 +81,19 @@ def test_party_observation():
 
 def test_party_list():
     L, sim, ns, G = setup()
+    L.execute("""local Sim = ...
+        Sim.quests[60].objectives[2] = { text = "Find the mine", type = "event", finished = false }""", sim)
     big(sim)
     r = row(ns, "[7] Kobold Candles")
+    assert r.GetHeight(r) == 4 + 22 + 2 * 17 + 22 + 4
+    check = box(r)
+    assert abs(check.GetTop(check) + check.GetBottom(check) - r.GetTop(r) - r.GetBottom(r)) < 1e-6
+    for k in (1, 2):
+        line = r.lines[k]
+        assert [line.GetPoint(line, i)[4] for i in (1, 2)] == [-(4 + 22 + (k - 0.5) * 17)] * 2
+    for member in seq(r.members):
+        icon = member.GetFrame(member)
+        assert abs(icon.GetBottom(icon) - r.GetBottom(r) - 7) < 1e-6
     icons = [t.texture for t in seq(r.members) if t.IsShown(t)]  # (FramesUI's chamfered icons, at the row's foot)
     S = sim.state
     # Right to left from the row's edge: Brannock (accepted, nearest the edge), Thorn (missing), Elandra (ineligible).

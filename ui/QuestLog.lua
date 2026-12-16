@@ -342,7 +342,7 @@ local function RewardLeft() Command({ kind = "tooltip", owner = false }) end
 --     their words; done, the log's completion line ("Ready to turn in"), in green
 --   * its foot: its rewards (chamfered icons: what you choose from, then what you get; hovered, the item's tooltip),
 --     the experience and the money; at its right, the party's class icons (chamfered; ui/PartyQuest.lua)
---   * under it, ROW_GAP to the next row
+--   * half the gap on each side of the block
 local COL = 30 -- the box's column
 local X0 = COL + 2 -- where every part starts
 local TOP_H, OBJ_H, FOOT_H = 22, 17, 22 -- the title's line, an objective's, the foot's
@@ -350,7 +350,9 @@ local BAR_W, BAR_GAP, SEGMENTS = 72, 6, 12
 local REWARD_ICON, MEMBER_ICON = 18, 16
 local DONE_GREEN = { 0.25, 0.75, 0.25 }
 local DONE_TICK = 16 -- the tick in the level pill's place
-local ROW_GAP = 8 -- under a quest's row, to the next
+local ROW_GAP = 8
+local INSET = ROW_GAP / 2 -- /: never 0 (split between adjacent rows)
+local TITLE_Y = -INSET - TOP_H / 2 -- /: never 0 (title centre)
 
 local function HasRewards(w)
 	return w and (#w.choices > 0 or #w.items > 0 or w.money > 0 or w.xp > 0)
@@ -374,10 +376,10 @@ end
 -- Objective o counted: two or more to do, a bar for it.
 local function Counted(o) return o.need and o.need > 1 and o.type ~= "progressbar" end
 
--- Quest r's row height: its title, a line each objective, its foot (rewards or party) if it has one, the gap under it.
+-- Quest r's row height: its title, a line each objective, its foot (rewards or party) if it has one, plus the gap.
 local function QuestHeight(r)
 	local foot = HasRewards(r.rewards) or PartyCount(r.id) > 0
-	return TOP_H + #r.objectives * OBJ_H + (foot and FOOT_H or 4) + ROW_GAP
+	return TOP_H + #r.objectives * OBJ_H + (foot and FOOT_H or 0) + ROW_GAP
 end
 
 local function QuestRow(row)
@@ -385,17 +387,17 @@ local function QuestRow(row)
 		onChange = Runtime.Wrap("map: quest log track", function()
 			if row.data then Watch(row.data) end
 		end) })
-	row.check:SetPoint("LEFT", row, "LEFT", (COL - CHECK_BOX) / 2 + 2, ROW_GAP / 2) -- (centred above the gap)
+	row.check:SetPoint("LEFT", row, "LEFT", (COL - CHECK_BOX) / 2 + 2, 0) -- /: never 0 (centre in the checkbox column)
 	row.level = Kit:Badge(row, { text = "" })
-	row.level:SetPoint("TOPLEFT", row, "TOPLEFT", X0, -4)
+	row.level:SetPoint("LEFT", row, "TOPLEFT", X0, TITLE_Y)
 	row.done = row:CreateTexture(nil, "ARTWORK")
 	row.done:SetSize(DONE_TICK, DONE_TICK)
-	row.done:SetPoint("LEFT", row, "TOPLEFT", X0, -TOP_H / 2)
+	row.done:SetPoint("LEFT", row, "TOPLEFT", X0, TITLE_Y)
 	Kit.Pieces.SetIcon(row.done, "check")
 	row.done:SetVertexColor(DONE_GREEN[1], DONE_GREEN[2], DONE_GREEN[3])
 	row.done:Hide()
 	row.chain = Kit:Badge(row, { text = "" })
-	row.chain:SetPoint("TOPRIGHT", row, "TOPRIGHT", -PAD, -4)
+	row.chain:SetPoint("RIGHT", row, "TOPRIGHT", -PAD, TITLE_Y)
 	row.text = Font(row:CreateFontString(nil, "ARTWORK"), "body")
 	row.text:SetJustifyH("LEFT")
 	row.text:SetWordWrap(false)
@@ -404,13 +406,13 @@ local function QuestRow(row)
 end
 
 -- Objective line k: its words (made once) and its bar (made as first needed).
-local function Line(row, k)
+local function Line(row, k, mid)
 	local fs = row.lines[k]
 	if not fs then
 		fs = Font(row:CreateFontString(nil, "ARTWORK"), "small")
 		fs:SetJustifyH("LEFT")
 		fs:SetWordWrap(false)
-		fs:SetPoint("RIGHT", row, "RIGHT", -PAD, 0)
+		fs:SetPoint("RIGHT", row, "TOPRIGHT", -PAD, mid)
 		row.lines[k] = fs
 	end
 	fs:Show()
@@ -427,8 +429,8 @@ end
 
 -- Objective o on line k at y: its words in green (done), a bar and its words (counted), or its words.
 local function Objective(row, o, k, y, complete)
-	local fs = Line(row, k)
-	local mid = -y - OBJ_H / 2
+	local mid = -y - OBJ_H / 2 -- /: never 0 (objective centre)
+	local fs = Line(row, k, mid)
 	local x = X0
 	local bar = row.bars[k]
 	if complete then fs:SetTextColor(DONE_GREEN[1], DONE_GREEN[2], DONE_GREEN[3]) end
@@ -559,17 +561,22 @@ local function BindQuest(row, item)
 	row.chain:SetShown(step ~= nil)
 	if step then row.chain:SetText(step .. "/" .. total) end
 	row.text:ClearAllPoints()
-	if done then
-		row.text:SetPoint("LEFT", row.done, "RIGHT", 5, 0)
+	local marker = done and row.done or pill and row.level:GetFrame()
+	if marker then
+		row.text:SetPoint("LEFT", marker, "RIGHT", 5, 0)
 	else
-		row.text:SetPoint("LEFT", pill and row.level:GetFrame() or row, pill and "RIGHT" or "LEFT", pill and 5 or X0, 0)
+		row.text:SetPoint("LEFT", row, "TOPLEFT", X0, TITLE_Y)
 	end
-	row.text:SetPoint("RIGHT", step and row.chain:GetFrame() or row, step and "LEFT" or "RIGHT", step and -6 or -PAD, 0)
+	if step then
+		row.text:SetPoint("RIGHT", row.chain:GetFrame(), "LEFT", -6, 0)
+	else
+		row.text:SetPoint("RIGHT", row, "TOPRIGHT", -PAD, TITLE_Y)
+	end
 	row.text:SetText(r.failed and (r.title .. " (Failed)") or r.title)
 	row.text:SetTextColor(c[1], c[2], c[3])
 	row.check:SetChecked(r.watched, true)
 	-- The objectives.
-	local y = TOP_H
+	local y = INSET + TOP_H
 	for k, o in ipairs(r.objectives) do
 		Objective(row, o, k, y, r.complete)
 		y = y + OBJ_H
