@@ -144,18 +144,18 @@ def test_questlog_panel():
     # Each row as tall as it's set, its lines under its name (a RIGHT anchor would size it from the list's middle).
     for r in shown_rows(ns):
         assert abs(sim.Rect(r)[3] - sim.state[r].height) < 1e-6, r.text.GetText(r.text)
-    # (the A3 row: its title 22, an objective 17, no foot without rewards or a party: 4; the gap to the next: 8)
-    assert sim.state[candles].height == 22 + 17 + 4 + 8 and sim.state[row(ns, "Elwynn Forest")].height == 24
+    # (the A3 row: its title 22, an objective 17, no foot without rewards or a party; the gap to the next: 8)
+    assert sim.state[candles].height == 22 + 17 + 8 and sim.state[row(ns, "Elwynn Forest")].height == 24
     # Its parts left aligned: the level's pill, a counted objective's bar; the bar's words after it, under the title.
     lvl, bar = candles.level.GetFrame(candles.level), candles.bars[1].GetFrame(candles.bars[1])
     obj = next(fs for fs in candles.lines.values() if fs.IsShown(fs))
     at = next(obj.GetPoint(obj, i) for i in range(1, obj.GetNumPoints(obj) + 1) if obj.GetPoint(obj, i)[0] == "LEFT")
     assert abs(lvl.GetLeft(lvl) - bar.GetLeft(bar)) < 1e-6 and at[3] > bar.GetRight(bar) - candles.GetLeft(candles)
     assert bar.GetTop(bar) <= lvl.GetBottom(lvl) and candles.bars[1].GetValue(candles.bars[1]) == (3, 8)
-    # The box centred top to bottom in its column (above the gap under the row), left of everything.
+    # The box centred top to bottom in its column, left of everything.
     b = box(candles)
     mid = lambda f: f.GetBottom(f) + f.GetHeight(f) / 2  # noqa: E731
-    assert abs(mid(b) - (mid(candles) + 4)) < 1 and b.GetRight(b) < lvl.GetLeft(lvl)
+    assert abs(mid(b) - mid(candles)) < 1 and b.GetRight(b) < lvl.GetLeft(lvl)
 
     # The box: out of Blizzard's tracker (a quest taken is in it), and in again.
     assert ticked(candles)
