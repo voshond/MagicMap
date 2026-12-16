@@ -646,7 +646,9 @@ end
 -- The list's items: one a model row, the same table while Model keeps the row (the list binds only what changed)
 ---------------------------------------------------------------------------
 
-local items = setmetatable({}, { __mode = "k" }) -- Model.questlog's row -> its list item
+-- Weak both ways: an item holds its row (item.data), and Lua 5.1 keeps a weak key its own value refers to, so weak keys
+-- alone kept every row the log ever had (the soak's growth). An item lives while the list holds it.
+local items = setmetatable({}, { __mode = "kv" }) -- Model.questlog's row -> its list item
 
 local function ItemOf(r)
 	local item = items[r]
