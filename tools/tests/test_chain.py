@@ -9,7 +9,9 @@ and what the quest log shows of them:
     opens for an orc warrior (OneMoreQuest's diagram).
   test_gen_chains: the generator's follow-ups and back-to-back steps.
   test_chain_in_quest_log: the list shows a quest's step after its name; its details list the chain's steps marked
-    done, in your log, to pick up or not yet, and what it unlocks; a quest handed in updates them.
+    done, in your log, to pick up or not yet, and what it unlocks; a quest handed in updates them; a step clicked
+    opens the Chain tab around it.
+  test_chain_tab: the Chain tab's diagram (ui/QuestChain.lua): its boxes, links, caption and legend; a box clicked.
 """
 import os
 import sys
@@ -120,38 +122,95 @@ def test_gen_chains():
     assert follow == {1: [2], 2: [3, 4]} and instant == {1: 2}
 
 
-def test_chain_in_quest_log():
-    before = """local Sim, ns = ...
-    local quests = { [60] = { name = "Kobold Candles", level = 7, nextQuest = 61, objectives = { { kind = "item", id = 772 } },
-            finishedBy = { npcs = { 9301 }, objects = {} } },
-        [61] = { name = "Shipment to Stormwind", level = 7, preQuestSingle = { 60 } },
-        [62] = { name = "Candle Run", level = 9, requiredLevel = 30, preQuestSingle = { 61 } },
-        [63] = { name = "Candle Market", level = 8, preQuestSingle = { 61 } } }
-    ns.Atlas.Data.QuestChains = { follow = { [60] = { 61 }, [61] = { 62, 63 } }, instant = {} }
-    local data = Data
-    function Data()
-        data()
-        local quest = ns.Atlas.Quest
-        ns.Atlas.Quest = function(id) return quests[id] or quest(id) end
-    end"""
-    L, sim, ns, G = client([CANDLES, FRONTIER, LOVERS], before=before)
+CHAIN_STUB = """local Sim, ns = ...
+local quests = { [60] = { name = "Kobold Candles", level = 7, nextQuest = 61, objectives = { { kind = "item", id = 772 } },
+        finishedBy = { npcs = { 9301 }, objects = {} } },
+    [61] = { name = "Shipment to Stormwind", level = 7, preQuestSingle = { 60 } },
+    [62] = { name = "Candle Run", level = 9, requiredLevel = 30, preQuestSingle = { 61 } },
+    [63] = { name = "Candle Market", level = 8, preQuestSingle = { 61 } } }
+ns.Atlas.Data.QuestChains = { follow = { [60] = { 61 }, [61] = { 62, 63 } }, instant = {} }
+local data = Data
+function Data()
+    data()
+    local quest = ns.Atlas.Quest
+    ns.Atlas.Quest = function(id) return quests[id] or quest(id) end
+end"""
+
+
+def chain_client():
+    L, sim, ns, G = client([CANDLES, FRONTIER, LOVERS], before=CHAIN_STUB)
     L.execute(DETAILS, sim)
     sim.FireEvent("QUEST_LOG_UPDATE")
     sim.Run(1.5)
     big(sim)
+    return L, sim, ns, G
+
+
+def steps(ns):
+    """The details' chain lines, top down: (text, button)."""
+    bs = [b for b in ns.UI.QuestDetails.steps.values() if b.IsShown(b)]
+    return [(b.text.GetText(b.text), b) for b in sorted(bs, key=lambda b: -b.GetTop(b))]
+
+
+def test_chain_in_quest_log():
+    L, sim, ns, G = chain_client()
     candles = row(ns, "[7] Kobold Candles  |cffa59f8b1/2|r")
     sim.Click(candles)
     sim.Run(0.3)
-    texts = shown_texts(ns)
-    at = texts.index("Quest Chain (1 of 2)")
-    assert texts[at + 1].endswith("[7] Kobold Candles") and "ActiveQuestIcon" in texts[at + 1]
-    assert texts[at + 2].endswith("[7] Shipment to Stormwind") and "AvailableQuestIcon:12|t" not in texts[at + 2]
-    assert "Unlocks" not in texts  # 61 opens them, not 60
+    assert "Quest Chain (1 of 2)" in shown_texts(ns) and "Unlocks" not in shown_texts(ns)  # 61 opens them, not 60
+    lines = [t for t, _ in steps(ns)]
+    assert lines[0].endswith("[7] Kobold Candles") and "ActiveQuestIcon" in lines[0]
+    assert lines[1].endswith("[7] Shipment to Stormwind") and ":110:110:110|t" in lines[1]  # (not yet: greyed)
     # Handed in elsewhere: Shipment counts as done (the chain's steps say so), on the next read.
     L.execute("local Sim = ...; Sim.done = { 61 }", sim)
     sim.FireEvent("QUEST_TURNED_IN", 61)
     sim.Run(0.3)
-    texts = shown_texts(ns)
-    assert texts[texts.index("Quest Chain (1 of 2)") + 2].startswith("|TInterface\\RaidFrame\\ReadyCheck-Ready")
+    assert steps(ns)[1][0].startswith("|TInterface\\RaidFrame\\ReadyCheck-Ready")
+    # A step not in your log, clicked: the Chain tab around it.
+    sim.Click(steps(ns)[1][1])
+    sim.Run(0.3)
+    assert ns.UI.QuestLog.page == "chain"
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
 
+
+def test_chain_tab():
+    """The Chain tab: the quest asked for among the quests around it, what it needs above, what it opens below, joined
+    by links; the count over it, the marks' meanings under it; a box clicked: in your log, its details; else the
+    diagram around it."""
+    L, sim, ns, G = chain_client()
+    ql, qc = ns.UI.QuestLog, ns.UI.QuestChain
+    # The tab alone: the followed quest's, else the log's first.
+    sim.Click(ql.tabs.tabs[2])
+    sim.Run(0.3)
+    assert ql.page == "chain" and qc.diagram.IsShown(qc.diagram)
+    ql.ShowChain(61)
+    sim.Run(0.3)
+    g = qc.diagram.GetGraph(qc.diagram)
+    nodes = {n.quest.name: n for n in g.nodes.values()}
+    assert set(nodes) == {"Kobold Candles", "Shipment to Stormwind", "Candle Market", "Candle Run"}
+    assert nodes["Kobold Candles"].y < nodes["Shipment to Stormwind"].y < nodes["Candle Run"].y  # before above, after below
+    assert nodes["Candle Market"].y == nodes["Candle Run"].y and nodes["Shipment to Stormwind"].quest.this
+    ids = {n.id: n.quest.name for n in g.nodes.values()}
+    assert sorted((ids[k["from"]], ids[k.to]) for k in g.links.values()) == [
+        ("Kobold Candles", "Shipment to Stormwind"), ("Shipment to Stormwind", "Candle Market"),
+        ("Shipment to Stormwind", "Candle Run")]
+    caption = qc.caption.GetText(qc.caption)
+    assert caption.startswith("Shipment to Stormwind") and caption.endswith("1 before, 2 after")
+    assert "Not yet" in qc.legend.GetText(qc.legend)
+    # A box drawn as its quest: its mark, level and name; the quest itself in gold.
+    f = qc.diagram.GetNodeFrame(qc.diagram, nodes["Candle Run"].id)
+    assert f.text.GetText(f.text).endswith("[9] Candle Run") and ":110:110:110|t" in f.text.GetText(f.text)
+    # Clicked: one not in your log, the diagram around it; one in your log, its details.
+    sim.FireScript(f, "OnClick", "LeftButton", False)
+    sim.Run(0.3)
+    g = qc.diagram.GetGraph(qc.diagram)
+    assert next(n for n in g.nodes.values() if n.quest.this).quest.name == "Candle Run"
+    ql.ShowChain(61)
+    sim.Run(0.3)
+    g = qc.diagram.GetGraph(qc.diagram)
+    candles = next(n for n in g.nodes.values() if n.quest.name == "Kobold Candles")
+    f = qc.diagram.GetNodeFrame(qc.diagram, candles.id)
+    sim.FireScript(f, "OnClick", "LeftButton", False)
+    sim.Run(0.5)
+    assert ql.page == "quests" and ns.UI.QuestDetails.Opened() == 60
+    assert not errors(sim, ns), "\n\n".join(errors(sim, ns))

@@ -155,6 +155,14 @@ def scenarios(L, sim, ns):
         sim.Click(UI.QuestDetails.back)
         sim.Run(0.3)
 
+    def chain():
+        UI.QuestLog.ShowChain(60)
+        sim.Run(0.5)
+
+    def quests_tab():
+        UI.QuestLog.Page("quests")
+        sim.Run(0.2)
+
     def pin():
         sim.Click(UI.MapPin.button)
         sim.Run(0.2)
@@ -167,8 +175,7 @@ def scenarios(L, sim, ns):
     def fold():
         UI.Feel.Set("questlog.sidebar", True)
         sim.Run(0.2)
-        header = next(r for r in UI.QuestLog.rows.values() if r.IsShown(r) and r.text.GetText(r.text) == "Elwynn Forest")
-        sim.Click(header)
+        sim.Click(row(ns, "Elwynn Forest"))
 
     def off():
         UI.Feel.Set("questlog.sidebar", False)
@@ -183,7 +190,8 @@ def scenarios(L, sim, ns):
         ("big map: quest details, Map Pin armed", pin, f, {"pad": 30}),
         ("quest log: back from the details", lambda: (pin(), back()), panel, {"pad": 8}),
         ("big map: Kalimdor from the zone title's menu", kalimdor, f, {"pad": 30}),
-        ("quest log: Elwynn folded", fold, panel, {"pad": 8}),
+        ("quest log: Chain tab", chain, panel, {"pad": 8}),
+        ("quest log: Elwynn folded", lambda: (quests_tab(), fold()), panel, {"pad": 8}),
         ("big map, quest log off", off, f, {"pad": 30}),
     ]
 
