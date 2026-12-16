@@ -20,6 +20,7 @@ Data/Npcs.lua
 Data/Objects.lua
 Data/Items.lua
 Data/Quests.lua
+Data/QuestChains.lua
 Data/Interiors.lua
 Data/Light.lua
 Data/Transports.lua
@@ -35,6 +36,7 @@ atlas/UiMaps.lua
 atlas/Areas.lua
 atlas/Places.lua
 atlas/Entities.lua
+atlas/Chain.lua
 atlas/Camera.lua
 atlas/Labels.lua
 atlas/Interiors.lua
