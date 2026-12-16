@@ -48,7 +48,6 @@ local XP_COLOR = { 0.6, 0.6, 1 }
 local LINE_GREY = 0.8
 local CHAIN = "|cffa59f8b" -- a quest's step in its chain, after its name ("2/5": model/Chain.lua)
 local ACTIVE, TURN_IN = "Quest-In-Progress-Icon-yellow", "questturnin" -- the client's quest icons, where it has them
-local BOX, TICK = "checkbox-minimal", "checkmark-minimal" -- the tracking box
 
 local QuestLog = { on = true, WIDTH = WIDTH, PAD = PAD }
 UI.QuestLog = QuestLog
@@ -254,7 +253,7 @@ end
 
 local function Clicked(item, button)
 	local r = item.data
-	if r.header then return QuestLog.list:RefreshItem(item) end -- (the list folded it, Toggled: its chevron)
+	if r.header then return end -- (the list folded it: Toggled)
 	if button == "RightButton" then
 		QuestLog.Menu(r)
 	elseif IsShiftKeyDown() then
@@ -298,32 +297,6 @@ end
 -- Rows: FramesUI's VirtualList makes the ones in view; each binds a header or a quest
 ---------------------------------------------------------------------------
 
-local function HeaderRow(row)
-	row.chevron = row:CreateTexture(nil, "ARTWORK")
-	row.chevron:SetSize(14, 14)
-	row.chevron:SetPoint("LEFT", PAD, 0)
-	row.range = Font(row:CreateFontString(nil, "ARTWORK"), "label")
-	row.range:SetPoint("RIGHT", -PAD - 4, 0)
-	row.text = Font(row:CreateFontString(nil, "ARTWORK"), "h3")
-	row.text:SetJustifyH("LEFT")
-	row.text:SetWordWrap(false)
-	row.text:SetPoint("LEFT", PAD + 18, 0)
-	row.text:SetPoint("RIGHT", row.range, "LEFT", -4, 0)
-end
-
-local function BindHeader(row, item)
-	local r = item.data
-	row.data = r
-	local chevron = item.collapsed and "chevron_right" or "keyboard_arrow_down"
-	if row.chevron.symbol ~= chevron then
-		row.chevron.symbol = chevron
-		Kit.Pieces.SetSymbol(row.chevron, chevron)
-	end
-	row.text:SetText(r.title)
-	row.range:SetText(r.lo and (r.lo == r.hi and tostring(r.lo) or (r.lo .. "-" .. r.hi)) or "")
-	row.range:SetTextColor(r.color[1], r.color[2], r.color[3])
-end
-
 local function RewardEntered(self)
 	Command({ kind = "tooltip", owner = self, anchor = "ANCHOR_LEFT",
 		questItem = { kind = self.kind, index = self.index, quest = self.quest } })
@@ -340,19 +313,13 @@ local function QuestRow(row)
 	row.text:SetPoint("TOPLEFT", TEXT_X, -2)
 	row.text:SetPoint("TOPRIGHT", -PAD - CHECK - 4, -2)
 	row.memberN = 0 -- (its name placed for no party icons: Members moves it)
-	-- (the box and the reward icons are plain textures, not FramesUI's bordered widgets: a row of each costs the
+	-- (the box is FramesUI's compact checkbox; the reward icons plain textures: a bordered widget each costs the
 	-- first layout a frame's budget when the log fills the list)
-	local check = CreateFrame("Button", nil, row)
-	check:SetSize(CHECK_BOX, CHECK_BOX)
-	check:SetPoint("TOPRIGHT", -PAD, -2)
-	check:SetNormalAtlas(BOX) -- (the client's minimal box and tick, as FramesUI's Checkbox draws them)
-	check.mark = check:CreateTexture(nil, "OVERLAY")
-	check.mark:SetAllPoints()
-	check.mark:SetAtlas(TICK)
-	check:SetScript("OnClick", Runtime.Wrap("map: quest log track", function()
-		if row.data then Watch(row.data) end
-	end))
-	row.check = check
+	row.check = Kit:Checkbox(row, { compact = true, size = CHECK_BOX,
+		onChange = Runtime.Wrap("map: quest log track", function()
+			if row.data then Watch(row.data) end
+		end) })
+	row.check:SetPoint("TOPRIGHT", row, "TOPRIGHT", -PAD, -2)
 	row.lines, row.rewards, row.members = {}, {}, {}
 	QuestLog.rows[#QuestLog.rows + 1] = row
 end
@@ -491,7 +458,7 @@ local function BindQuest(row, item)
 	row.icon:SetShown(not r.failed and Has(atlas))
 	row.text:SetText(name)
 	row.text:SetTextColor(c[1], c[2], c[3])
-	row.check.mark:SetShown(r.watched)
+	row.check:SetChecked(r.watched, true)
 	for k, o in ipairs(r.objectives) do
 		local fs = Line(row, k)
 		fs:SetText("- " .. o.text)
@@ -527,7 +494,7 @@ QuestLog.rows = {} -- every quest row the list made (QuestRow)
 local list = Kit:VirtualList(pages.quests, {
 	width = WIDTH,
 	rowTypes = {
-		header = { height = HEADER_H, header = true, create = HeaderRow, bind = BindHeader },
+		header = Kit:NavHeaderRow({ height = HEADER_H }), -- (the zone, its level range a pill, the fold on the right)
 		quest = { height = function(item) return QuestHeight(item.data) end, create = QuestRow, bind = BindQuest },
 	},
 	items = {},
@@ -566,6 +533,12 @@ local function ItemOf(r)
 	local item = items[r]
 	if not item then
 		item = { type = r.header and "header" or "quest", data = r }
+		if r.header then -- (the nav header's: its title and its level range's pill, in the range's colour)
+			item.text = r.title
+			item.badge = r.lo and (r.lo == r.hi and tostring(r.lo) or (r.lo .. "-" .. r.hi)) or nil
+			item.badgeColor = r.color
+			item.badgeTextColor = "onAccent"
+		end
 		items[r] = item
 	end
 	return item
@@ -597,10 +570,27 @@ local function Shown(log)
 end
 
 local laidRev, laidParty, laidChain -- the Model.questlog rev handed to the list, the party's (PartyQuest.Rev), the chains'
+-- Rows are made as they first come into view, a FramesUI checkbox and texts each: the list's first fill hands it
+-- WARM_STEP more items a frame (warming), until a frame makes no new row (the view has its rows); after, all at once.
+local WARM_STEP = 6
+local warming = nil -- the rows made before this frame's fill, while the list is still making its first rows
 function Layout()
 	local log = Model.questlog
 	laidRev, laidParty, laidChain = log and log.rev, PartyQuest.Rev(), Model.chainRev
 	local shown = Shown(log)
+	local made = #list.rows
+	if warming == nil and made == 0 then warming = -1 end -- (the list's first fill)
+	if warming then
+		if made == warming then
+			warming = false -- (the last step made none: the view has its rows)
+		else
+			warming = made
+			local cut = {}
+			for k = 1, math.min(#shown, made + WARM_STEP) do cut[k] = shown[k] end
+			if #cut == #shown then warming = false end
+			shown = cut
+		end
+	end
 	partyLater = true -- (a whole new log fills the frame's budget alone)
 	list:SetItems(shown)
 	local followed
@@ -665,20 +655,28 @@ Runtime.Step("ui", "map: quest log", function()
 	if toggle.on ~= QuestLog.on then ToggleLook() end
 	if panelShown ~= want then
 		panelShown = want
+		-- (each region a Show makes visible costs the client: the panel's frame and the map's narrowing this frame,
+		-- its content with its rows the next)
+		if want then content:Hide() end
 		panel:SetShown(want)
 		if not want then search.edit:ClearFocus() end -- (the keyboard back to the game)
 		Chrome.SetSide(want and WIDTH or 0)
-		if want then return end -- (the map narrowed this frame: the list's first rows on the next one)
+		if want then return end
 	end
 	if not want then return end
+	if not content:IsShown() then return content:Show() end -- (its rows laid out on the next frame, if new)
 	local log = Model.questlog
-	if (log and log.rev) ~= laidRev then
+	if (log and log.rev) ~= laidRev or warming then
 		Layout()
 	elseif partyLater then
 		Paint()
-	elseif PartyQuest.Rev() ~= laidParty or Model.chainRev ~= laidChain then
-		laidParty, laidChain = PartyQuest.Rev(), Model.chainRev
+	elseif Model.chainRev ~= laidChain then -- (a quest handed in: the rows' chain steps)
+		laidChain = Model.chainRev
 		list:Rebind()
+	elseif PartyQuest.Rev() ~= laidParty then -- (the party's icons alone, as a new log's: Paint)
+		laidParty = PartyQuest.Rev()
+		for _, row in ipairs(QuestLog.rows) do row.party = nil end
+		Paint()
 	end
 end, { shownOnly = frame, budgetMs = Runtime.FRAME_MS }) -- (the first layout makes the rows in view: the frame's budget)
 -- Hidden while big comes back small (ui/BigMap.lua): the panel and its chevron go with it, not shown again with the window.

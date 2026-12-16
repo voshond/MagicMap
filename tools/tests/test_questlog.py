@@ -30,7 +30,7 @@ def rows(ns):
     out = []
     for r in shown_rows(ns):
         lines = [fs.GetText(fs) for fs in (r.lines.values() if r.lines else []) if fs.IsShown(fs)]
-        out.append(("header" if r.data.header else "quest", r.text.GetText(r.text), lines))
+        out.append(("header" if r.item.data.header else "quest", r.text.GetText(r.text), lines))
     return out
 
 
@@ -46,6 +46,15 @@ def same(L, a, b):
 
 def row(ns, text):
     return next(r for r in shown_rows(ns) if r.text.GetText(r.text) == text)
+
+
+def box(r):
+    """A quest row's tracking box (FramesUI's compact checkbox): its frame, what a click goes to."""
+    return r.check.GetFrame(r.check)
+
+
+def ticked(r):
+    return r.check.GetChecked(r.check)
 
 
 def menu(ns):
@@ -129,11 +138,11 @@ def test_questlog_panel():
     assert sorted(points) == ["TOPLEFT", "TOPRIGHT"] and obj.GetPoint(obj, 1)[4] <= -18
 
     # The box: out of Blizzard's tracker (a quest taken is in it), and in again.
-    assert candles.check.mark.IsShown(candles.check.mark)
-    sim.Click(candles.check)
+    assert ticked(candles)
+    sim.Click(box(candles))
     sim.Run(0.1)
-    assert sim.watches[60] is False and not row(ns, "[7] Kobold Candles").check.mark.IsShown(row(ns, "[7] Kobold Candles").check.mark)
-    sim.Click(row(ns, "[7] Kobold Candles").check)
+    assert sim.watches[60] is False and not ticked(row(ns, "[7] Kobold Candles"))
+    sim.Click(box(row(ns, "[7] Kobold Candles")))
     sim.Run(0.1)
     assert sim.watches[60]
 
@@ -144,12 +153,12 @@ def test_questlog_panel():
     sim.Click(row(ns, "Elwynn Forest"))
     assert len(rows(ns)) == 5 and not UI.saved.questCollapsed["Elwynn Forest"]
 
-    # A header's chevron: down while open, right while folded.
+    # A header (FramesUI's nav header): its level range a pill, its fold on the right.
     elwynn = row(ns, "Elwynn Forest")
-    assert elwynn.chevron.symbol == "keyboard_arrow_down"
+    assert elwynn.badge.GetText(elwynn.badge) == "1-10" and elwynn.chevron.IsShown(elwynn.chevron)
     sim.Click(elwynn)
     elwynn = row(ns, "Elwynn Forest")
-    assert elwynn.item.collapsed and elwynn.chevron.symbol == "chevron_right"
+    assert elwynn.item.collapsed
     sim.Click(elwynn)
     candles = row(ns, "[7] Kobold Candles")
     assert sim.state[candles.icon].width == 16 and sim.state[candles.icon].height == 16
@@ -258,10 +267,10 @@ def test_questlog_zone_order():
     # You're in Elwynn (7-12): first, though Mage's quest (6) is lower; then Mage, then Westfall (9-18).
     assert [r[1] for r in rows(ns)] == ["Elwynn Forest", "[7] Kobold Candles", "Mage", "[6] Young Lovers",
                                         "Westfall", "[11] Protect the Frontier"]
-    ranges = {h: row(ns, h).range for h in ("Elwynn Forest", "Mage", "Westfall")}
-    assert {h: fs.GetText(fs) for h, fs in ranges.items()} == {"Elwynn Forest": "7-12", "Mage": "6", "Westfall": "9-18"}
-    westfall = ranges["Westfall"]
-    assert tuple(westfall.GetTextColor(westfall))[:3] == tuple(ns.Model.ZoneColor(9, 18).values())
+    pills = {h: row(ns, h).badge for h in ("Elwynn Forest", "Mage", "Westfall")}
+    assert {h: b.GetText(b) for h, b in pills.items()} == {"Elwynn Forest": "7-12", "Mage": "6", "Westfall": "9-18"}
+    westfall = row(ns, "Westfall").item
+    assert tuple(westfall.badgeColor.values())[:3] == tuple(ns.Model.ZoneColor(9, 18).values())
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
 
 
@@ -357,7 +366,7 @@ def test_questlog_untracked_off_the_map():
         end""")(ns).values())
 
     assert pins() == ["quest:52", "quest:60"]
-    sim.Click(row(ns, "[7] Kobold Candles").check)
+    sim.Click(box(row(ns, "[7] Kobold Candles")))
     sim.Run(1)
     assert not sim.watches[60] and pins() == ["quest:52"] and 60 not in areas()
     sim.Click(row(ns, "[7] Kobold Candles"))  # followed: back, untracked or not
@@ -366,7 +375,7 @@ def test_questlog_untracked_off_the_map():
     assert sim.watches[60]  # (following tracks it too, as Blizzard's super-track does)
     L.execute("local Sim = ...; Sim.superTracked = 0", sim)
     sim.FireEvent("SUPER_TRACKING_CHANGED")
-    sim.Click(row(ns, "[7] Kobold Candles").check)
+    sim.Click(box(row(ns, "[7] Kobold Candles")))
     sim.Run(1)
     assert pins() == ["quest:52"]
     UI.Feel.Set("questlog.trackedOnly", False)

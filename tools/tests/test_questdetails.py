@@ -266,7 +266,7 @@ def test_questlog_rewards_line():
     assert abs(sim.state[candles].height - (18 + 14 + 4 + 20)) < 1e-6
     assert all(abs(b.GetTop(b) - icons[0].GetTop(icons[0])) < 1e-6 for b in icons)  # (all in a line)
     assert icons[0].GetTop(icons[0]) <= candles.GetTop(candles) - 18 - 14  # (under its objective)
-    assert not any(b.IsShown(b) for b in seq(frontier.rewards)) and not frontier.xp.IsShown(frontier.xp)
+    assert not any(b.IsShown(b) for b in seq(frontier.rewards)) and not (frontier.xp and frontier.xp.IsShown(frontier.xp))
     assert abs(sim.state[frontier].height - (18 + 14 + 4)) < 1e-6
     selects = sim.selects
     sim.FireScript(icons[3], "OnEnter", False)

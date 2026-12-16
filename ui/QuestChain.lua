@@ -15,10 +15,10 @@ local QuestLog, QuestDetails, Window, Kit = UI.QuestLog, UI.QuestDetails, UI.Win
 local page = QuestLog.pages.chain
 local WIDTH, PAD, Font = QuestLog.WIDTH, QuestLog.PAD, QuestLog.Font
 local CAPTION, LEGEND = 26, 24 -- the line over the diagram, and the one under it
-local NODE_W, NODE_H, SLOT_GAP, LEVEL_GAP = 132, 24, 10, 26
+local NODE_W, NODE_H, SLOT_GAP, LEVEL_GAP = 132, 26, 14, 30
 local WRAP_FROM, WRAP_ACROSS = 5, 3 -- so many quests with nothing beyond them stand in rows of three
-local MARK, MARK_X, TEXT_X = 12, 5, 20
-local NODE_FILL, NODE_EDGE, THIS_EDGE = { 0.15, 0.11, 0.065 }, { 0.4, 0.31, 0.19 }, { 1, 0.82, 0 }
+local MARK_X = 8
+local THIS_EDGE = { 1, 0.82, 0 } -- the quest itself's name
 local STATE_WORDS = { done = "Done", log = "In your log", open = "To pick up", later = "Not yet" }
 local STATE_ORDER = { "done", "log", "open", "later" }
 
@@ -56,38 +56,18 @@ local laidId, laidChain -- the quest drawn, and the chains' rev it was drawn at 
 -- A box: its mark, level and name, in its state's colour; its edge gold for the quest itself
 ---------------------------------------------------------------------------
 
-local function Edge(f, point, relative, x, y, w, h)
-	local t = f:CreateTexture(nil, "BORDER")
-	t:SetPoint(point, f, relative, x, y)
-	t:SetSize(w, h)
-	f.edges[#f.edges + 1] = t
-end
-
 local function CreateNode(f)
-	f.fill = f:CreateTexture(nil, "BACKGROUND")
-	f.fill:SetAllPoints()
-	f.fill:SetColorTexture(NODE_FILL[1], NODE_FILL[2], NODE_FILL[3], 1)
-	f.edges = {}
-	Edge(f, "TOPLEFT", "TOPLEFT", 0, 0, NODE_W, 1)
-	Edge(f, "BOTTOMLEFT", "BOTTOMLEFT", 0, 0, NODE_W, 1)
-	Edge(f, "TOPLEFT", "TOPLEFT", 0, 0, 1, NODE_H)
-	Edge(f, "TOPRIGHT", "TOPRIGHT", 0, 0, 1, NODE_H)
-	for _, t in ipairs(f.edges) do t:SetColorTexture(1, 1, 1, 1) end
-	local hl = f:CreateTexture(nil, "HIGHLIGHT")
-	hl:SetAllPoints()
-	hl:SetColorTexture(1, 1, 1, 0.08)
-	f.text = Font(f:CreateFontString(nil, "ARTWORK"), "small")
+	f.text = Font(f:CreateFontString(nil, "OVERLAY"), "small")
 	f.text:SetJustifyH("LEFT")
 	f.text:SetWordWrap(false)
 	f.text:SetPoint("LEFT", MARK_X, 0)
 	f.text:SetPoint("RIGHT", -4, 0)
 end
 
+-- A box (FramesUI's: the diagram draws it, the quest itself selected): its mark, level and name in its state's colour.
 local function BindNode(f, node)
 	local e = node.quest
 	f.quest = e
-	local c = e.this and THIS_EDGE or NODE_EDGE
-	for _, t in ipairs(f.edges) do t:SetVertexColor(c[1], c[2], c[3], 1) end
 	f.text:SetText(QuestDetails.STATE_MARK[e.state] .. (e.level and ("[" .. e.level .. "] ") or "") .. e.name)
 	local tc = e.this and THIS_EDGE or QuestDetails.STATE_COLOR[e.state]
 	f.text:SetTextColor(tc[1], tc[2], tc[3])
@@ -143,7 +123,7 @@ local function Graph(d)
 	for k, b in ipairs(boxes) do
 		b.id = k
 		nodes[k] = { id = k, quest = b.quest, x = b.slot * (NODE_W + SLOT_GAP), y = (b.depth - top) * (NODE_H + LEVEL_GAP),
-			width = NODE_W, height = NODE_H }
+			width = NODE_W, height = NODE_H, selected = b.quest.this == true }
 	end
 	for k, b in ipairs(boxes) do
 		if b.parent then
