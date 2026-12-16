@@ -229,8 +229,10 @@ ui\CityTint.lua
 ui\Quests.lua
 ui\ZoneInfo.lua
 ui\PartyQuest.lua
+ui\Kit.lua
 ui\QuestLog.lua
 ui\QuestDetails.lua
+ui\QuestChain.lua
 ui\Sockets.lua
 ui\You.lua
 ui\Group.lua
