@@ -154,7 +154,8 @@ def steps(ns):
 
 def test_chain_in_quest_log():
     L, sim, ns, G = chain_client()
-    candles = row(ns, "[7] Kobold Candles  |cffa59f8b1/2|r")
+    candles = row(ns, "[7] Kobold Candles")
+    assert candles.chain.IsShown(candles.chain) and candles.chain.GetText(candles.chain) == "1/2"  # (its step, top right)
     sim.Click(candles)
     sim.Run(0.3)
     assert "Quest Chain (1 of 2)" in shown_texts(ns) and "Unlocks" not in shown_texts(ns)  # 61 opens them, not 60

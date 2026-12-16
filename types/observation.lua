@@ -320,5 +320,5 @@ function Oracles.Inside(quest, col, row) end
 ---@field watched? boolean          in Blizzard's tracker
 ---@field followed? boolean         super-tracked
 ---@field map? MM.UiMapID           its zone's map (GetQuestUiMapID); nil: none given
----@field objectives? { text: string, finished: boolean }[]  what it still needs; done: the one completion line
+---@field objectives? { text: string, finished: boolean, have?: integer, need?: integer, type?: string }[]  what it still needs (numFulfilled of numRequired); done: the one completion line
 ---@field rewards? MM.ObsQuestRewards  what it gives (the same table while unchanged)

@@ -33,19 +33,14 @@ local MIN_MAP = 400 -- px of map it leaves at least: a narrower big window has n
 local HEAD = 32 -- the pane's head: the tabs and the count
 local BOTTOM = 0 -- the list's room above the pane's bottom (its border's line is the window's)
 local SEARCH_H = 36 -- the search box's band, under it (FramesUI's md control and a gap)
-local HEADER_H, TITLE_H, LINE_H = 24, 18, 14
+local HEADER_H = 24
 local PAD = 8
-local TEXT_X = 24 -- a quest's name, past its icon
-local LINE_X = 30 -- its objectives', past the dash
-local CHECK, CHECK_BOX = 20, 14 -- the tracking box's room, and the box
-local ICON = 16
-local REWARD, REWARD_GAP, REWARD_H = 16, 3, 20 -- a reward's icon, between them, its line
-local MEMBER, MEMBER_GAP, TIP_MEMBER = 13, 2, 14 -- a party member's icon beside a quest's name, between them; in its tooltip
+local CHECK_BOX = 14 -- the tracking box
+local REWARD_GAP = 3 -- between a row's reward icons
+local MEMBER_GAP, TIP_MEMBER = 2, 14 -- between a row's party icons; a member's icon in its tooltip
 local GOLD, WHITE, RED = { 1, 0.82, 0 }, { 1, 1, 1 }, { 1, 0.13, 0.13 }
 local XP_COLOR = { 0.6, 0.6, 1 }
 local LINE_GREY = 0.8
-local CHAIN = "|cffa59f8b" -- a quest's step in its chain, after its name ("2/5": model/Chain.lua)
-local ACTIVE, TURN_IN = "Quest-In-Progress-Icon-yellow", "questturnin" -- the client's quest icons, where it has them
 
 local QuestLog = { on = true, PAD = PAD }
 UI.QuestLog = QuestLog
@@ -317,60 +312,147 @@ local function RewardEntered(self)
 end
 local function RewardLeft() Command({ kind = "tooltip", owner = false }) end
 
+-- A quest's row (the quest log's A3 look), built of parts, top down, each left aligned at X0 past the box:
+--   * its box: FramesUI's compact checkbox, in its own column, centred top to bottom (tracked: the questwatch Command)
+--   * the title: its level as a pill in its difficulty's colour, its name; its chain step ("2/3") a pill at the top right
+--   * its objectives: a counted one (2 or more to do) a bar (a segment each, up to SEGMENTS) and its words; others
+--     their words; done, a tick and the log's completion line ("Ready to turn in"), in green
+--   * its foot: its rewards (chamfered icons: what you choose from, then what you get; hovered, the item's tooltip),
+--     the experience and the money; at its right, the party's class icons (chamfered; ui/PartyQuest.lua)
+local COL = 26 -- the box's column
+local X0 = COL + 2 -- where every part starts
+local TOP_H, OBJ_H, FOOT_H = 22, 17, 22 -- the title's line, an objective's, the foot's
+local BAR_W, BAR_GAP, SEGMENTS = 72, 6, 12
+local REWARD_ICON, MEMBER_ICON = 18, 16
+local DONE_GREEN = { 0.25, 0.75, 0.25 }
+
+local function HasRewards(w)
+	return w and (#w.choices > 0 or #w.items > 0 or w.money > 0 or w.xp > 0)
+end
+
+-- How many of your party show on quest id (their icons at the foot's right): kept while the party is the same (a
+-- row's height asks it at every fill).
+local partyCounts, countedRev = {}, nil
+local function PartyCount(id)
+	if not PartyQuest.Any() then return 0 end
+	if countedRev ~= PartyQuest.Rev() then partyCounts, countedRev = {}, PartyQuest.Rev() end
+	local n = partyCounts[id]
+	if not n then
+		local on = Model.PartyOnQuest(id)
+		n = #on.accepted + #on.missing + #on.ineligible
+		partyCounts[id] = n
+	end
+	return n
+end
+
+-- Objective o counted: two or more to do, a bar for it.
+local function Counted(o) return o.need and o.need > 1 and o.type ~= "progressbar" end
+
+-- Quest r's row height: its title, a line each objective, its foot (rewards or party) if it has one.
+local function QuestHeight(r)
+	local foot = HasRewards(r.rewards) or PartyCount(r.id) > 0
+	return TOP_H + #r.objectives * OBJ_H + (foot and FOOT_H or 4)
+end
+
 local function QuestRow(row)
-	row.icon = row:CreateTexture(nil, "ARTWORK")
-	row.icon:SetSize(ICON, ICON)
-	row.icon:SetPoint("TOPLEFT", PAD - 2, -1)
-	row.text = Font(row:CreateFontString(nil, "ARTWORK"), "body")
-	row.text:SetJustifyH("LEFT")
-	row.text:SetWordWrap(false)
-	row.text:SetPoint("TOPLEFT", TEXT_X, -2)
-	row.text:SetPoint("TOPRIGHT", -PAD - CHECK - 4, -2)
-	row.memberN = 0 -- (its name placed for no party icons: Members moves it)
-	-- (the box is FramesUI's compact checkbox; the reward icons plain textures: a bordered widget each costs the
-	-- first layout a frame's budget when the log fills the list)
 	row.check = Kit:Checkbox(row, { compact = true, size = CHECK_BOX,
 		onChange = Runtime.Wrap("map: quest log track", function()
 			if row.data then Watch(row.data) end
 		end) })
-	row.check:SetPoint("TOPRIGHT", row, "TOPRIGHT", -PAD, -2)
-	row.lines, row.rewards, row.members = {}, {}, {}
+	row.check:SetPoint("LEFT", row, "LEFT", (COL - CHECK_BOX) / 2 + 2, 0)
+	row.level = Kit:Badge(row, { text = "" })
+	row.level:SetPoint("TOPLEFT", row, "TOPLEFT", X0, -4)
+	row.chain = Kit:Badge(row, { text = "" })
+	row.chain:SetPoint("TOPRIGHT", row, "TOPRIGHT", -PAD, -4)
+	row.text = Font(row:CreateFontString(nil, "ARTWORK"), "body")
+	row.text:SetJustifyH("LEFT")
+	row.text:SetWordWrap(false)
+	row.lines, row.bars, row.ticks, row.rewards, row.members = {}, {}, {}, {}, {}
 	QuestLog.rows[#QuestLog.rows + 1] = row
 end
 
+-- Objective line k: its words (made once), its bar and its tick (made as first needed).
 local function Line(row, k)
 	local fs = row.lines[k]
 	if not fs then
 		fs = Font(row:CreateFontString(nil, "ARTWORK"), "small")
 		fs:SetJustifyH("LEFT")
 		fs:SetWordWrap(false)
-		fs:SetPoint("TOPLEFT", LINE_X, -TITLE_H - (k - 1) * LINE_H)
-		fs:SetPoint("TOPRIGHT", -PAD, -TITLE_H - (k - 1) * LINE_H)
+		fs:SetPoint("RIGHT", row, "RIGHT", -PAD, 0)
 		row.lines[k] = fs
 	end
 	fs:Show()
 	return fs
 end
+local function Bar(row, k)
+	local bar = row.bars[k]
+	if not bar then
+		bar = Kit:ProgressBar(row, { width = BAR_W })
+		row.bars[k] = bar
+	end
+	return bar
+end
+local function Tick(row, k)
+	local t = row.ticks[k]
+	if not t then
+		t = row:CreateTexture(nil, "ARTWORK")
+		t:SetSize(12, 12)
+		Kit.Pieces.SetIcon(t, "check")
+		t:SetVertexColor(DONE_GREEN[1], DONE_GREEN[2], DONE_GREEN[3])
+		row.ticks[k] = t
+	end
+	return t
+end
+
+-- Objective o on line k at y: a tick and its words (done), a bar and its words (counted), or its words.
+local function Objective(row, o, k, y, complete)
+	local fs = Line(row, k)
+	local mid = -y - OBJ_H / 2
+	local x = X0
+	local tick, bar = row.ticks[k], row.bars[k]
+	if complete then
+		tick = Tick(row, k)
+		tick:ClearAllPoints()
+		tick:SetPoint("LEFT", row, "TOPLEFT", X0, mid)
+		tick:Show()
+		x = X0 + 16
+		fs:SetTextColor(DONE_GREEN[1], DONE_GREEN[2], DONE_GREEN[3])
+	elseif tick then
+		tick:Hide()
+	end
+	if not complete and Counted(o) then
+		bar = Bar(row, k)
+		bar:ClearAllPoints()
+		bar:SetPoint("LEFT", row, "TOPLEFT", X0, mid)
+		bar:SetSegments(o.need <= SEGMENTS and o.need or 0)
+		bar:SetValue(math.min(o.have or 0, o.need), o.need)
+		bar:Show()
+		x = X0 + BAR_W + BAR_GAP
+	elseif bar then
+		bar:Hide()
+	end
+	if not complete then
+		local v = LINE_GREY
+		fs:SetTextColor(v, v, v)
+	end
+	fs:SetPoint("LEFT", row, "TOPLEFT", x, mid)
+	fs:SetText(o.text)
+end
 
 local function Reward(row, k)
-	local b = row.rewards[k]
-	if not b then
-		b = CreateFrame("Button", nil, row)
-		b:SetSize(REWARD, REWARD)
-		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-		b.icon = b:CreateTexture(nil, "ARTWORK")
-		b.icon:SetAllPoints()
-		b.count = Font(b:CreateFontString(nil, "OVERLAY"), "small")
-		b.count:SetPoint("BOTTOMRIGHT", 2, -1)
-		b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-		b:SetScript("OnEnter", Runtime.Wrap("map: quest log reward", RewardEntered))
-		b:SetScript("OnLeave", Runtime.Wrap("map: quest log reward left", RewardLeft))
-		b:SetScript("OnClick", Runtime.Wrap("map: quest log reward click", function(_, button)
+	local icon = row.rewards[k]
+	if not icon then
+		icon = Kit:Icon(row, { size = REWARD_ICON, overlay = false })
+		local f = icon:GetFrame()
+		f:EnableMouse(true)
+		f:SetScript("OnEnter", Runtime.Wrap("map: quest log reward", RewardEntered))
+		f:SetScript("OnLeave", Runtime.Wrap("map: quest log reward left", RewardLeft))
+		f:SetScript("OnMouseUp", Runtime.Wrap("map: quest log reward click", function(_, button)
 			if row.item then Clicked(row.item, button) end
 		end, Runtime.FRAME_MS))
-		row.rewards[k] = b
+		row.rewards[k] = icon
 	end
-	return b
+	return icon
 end
 
 -- fs showing str (false: hidden) at x on the line through mid; x past it.
@@ -392,97 +474,90 @@ local function Facts(row)
 	row.money:SetTextColor(WHITE[1], WHITE[2], WHITE[3])
 end
 
-local function HasRewards(w)
-	return w and (#w.choices > 0 or #w.items > 0 or w.money > 0 or w.xp > 0)
-end
-
--- Quest r's rewards in a line at y under its name: the choices' and items' icons, its experience, its money; how
--- many icons it used.
+-- Quest r's foot at y: the choices' and items' icons, its experience, its money; how many icons it used.
 local function Rewards(row, r, y)
 	Facts(row)
-	local w, n, x = r.rewards, 0, LINE_X
+	local w, n, x = r.rewards, 0, X0
+	local mid = -y - FOOT_H / 2
 	for _, list in ipairs({ { w.choices, "choice" }, { w.items, "reward" } }) do
 		for _, item in ipairs(list[1]) do
 			n = n + 1
-			local b = Reward(row, n)
-			b.kind, b.index, b.quest = list[2], item.index, r.id
-			b:ClearAllPoints()
-			b:SetPoint("TOPLEFT", x, -y)
-			b.icon:SetTexture(item.texture)
-			b.count:SetText(item.count > 1 and item.count or "")
-			b:Show()
-			x = x + REWARD + REWARD_GAP
+			local icon = Reward(row, n)
+			local f = icon:GetFrame()
+			f.kind, f.index, f.quest = list[2], item.index, r.id
+			icon:ClearAllPoints()
+			icon:SetPoint("LEFT", row, "TOPLEFT", x, mid)
+			icon:SetTexture(item.texture)
+			icon:SetCount(item.count > 1 and item.count or nil)
+			icon:Show()
+			x = x + REWARD_ICON + REWARD_GAP
 		end
 	end
-	local mid = -y - REWARD / 2
 	if n > 0 then x = x + REWARD_GAP end
 	x = Fact(row.xp, w.xp > 0 and (w.xp .. " XP"), x, mid)
 	Fact(row.money, w.money > 0 and w.coins, x, mid)
 	return n
 end
 
--- Quest r's party beside its name, right to left from its box (accepted first, nearest the name), its name short of them.
+-- Quest r's party at its foot's right, right to left (accepted nearest the edge), chamfered class icons.
 local function Members(row, r)
 	local on, n = Model.PartyOnQuest(r.id), 0
-	for k = #PartyQuest.GROUPS, 1, -1 do
+	local mid = -(row.footY or 0) - FOOT_H / 2
+	for k = 1, #PartyQuest.GROUPS do
 		local g = PartyQuest.GROUPS[k]
-		local list = on[g.key]
-		for i = #list, 1, -1 do
+		for _, e in ipairs(on[g.key]) do
 			n = n + 1
-			local t = row.members[n]
-			if not t then
-				t = row:CreateTexture(nil, "ARTWORK")
-				t:SetSize(MEMBER, MEMBER)
-				row.members[n] = t
+			local icon = row.members[n]
+			if not icon then
+				icon = Kit:Icon(row, { size = MEMBER_ICON, overlay = false })
+				row.members[n] = icon
 			end
-			t:ClearAllPoints()
-			t:SetPoint("TOPRIGHT", row, "TOPRIGHT", -PAD - CHECK - 4 - (n - 1) * (MEMBER + MEMBER_GAP), -3)
-			PartyQuest.Icon(t, list[i], g)
-			t:Show()
+			icon:ClearAllPoints()
+			icon:SetPoint("RIGHT", row, "TOPRIGHT", -PAD - (n - 1) * (MEMBER_ICON + MEMBER_GAP), mid)
+			PartyQuest.Icon(icon.texture, e, g)
+			icon:Show()
 		end
 	end
 	for k = n + 1, #row.members do row.members[k]:Hide() end
-	if row.memberN == n then return end -- (its name placed for so many already)
-	row.memberN = n
-	row.text:ClearAllPoints()
-	row.text:SetPoint("TOPLEFT", TEXT_X, -2)
-	row.text:SetPoint("TOPRIGHT", -PAD - CHECK - 4 - n * (MEMBER + MEMBER_GAP), -2)
 end
 
 local partyLater = false -- a new log's rows bind without their party's icons, painted the frame after (Paint)
-
--- Quest r's row height: its name, a line each objective, its rewards' line.
-local function QuestHeight(r)
-	return TITLE_H + #r.objectives * LINE_H + 4 + (HasRewards(r.rewards) and REWARD_H or 0)
-end
 
 local function BindQuest(row, item)
 	local r = item.data
 	row.data = r
 	local c = r.failed and RED or r.color
-	local name = r.level and ("[" .. r.level .. "] " .. r.title) or r.title
-	if r.failed then name = name .. " (Failed)" end
-	local step, total = Model.ChainStep(r.id)
-	if step then name = name .. "  " .. CHAIN .. step .. "/" .. total .. "|r" end
-	local atlas = r.complete and TURN_IN or ACTIVE
-	if row.atlas ~= atlas then
-		row.atlas = atlas
-		if Has(atlas) then row.icon:SetAtlas(atlas) end
+	-- The title: the level's pill, the name after it (short of the chain's pill).
+	row.level:SetShown(r.level ~= nil)
+	if r.level then
+		row.level:SetText(tostring(r.level))
+		row.level:SetColor({ c[1], c[2], c[3], 1 }, "onAccent")
 	end
-	row.icon:SetShown(not r.failed and Has(atlas))
-	row.text:SetText(name)
+	local step, total = Model.ChainStep(r.id)
+	row.chain:SetShown(step ~= nil)
+	if step then row.chain:SetText(step .. "/" .. total) end
+	row.text:ClearAllPoints()
+	row.text:SetPoint("LEFT", r.level and row.level:GetFrame() or row, r.level and "RIGHT" or "LEFT", r.level and 5 or X0, 0)
+	row.text:SetPoint("RIGHT", step and row.chain:GetFrame() or row, step and "LEFT" or "RIGHT", step and -6 or -PAD, 0)
+	row.text:SetText(r.failed and (r.title .. " (Failed)") or r.title)
 	row.text:SetTextColor(c[1], c[2], c[3])
 	row.check:SetChecked(r.watched, true)
+	-- The objectives.
+	local y = TOP_H
 	for k, o in ipairs(r.objectives) do
-		local fs = Line(row, k)
-		fs:SetText("- " .. o.text)
-		local v = o.finished and 1 or LINE_GREY
-		fs:SetTextColor(v, v, v)
+		Objective(row, o, k, y, r.complete)
+		y = y + OBJ_H
 	end
-	for k = #r.objectives + 1, #row.lines do row.lines[k]:Hide() end
+	for k = #r.objectives + 1, #row.lines do
+		row.lines[k]:Hide()
+		if row.bars[k] then row.bars[k]:Hide() end
+		if row.ticks[k] then row.ticks[k]:Hide() end
+	end
+	-- The foot.
+	row.footY = y
 	local used = 0
 	if HasRewards(r.rewards) then
-		used = Rewards(row, r, TITLE_H + #r.objectives * LINE_H + 3)
+		used = Rewards(row, r, y)
 	elseif row.xp then
 		row.xp:Hide()
 		row.money:Hide()
@@ -492,15 +567,20 @@ local function BindQuest(row, item)
 	if not partyLater then Members(row, r) end
 end
 
--- The party's icons on the rows in view whose party isn't painted: the frame after a new log's rows (Layout).
+-- The party's icons on the rows in view whose party isn't painted, PAINT_STEP rows a frame (each a few chamfered icons,
+-- made as first needed): from the frame after a new log's rows (Layout) till every row in view has them.
+local PAINT_STEP = 2
 local function Paint()
-	partyLater = false
+	local n = 0
 	for _, row in ipairs(QuestLog.rows) do
 		if row.item and row:IsShown() and row.party == nil then
+			if n == PAINT_STEP then return end
+			n = n + 1
 			row.party = true
 			Members(row, row.data)
 		end
 	end
+	partyLater = false
 end
 
 QuestLog.rows = {} -- every quest row the list made (QuestRow)
@@ -584,24 +664,23 @@ local function Shown(log)
 end
 
 local laidRev, laidParty, laidChain -- the Model.questlog rev handed to the list, the party's (PartyQuest.Rev), the chains'
--- Rows are made as they first come into view, a FramesUI checkbox and texts each: the list's first fill hands it
--- WARM_STEP more items a frame (warming), until a frame makes no new row (the view has its rows); after, all at once.
-local WARM_STEP = 6
-local warming = nil -- the rows made before this frame's fill, while the list is still making its first rows
+-- A row is many regions (its box, pills, bars and chamfered icons), and each one a Show makes visible costs the
+-- client: the list is revealed REVEAL_STEP items a frame (revealing: how many so far) whenever the pane opens and on its
+-- first fill, the rows of the items past it hidden (made, the first time, as they come); then all at once.
+local REVEAL_STEP = 3
+local revealing = 0 -- items handed to the list so far while revealing; false: all of them
+function QuestLog.Reveal() revealing = 0 end
 function Layout()
 	local log = Model.questlog
 	laidRev, laidParty, laidChain = log and log.rev, PartyQuest.Rev(), Model.chainRev
 	local shown = Shown(log)
-	local made = #list.rows
-	if warming == nil and made == 0 then warming = -1 end -- (the list's first fill)
-	if warming then
-		if made == warming then
-			warming = false -- (the last step made none: the view has its rows)
+	if revealing then
+		revealing = revealing + REVEAL_STEP
+		if revealing >= #shown then
+			revealing = false
 		else
-			warming = made
 			local cut = {}
-			for k = 1, math.min(#shown, made + WARM_STEP) do cut[k] = shown[k] end
-			if #cut == #shown then warming = false end
+			for k = 1, revealing do cut[k] = shown[k] end
 			shown = cut
 		end
 	end
@@ -674,7 +753,10 @@ Runtime.Step("ui", "map: quest log", function()
 		panelShown = want
 		-- (each region a Show makes visible costs the client: the panel's frame and the map's narrowing this frame,
 		-- its content with its rows the next)
-		if want then content:Hide() end
+		if want then
+			content:Hide()
+			list:SetItems({}) -- (its rows hidden while it's hidden: the reveal shows them a few a frame)
+		end
 		panel:SetShown(want)
 		if not want then search.edit:ClearFocus() end -- (the keyboard back to the game)
 		Chrome.SetSide(want and Width() or 0)
@@ -682,9 +764,12 @@ Runtime.Step("ui", "map: quest log", function()
 		if want then return end
 	end
 	if not want then return end
-	if not content:IsShown() then return content:Show() end -- (its rows laid out on the next frame, if new)
+	if not content:IsShown() then -- (its rows revealed from the next frame on: Layout)
+		QuestLog.Reveal()
+		return content:Show()
+	end
 	local log = Model.questlog
-	if (log and log.rev) ~= laidRev or warming then
+	if (log and log.rev) ~= laidRev or revealing then
 		Layout()
 	elseif partyLater then
 		Paint()

@@ -257,17 +257,18 @@ def test_questlog_rewards_line():
     L, sim, ns, G = setup()
     tip, S = G.GameTooltip, sim.state
     candles, frontier = row(ns, "[7] Kobold Candles"), row(ns, "[11] Protect the Frontier")
-    icons = [b for b in seq(candles.rewards) if b.IsShown(b)]
+    widgets = [b for b in seq(candles.rewards) if b.IsShown(b)]  # (FramesUI's chamfered icons)
+    icons = [b.GetFrame(b) for b in widgets]
     assert [(b.kind, b.index) for b in icons] == [("choice", 1), ("choice", 2), ("reward", 1), ("reward", 2)]
-    assert [S[b.icon].texture for b in icons] == [135641, 135321, 133750, 133001]  # (plain textures: cheap rows)
-    assert icons[2].count.GetText(icons[2].count) == "5" and icons[0].count.GetText(icons[0].count) == ""
+    assert [S[b.texture].texture for b in widgets] == [135641, 135321, 133750, 133001]
+    assert widgets[2].count.GetText(widgets[2].count) == "5" and widgets[0].count.GetText(widgets[0].count) == ""
     assert candles.xp.GetText(candles.xp) == "450 XP" and candles.xp.IsShown(candles.xp)
     assert candles.money.GetText(candles.money) == "1" + GOLD_ICON + " 25" + SILVER_ICON
-    assert abs(sim.state[candles].height - (18 + 14 + 4 + 20)) < 1e-6
+    assert abs(sim.state[candles].height - (22 + 17 + 22)) < 1e-6  # (title, objective, foot)
     assert all(abs(b.GetTop(b) - icons[0].GetTop(icons[0])) < 1e-6 for b in icons)  # (all in a line)
-    assert icons[0].GetTop(icons[0]) <= candles.GetTop(candles) - 18 - 14  # (under its objective)
+    assert icons[0].GetTop(icons[0]) <= candles.GetTop(candles) - 22 - 17 + 2  # (under its objective)
     assert not any(b.IsShown(b) for b in seq(frontier.rewards)) and not (frontier.xp and frontier.xp.IsShown(frontier.xp))
-    assert abs(sim.state[frontier].height - (18 + 14 + 4)) < 1e-6
+    assert abs(sim.state[frontier].height - (22 + 17 + 4)) < 1e-6
     selects = sim.selects
     sim.FireScript(icons[3], "OnEnter", False)
     sim.Step()
