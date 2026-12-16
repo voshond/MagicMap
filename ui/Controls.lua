@@ -649,8 +649,9 @@ local function Moving(elapsed)
 	lc, lr = c, r
 	return moving
 end
+-- Not while the quest log's pane shows (the grown map with it, ui/QuestLog.lua): a list you read stays solid.
 local function Fade(elapsed, over)
-	local to = fadeOn and not over and Moving(elapsed) and visibility or 1
+	local to = fadeOn and not over and Chrome.side == 0 and Moving(elapsed) and visibility or 1
 	local a = Controls.alpha
 	if a == to then return end
 	local step = elapsed / FADE * (1 - visibility)

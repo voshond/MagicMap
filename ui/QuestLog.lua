@@ -31,7 +31,7 @@ local PartyQuest = UI.PartyQuest
 
 local MIN_MAP = 400 -- px of map it leaves at least: a narrower big window has no quest log
 local HEAD = 32 -- the pane's head: the tabs and the count
-local BOTTOM = 10 -- the list's room above the panel's bottom border
+local BOTTOM = 0 -- the list's room above the pane's bottom (its border's line is the window's)
 local SEARCH_H = 36 -- the search box's band, under it (FramesUI's md control and a gap)
 local HEADER_H, TITLE_H, LINE_H = 24, 18, 14
 local PAD = 8
@@ -69,6 +69,14 @@ local panel = Chrome.questPane
 panel:EnableMouse(true) -- (the map beside it takes no press through it)
 panel:Hide() -- (shown with the quest log: the step below)
 QuestLog.panel = panel
+-- Its own solid background (the theme's panel, opaque): the window's fill is a touch see-through, and the map beside it
+-- fades while you move (Settings > Map window > Fade while moving), never the quest log.
+local fill = panel:CreateTexture(nil, "BACKGROUND", nil, -8)
+fill:SetAllPoints()
+do
+	local r, g, b = Kit:ColorRGBA("panel")
+	fill:SetColorTexture(r, g, b, 1)
+end
 local head = CreateFrame("Frame", nil, panel)
 head:SetPoint("TOPLEFT")
 head:SetPoint("TOPRIGHT")
