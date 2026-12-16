@@ -54,7 +54,8 @@ continent, another map or an instance; with several zones in view, hover one (it
 to fly there. `/mm map` and `/mm zone` do the same by name.
 
 **The quest log on the big map.** Grown, the big map lists your quests down its right side, as Blizzard's world
-map does beside its own: each zone a header (click to fold it; folded ones stay folded), each quest's level and name
+map does beside its own: each zone a header with its level range in its difficulty's colour, the zone you're in
+first and the rest lowest range first (click one to fold it; folded ones stay folded), each quest's level and name
 in its difficulty's colour with what it still needs under it (done: ready for turn-in), under that its rewards in a
 line (small item icons, hover one for its tooltip, then the experience and the money), and the count of how many
 the log holds. The box puts a quest in Blizzard's tracker or takes it out; a click follows it and flies the map to

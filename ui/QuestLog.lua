@@ -6,7 +6,9 @@
 --   * a title band, "Quest Log" and how many quests of how many the log holds (red when over)
 --   * a search box under it: typed in, only the quests whose name or zone has the text, every zone unfolded
 --     ("No quests found" where none has it)
---   * a header a zone, its quests under it; a click folds or unfolds it (UI.saved.questCollapsed: by its name)
+--   * a header a zone, its quests under it, and at its right its level range in its colour for your level; the zone
+--     you're in first, then the lowest range (model/QuestLog.lua); a click folds or unfolds it (UI.saved.questCollapsed:
+--     by its name)
 --   * a quest: its level and name in its difficulty's colour (the pins'), its icon (in progress, or ready to turn in),
 --     the glow on the one you follow, a box ticked while it's in Blizzard's tracker (a click: the questwatch
 --     Command), under it what it still needs (done: the log's completion line), and under that its rewards in a
@@ -335,6 +337,9 @@ local function NewRow()
 	row.money = row:CreateFontString(nil, "ARTWORK")
 	row.money:SetFontObject(GameFontHighlightSmall)
 	row.money:SetJustifyH("LEFT")
+	row.range = row:CreateFontString(nil, "ARTWORK")
+	row.range:SetFontObject(GameFontNormalSmall)
+	row.range:SetPoint("RIGHT", -PAD, 0)
 	row:SetScript("OnClick", Runtime.Wrap("map: quest log click", Clicked, Runtime.FRAME_MS))
 	row:SetScript("OnEnter", Runtime.Wrap("map: quest log hover", Entered))
 	row:SetScript("OnLeave", Runtime.Wrap("map: quest log left", Left))
@@ -457,9 +462,12 @@ local function Header(row, r, folded)
 	row.text:SetFontObject(GameFontHighlight)
 	row.text:ClearAllPoints()
 	row.text:SetPoint("LEFT", PAD + ICON + 4, 0)
-	row.text:SetPoint("RIGHT", -PAD, 0)
+	row.text:SetPoint("RIGHT", row.range, "LEFT", -4, 0)
 	row.text:SetText(r.title)
 	row.text:SetTextColor(WHITE[1], WHITE[2], WHITE[3])
+	row.range:SetText(r.lo and (r.lo == r.hi and tostring(r.lo) or (r.lo .. "-" .. r.hi)) or "")
+	row.range:SetTextColor(r.color[1], r.color[2], r.color[3])
+	row.range:Show()
 	row.check:Hide()
 	row.glow:Hide()
 	for _, t in ipairs(row.members) do t:Hide() end
@@ -483,6 +491,7 @@ local function Quest(row, r)
 	row.text:ClearAllPoints()
 	row.text:SetPoint("TOPLEFT", TEXT_X, -2)
 	row.text:SetPoint("TOPRIGHT", row.check, "TOPLEFT", -4, 0)
+	row.range:Hide()
 	for _, t in ipairs(row.members) do t:Hide() end
 	row.party = nil -- (its icons painted on the next frame: Paint)
 	row.text:SetText(name)
