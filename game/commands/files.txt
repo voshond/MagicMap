@@ -4,6 +4,7 @@ game/commands/follow.lua
 game/commands/questlog.lua
 game/commands/questwatch.lua
 game/commands/questshare.lua
+game/commands/questlink.lua
 game/commands/questabandon.lua
 game/commands/questdetails.lua
 game/commands/tooltip.lua
