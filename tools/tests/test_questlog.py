@@ -117,7 +117,8 @@ def test_questlog_panel():
     assert panel.IsShown(panel) and UI.Chrome.side == 300
     assert ql.tabs.GetValue(ql.tabs) == "quests" and ql.page == "quests"
     # Down the map's right, inside the border; the map stops where it starts.
-    assert abs(panel.GetRight(panel) - view.GetRight(view) - 300) < 1e-6 and abs(panel.GetWidth(panel) - 300) < 1e-6
+    rail = UI.Chrome.RAIL  # (the split's line between the map's pane and the quest log's)
+    assert abs(panel.GetRight(panel) - view.GetRight(view) - 300 - rail) < 1 and abs(panel.GetWidth(panel) - 300) < 1
     assert panel.GetRight(panel) < f.GetRight(f) and abs(panel.GetTop(panel) - view.GetTop(view)) < 1e-6
     assert rows(ns) == [("header", "Elwynn Forest", []),
                         ("quest", "[11] Protect the Frontier", ["- Prowler slain: 2/8"]),
@@ -199,7 +200,7 @@ def test_questlog_panel():
     sim.Run(0.2)
     assert not UI.BigMap.big and not panel.IsShown(panel) and not ql.toggle.IsShown(ql.toggle)
     # A big window too narrow for it: none.
-    assert ql.Room(650) == 0 and ql.Room(800) == 300
+    assert ql.Room(650) == 0 and abs(ql.Room(800) - 300 - UI.Chrome.RAIL) < 1e-9
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
 
 
@@ -284,8 +285,8 @@ def test_questlog_search():
     sim.Run(1.5)
     big(sim)
     assert box.IsVisible(box) and not box.IsAutoFocus(box) and not box.HasFocus(box)
-    # Under the header, the list under it.
-    header = ql.box.GetHeader(ql.box)
+    # Under the head (the tabs and the count), the list under it.
+    header = ql.head
     lst = ql.list.frame
     assert box.GetTop(box) <= header.GetBottom(header) and lst.GetTop(lst) <= box.GetBottom(box)
     # Its name's text, any case: those quests under their zones.

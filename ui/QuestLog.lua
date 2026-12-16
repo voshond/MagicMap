@@ -29,10 +29,8 @@ local Window, Chrome, Camera, Motion, Kit = UI.Window, UI.Chrome, UI.Camera, UI.
 local Command = ns.Game.Command
 local PartyQuest = UI.PartyQuest
 
-local WIDTH = 300
 local MIN_MAP = 400 -- px of map it leaves at least: a narrower big window has no quest log
-local LEVEL = 500 -- over the frame's: under the border's (ui/Chrome.lua's 505), over the map's
-local HEAD = 32 -- the panel's header: the tabs and the count
+local HEAD = 32 -- the pane's head: the tabs and the count
 local BOTTOM = 10 -- the list's room above the panel's bottom border
 local SEARCH_H = 36 -- the search box's band, under it (FramesUI's md control and a gap)
 local HEADER_H, TITLE_H, LINE_H = 24, 18, 14
@@ -49,7 +47,7 @@ local LINE_GREY = 0.8
 local CHAIN = "|cffa59f8b" -- a quest's step in its chain, after its name ("2/5": model/Chain.lua)
 local ACTIVE, TURN_IN = "Quest-In-Progress-Icon-yellow", "questturnin" -- the client's quest icons, where it has them
 
-local QuestLog = { on = true, WIDTH = WIDTH, PAD = PAD }
+local QuestLog = { on = true, PAD = PAD }
 UI.QuestLog = QuestLog
 
 local function Has(atlas) return C_Texture.GetAtlasInfo(atlas) ~= nil end
@@ -65,43 +63,49 @@ end
 QuestLog.Font = Font
 
 local frame = Window.frame
--- The panel's host, at its level before FramesUI builds in it: a frame's children start one level over it, and raising
--- it after would leave them under its fill and the map.
-local panel = CreateFrame("Frame", nil, frame)
-panel:SetFrameLevel(frame:GetFrameLevel() + LEVEL)
-panel:SetWidth(WIDTH)
-local box = Kit:Panel(panel, { header = HEAD, padding = 0, shine = false })
-box:SetAllPoints(panel)
-panel:EnableMouse(true) -- (the map under it takes no press)
-panel:Hide()
-QuestLog.box, QuestLog.panel = box, panel
--- The pages' height, and who sizes by it (the list, the details, the diagram): the window's height inside the border,
--- under the tabs. Set from the window's size (a scroll area sized by two anchors hears no change in every client).
+-- The quest log's pane in the window's layout (ui/Chrome.lua's split): shown with the quest log (Chrome.SetSide), its
+-- width dragged on its rail. Its head holds the tabs and the count; the pages fill the rest.
+local panel = Chrome.questPane
+panel:EnableMouse(true) -- (the map beside it takes no press through it)
+panel:Hide() -- (shown with the quest log: the step below)
+QuestLog.panel = panel
+local head = CreateFrame("Frame", nil, panel)
+head:SetPoint("TOPLEFT")
+head:SetPoint("TOPRIGHT")
+head:SetHeight(HEAD)
+QuestLog.head = head
+
+-- The pages' size, and who sizes by it (the list, the details, the diagram): the pane's width (Chrome.side) and the
+-- window's height inside the border, under the head. Set from the window's size and the pane's width (a scroll area
+-- sized by two anchors hears no change in every client).
 local fits, insets = {}, Chrome.border.insets
-local function PageHeight() return frame:GetHeight() - insets[2] - insets[4] - HEAD end
-function QuestLog.OnHeight(fn)
+local function PageSize()
+	return math.max(1, Chrome.side), math.max(1, frame:GetHeight() - insets[2] - insets[4] - HEAD)
+end
+function QuestLog.OnSize(fn)
 	fits[#fits + 1] = fn
-	fn(PageHeight())
+	fn(PageSize())
 end
 local function Fit()
-	local h = PageHeight()
-	for _, fn in ipairs(fits) do fn(h) end
+	local w, h = PageSize()
+	for _, fn in ipairs(fits) do fn(w, h) end
 end
+QuestLog.Fit = Fit
 Chrome.OnInsets(function(now)
 	insets = now
-	panel:ClearAllPoints()
-	panel:SetPoint("TOPRIGHT", -now[3], -now[2])
-	panel:SetPoint("BOTTOMRIGHT", -now[3], now[4])
 	Fit()
 end)
+Chrome.OnSide(Fit)
 frame:HookScript("OnSizeChanged", Runtime.Wrap("map: quest log size", Fit))
 
-local count = Font(box:GetHeader():CreateFontString(nil, "OVERLAY"), "label")
+local count = Font(head:CreateFontString(nil, "OVERLAY"), "label")
 count:SetPoint("RIGHT", -PAD - 2, 0)
 QuestLog.count = count
 
 -- The pages under the tabs: Quests (the list, or a quest's details in its place) and Chain.
-local content = box:GetContent()
+local content = CreateFrame("Frame", nil, panel)
+content:SetPoint("TOPLEFT", 0, -HEAD)
+content:SetPoint("BOTTOMRIGHT")
 local pages = {}
 QuestLog.pages = pages
 for _, name in ipairs({ "quests", "chain" }) do
@@ -116,7 +120,7 @@ local Layout -- (below)
 local query -- the search box's text, lowercased and trimmed; nil while empty
 
 local search = Kit:SearchBox(pages.quests, {
-	width = WIDTH - 2 * PAD,
+	width = Chrome.QUESTLOG_W - 2 * PAD,
 	onChange = Runtime.Wrap("map: quest log search", function(_, text)
 		local trimmed = (text or ""):match("^%s*(.-)%s*$"):lower()
 		local q = trimmed ~= "" and trimmed or nil
@@ -128,6 +132,7 @@ local search = Kit:SearchBox(pages.quests, {
 })
 search:SetPoint("TOPLEFT", pages.quests, "TOPLEFT", PAD, -4)
 QuestLog.search = search
+QuestLog.OnSize(function(w) search:SetWidth(math.max(1, w - 2 * PAD)) end)
 
 local none = Font(pages.quests:CreateFontString(nil, "OVERLAY"), "muted")
 none:SetPoint("TOP", 0, -SEARCH_H - PAD)
@@ -181,13 +186,14 @@ function QuestLog.Page(name)
 	if name ~= "quests" then search.edit:ClearFocus() end
 end
 
-QuestLog.tabs = Kit:Tabs(box, {
-	tabs = { { value = "quests", label = "Quests" }, { value = "chain", label = "Chain" } },
+-- The tabs: FramesUI's segment control in the head (a Panel's Tabs need a panel of their own: the pane is the window's).
+QuestLog.tabs = Kit:SegmentButton(head, {
+	options = { { value = "quests", label = "Quests" }, { value = "chain", label = "Chain" } },
 	value = "quests",
-	left = PAD,
 	size = "sm",
 	onChange = Runtime.Wrap("map: quest log tab", function(_, value) QuestLog.Page(value) end),
 })
+QuestLog.tabs:SetPoint("LEFT", head, "LEFT", PAD, 0)
 
 -- The map grown with the log out (a big window too narrow for it: false, the client's log instead).
 local function Out(id)
@@ -492,7 +498,7 @@ end
 QuestLog.rows = {} -- every quest row the list made (QuestRow)
 
 local list = Kit:VirtualList(pages.quests, {
-	width = WIDTH,
+	width = Chrome.QUESTLOG_W,
 	rowTypes = {
 		header = Kit:NavHeaderRow({ height = HEADER_H }), -- (the zone, its level range a pill, the fold on the right)
 		quest = { height = function(item) return QuestHeight(item.data) end, create = QuestRow, bind = BindQuest },
@@ -509,7 +515,7 @@ local list = Kit:VirtualList(pages.quests, {
 })
 list:SetPoint("TOPLEFT", pages.quests, "TOPLEFT", 0, -SEARCH_H)
 QuestLog.list = list
-QuestLog.OnHeight(function(h) list:SetSize(WIDTH, math.max(1, h - SEARCH_H - BOTTOM)) end)
+QuestLog.OnSize(function(w, h) list:SetSize(w, math.max(1, h - SEARCH_H - BOTTOM)) end)
 
 -- The list (the search box and the rows) shown, or put away while a quest's details take its place (its scroll kept).
 function QuestLog.SetListShown(on)
@@ -614,10 +620,13 @@ QuestLog.Layout = Layout
 -- Shown on the big map once it's grown (and with it the room on the map's right), laid out as the log changes
 ---------------------------------------------------------------------------
 
--- px it takes off the map's right in a big window w wide: WIDTH, or 0 (off, or a window too narrow for it).
-function Fits(w) return w - WIDTH >= MIN_MAP end
+-- The pane's width: as dragged (UI.saved.questlogWidth), else the layout's own.
+local function Width() return UI.saved and UI.saved.questlogWidth or Chrome.QUESTLOG_W end
+
+-- px it takes off the map's right in a big window w wide: its width, or 0 (off, or a window too narrow for it).
+function Fits(w) return w - Width() >= MIN_MAP end
 function QuestLog.Room(w)
-	return QuestLog.on and Fits(w) and WIDTH or 0
+	return QuestLog.on and Fits(w) and Width() + Chrome.RAIL or 0
 end
 
 -- The toggle: a chevron at the map's top right, on the zoom buttons' centre line, against the panel (Blizzard's spellbook page arrows): right, ">",
@@ -660,7 +669,8 @@ Runtime.Step("ui", "map: quest log", function()
 		if want then content:Hide() end
 		panel:SetShown(want)
 		if not want then search.edit:ClearFocus() end -- (the keyboard back to the game)
-		Chrome.SetSide(want and WIDTH or 0)
+		Chrome.SetSide(want and Width() or 0)
+		Fit()
 		if want then return end
 	end
 	if not want then return end

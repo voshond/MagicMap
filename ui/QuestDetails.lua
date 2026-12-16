@@ -19,11 +19,12 @@ local Command = ns.Game.Command
 local PartyQuest = UI.PartyQuest
 
 local page = QuestLog.pages.quests
-local WIDTH, PAD, Font = QuestLog.WIDTH, QuestLog.PAD, QuestLog.Font
+local PAD, Font = QuestLog.PAD, QuestLog.Font
 local BAND = 32 -- the Back button's band
 local BAR = 36 -- the buttons' bar
 local BUTTON_W, BUTTON_GAP = 64, 6
-local TEXT_W = WIDTH - 2 * PAD - 10 -- (the scroll bar's room)
+local BAR_ROOM = 10 -- the scroll bar's room on the right
+local TEXT_W = 1 -- the texts' width: the pane's, less the padding and the bar (QuestLog.OnSize)
 local GAP, PARA = 6, 3 -- px under a text, between a quest's paragraphs
 local ICON, CELL_H, COL_W = 32, 40, 136 -- a reward: its icon, its cell, two a row
 local STEP_H = 18 -- a chain quest's line
@@ -62,9 +63,8 @@ band:SetPoint("LEFT", back:GetFrame(), "RIGHT", 6, 0)
 band:SetPoint("RIGHT", details, "TOPRIGHT", -PAD, 0)
 QuestDetails.band = band
 
-local view = Kit:ScrollArea(details, { width = WIDTH, height = 200 })
+local view = Kit:ScrollArea(details, { width = 300, height = 200 })
 view:SetPoint("TOPLEFT", details, "TOPLEFT", 0, -BAND)
-QuestLog.OnHeight(function(h) view:SetSize(WIDTH, math.max(1, h - BAND - BAR)) end)
 local body = view:GetContent()
 QuestDetails.scroll, QuestDetails.body = view, body
 
@@ -83,6 +83,15 @@ local function Action(label, fn)
 	slot = slot + BUTTON_W + BUTTON_GAP
 	return b
 end
+local Relayout -- (below: the details laid out again at the pane's new width)
+QuestLog.OnSize(function(w, h)
+	view:SetSize(w, math.max(1, h - BAND - BAR))
+	local textW = math.max(1, w - 2 * PAD - BAR_ROOM)
+	if textW ~= TEXT_W then
+		TEXT_W = textW
+		if Relayout then Relayout() end
+	end
+end)
 local abandon = Action("Abandon", function(d) Command({ kind = "questabandon", quest = d.id }) end)
 local share = Action("Share", function(d) Command({ kind = "questshare", quest = d.id }) end)
 local track = Action("Untrack", function(d) Command({ kind = "questwatch", quest = d.id, on = not d.watched }) end)
@@ -303,6 +312,8 @@ function QuestDetails.Close()
 	QuestLog.SetListShown(true)
 	Command({ kind = "questdetails", quest = false })
 end
+
+function Relayout() laidRev = nil end -- (the step lays it out again)
 
 -- Ask Game for quest id's details: shown in the list's place once they're read.
 function QuestDetails.Open(id)

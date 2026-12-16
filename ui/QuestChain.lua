@@ -13,7 +13,7 @@ local UI, Model, Runtime = ns.UI, ns.Model, ns.Runtime
 local QuestLog, QuestDetails, Window, Kit = UI.QuestLog, UI.QuestDetails, UI.Window, UI.Kit
 
 local page = QuestLog.pages.chain
-local WIDTH, PAD, Font = QuestLog.WIDTH, QuestLog.PAD, QuestLog.Font
+local PAD, Font = QuestLog.PAD, QuestLog.Font
 local CAPTION, LEGEND = 26, 24 -- the line over the diagram, and the one under it
 local NODE_W, NODE_H, SLOT_GAP, LEVEL_GAP = 132, 26, 14, 30
 local WRAP_FROM, WRAP_ACROSS = 5, 3 -- so many quests with nothing beyond them stand in rows of three
@@ -160,10 +160,10 @@ local NodeLeft = Runtime.Wrap("map: quest chain left", function(_, _, f)
 	if GameTooltip:IsOwned(f) then GameTooltip:Hide() end
 end)
 
-local diagram = Kit:Diagram(page, { width = WIDTH, height = 200, minZoom = 0.4, maxZoom = 1.5,
+local diagram = Kit:Diagram(page, { width = 300, height = 200, minZoom = 0.4, maxZoom = 1.5,
 	onNodeClick = NodeClicked, onNodeEnter = NodeEntered, onNodeLeave = NodeLeft })
 diagram:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -CAPTION)
-QuestLog.OnHeight(function(h) diagram:SetSize(WIDTH, math.max(1, h - CAPTION - LEGEND)) end)
+QuestLog.OnSize(function(w, h) diagram:SetSize(w, math.max(1, h - CAPTION - LEGEND)) end)
 QuestChain.diagram = diagram
 
 -- The quest the tab shows: asked for, else the details', the followed one, the log's first.
