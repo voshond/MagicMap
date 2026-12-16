@@ -30,6 +30,7 @@
 ---@field quests? MM.ObsQuests      on change: your quest log
 ---@field questlog? MM.ObsQuestLog  on change: your whole quest log, its headers and quests in order, read while the big map is up
 ---@field questdetails? MM.ObsQuestDetails|false  on change: the details of the quest the big map's quest log opened; false: none asked for, or it left the log
+---@field questsdone? table<integer, boolean> on change: the quests you handed in (game/parts/QuestsDone.lua)
 ---@field party? MM.ObsPartyMember[]  on change: your party's other members and which quests of your log each has, read while the big map is up; {}: in none
 ---@field places? MM.ObsPlace[]      on change: live places the game marks (Atlas has the static ones)
 ---@field corpse? MM.Pos|false       on change: false = no corpse known
