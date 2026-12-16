@@ -293,6 +293,30 @@ def test_questlog_zone_order():
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
 
 
+def test_questlog_recycled_selection():
+    L, sim, ns, G = client([CANDLES], followed=60)
+    big(sim)
+    candles = row(ns, "[7] Kobold Candles")
+    assert candles.selectedFill.IsShown(candles.selectedFill)
+    assert candles.text.GetTextColor(candles.text)[:3] == (1, 0.82, 0)
+
+    # Replace the only quest so the list must reuse its selected row.
+    L.execute("""local Sim = ...
+        Sim.quests[60] = nil
+        Sim.quests[52] = { title = "Protect the Frontier", level = 11, header = "Elwynn Forest",
+            map = 1429, x = 0.5, y = 0.5, complete = false, objectives = {} }""", sim)
+    sim.superTracked = 0
+    sim.FireEvent("QUEST_LOG_UPDATE")
+    sim.Run(1.5)
+    frontier = row(ns, "[11] Protect the Frontier")
+    assert same(L, candles, frontier)
+    assert not frontier.selectedFill.IsShown(frontier.selectedFill)
+    assert not frontier.marker.IsShown(frontier.marker)
+    assert frontier.highlight.IsShown(frontier.highlight)
+    assert frontier.text.GetTextColor(frontier.text)[:3] == (1, 0.5, 0.25)
+    assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
+
+
 def test_questlog_search():
     L, sim, ns, G = client([CANDLES, FRONTIER, LOVERS])
     ql = ns.UI.QuestLog

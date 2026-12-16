@@ -618,9 +618,10 @@ end
 QuestLog.rows = {} -- every quest row the list made (QuestRow)
 
 local list = Kit:VirtualList(pages.quests, {
+	beamEdge = "left",
 	width = Chrome.QUESTLOG_W,
 	rowTypes = {
-		header = Kit:NavHeaderRow({ height = HEADER_H }), -- (the zone, its level range a pill, the fold on the right)
+		header = Kit:NavHeaderRow({ height = HEADER_H, haloSide = "left" }), -- (the zone, its level range a pill, the fold on the right)
 		quest = { height = function(item) return QuestHeight(item.data) end, create = QuestRow, bind = BindQuest },
 	},
 	items = {},
