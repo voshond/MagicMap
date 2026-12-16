@@ -261,7 +261,10 @@ def test_questlog_rewards_line():
     icons = [b.GetFrame(b) for b in widgets]
     assert [(b.kind, b.index) for b in icons] == [("choice", 1), ("choice", 2), ("reward", 1), ("reward", 2)]
     assert [S[b.texture].texture for b in widgets] == [135641, 135321, 133750, 133001]
-    assert widgets[2].count.GetText(widgets[2].count) == "5" and widgets[0].count.GetText(widgets[0].count) == ""
+    def count(w):  # (a compact icon makes its count's text only when one shows)
+        return w.count.GetText(w.count) if w.count else ""
+
+    assert count(widgets[2]) == "5" and count(widgets[0]) == ""
     assert candles.xp.GetText(candles.xp) == "450 XP" and candles.xp.IsShown(candles.xp)
     assert candles.money.GetText(candles.money) == "1" + GOLD_ICON + " 25" + SILVER_ICON
     assert abs(sim.state[candles].height - (22 + 17 + 22)) < 1e-6  # (title, objective, foot)

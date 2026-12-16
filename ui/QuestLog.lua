@@ -89,8 +89,12 @@ function QuestLog.OnSize(fn)
 	fits[#fits + 1] = fn
 	fn(PageSize())
 end
+local fitW, fitH -- the size last handed out
 local function Fit()
+	if Chrome.side == 0 then return end -- (hidden: sized when it shows; the grow's every frame costs nothing here)
 	local w, h = PageSize()
+	if w == fitW and h == fitH then return end
+	fitW, fitH = w, h
 	for _, fn in ipairs(fits) do fn(w, h) end
 end
 QuestLog.Fit = Fit
@@ -439,10 +443,17 @@ local function Objective(row, o, k, y, complete)
 	fs:SetText(o.text)
 end
 
+-- The rows' icons' border size, measured once (FramesUI's compact icons: chamfered, cheap enough for every row).
+local borderSize
+local function BorderSize()
+	borderSize = borderSize or Kit:BorderSize(panel)
+	return borderSize
+end
+
 local function Reward(row, k)
 	local icon = row.rewards[k]
 	if not icon then
-		icon = Kit:Icon(row, { size = REWARD_ICON, overlay = false })
+		icon = Kit:Icon(row, { compact = true, size = REWARD_ICON, borderSize = BorderSize() })
 		local f = icon:GetFrame()
 		f:EnableMouse(true)
 		f:SetScript("OnEnter", Runtime.Wrap("map: quest log reward", RewardEntered))
@@ -509,7 +520,7 @@ local function Members(row, r)
 			n = n + 1
 			local icon = row.members[n]
 			if not icon then
-				icon = Kit:Icon(row, { size = MEMBER_ICON, overlay = false })
+				icon = Kit:Icon(row, { compact = true, size = MEMBER_ICON, borderSize = BorderSize() })
 				row.members[n] = icon
 			end
 			icon:ClearAllPoints()
@@ -669,6 +680,7 @@ local laidRev, laidParty, laidChain -- the Model.questlog rev handed to the list
 -- first fill, the rows of the items past it hidden (made, the first time, as they come); then all at once.
 local REVEAL_STEP = 3
 local revealing = 0 -- items handed to the list so far while revealing; false: all of them
+local cut = {} -- (the revealed items, reused)
 function QuestLog.Reveal() revealing = 0 end
 function Layout()
 	local log = Model.questlog
@@ -679,8 +691,8 @@ function Layout()
 		if revealing >= #shown then
 			revealing = false
 		else
-			local cut = {}
 			for k = 1, revealing do cut[k] = shown[k] end
+			for k = revealing + 1, #cut do cut[k] = nil end
 			shown = cut
 		end
 	end
