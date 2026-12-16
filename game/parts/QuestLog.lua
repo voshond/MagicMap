@@ -33,8 +33,8 @@ Runtime.On("QUEST_WATCH_LIST_CHANGED", "game.questlog", Due)
 -- A watch changed by our own Command (game/commands/questwatch.lua): read on the next frame.
 function Game.QuestLogChanged() dirty = true end
 
--- The lines under a quest: its unfinished objectives (QuestLogQuests_AddQuestButton), or done, the one line; was (its
--- last) if the same.
+-- The lines under a quest: its unfinished objectives (QuestLogQuests_AddQuestButton), each with its count (have of
+-- need) and type, or done, the one line; was (its last) if the same.
 local function Lines(id, index, complete, was)
 	local out = {}
 	if complete then
@@ -42,12 +42,15 @@ local function Lines(id, index, complete, was)
 		out[1] = { text = text ~= nil and text ~= "" and text or QUEST_WATCH_QUEST_READY, finished = true }
 	else
 		for _, o in ipairs(C_QuestLog.GetQuestObjectives(id) or NONE) do
-			if o.text and o.text ~= "" and not o.finished then out[#out + 1] = { text = o.text, finished = false } end
+			if o.text and o.text ~= "" and not o.finished then
+				out[#out + 1] = { text = o.text, finished = false, have = o.numFulfilled, need = o.numRequired, type = o.type }
+			end
 		end
 	end
 	if not was or #was ~= #out then return out end
 	for k, o in ipairs(out) do
-		if o.text ~= was[k].text or o.finished ~= was[k].finished then return out end
+		local w = was[k]
+		if o.text ~= w.text or o.finished ~= w.finished or o.have ~= w.have or o.need ~= w.need then return out end
 	end
 	return was
 end

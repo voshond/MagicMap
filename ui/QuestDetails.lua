@@ -1,127 +1,125 @@
--- A quest's details in the big map's quest log, in the list's place inside UI.QuestLog.panel, as Blizzard's
--- QuestMapFrame.DetailsFrame shows them (QuestMapFrame_ShowQuestDetails, QuestInfo.lua): Model.questdetails (game/parts/QuestDetails.lua,
--- read for the quest we name with the questdetails Command), laid out again only when its rev changes:
+-- A quest's details in the big map's quest log, in the list's place on its Quests page (ui/QuestLog.lua), drawn with
+-- FramesUI (ui/Kit.lua): Model.questdetails (game/parts/QuestDetails.lua, read for the quest we name with the
+-- questdetails Command), laid out again only when its rev, the party's or the chains' changes:
 --   * a band: a Back button (the list again, its scroll kept) and the quest's title
---   * a scroll: the title, "Quest Objectives" (what it asks and each objective, done ones greyed and ticked),
---     in a party "Party" (who has it, who hasn't, who can't and why: ui/PartyQuest.lua), "Description", and "Rewards": what you choose one of, what you receive (an icon with its count, its name in its quality's
---     colour, two a row as QuestInfoRewardsFrame), money and experience; hovering a reward shows the item's tooltip (the tooltip Command)
---   * a bar: Abandon, Share (while the quest can be shared: you're in a group), Track or Untrack
--- Opened by a click on a quest in the list (ui/QuestLog.lua), shown once Game has read it, laid out again when the party
--- changes too; back to the list on Back, when the quest leaves the log, or the panel is put away.
+--   * a scroll: the title, "Quest Objectives" (what it asks and each objective, done ones greyed and ticked), in a
+--     party "Party" (who has it, who hasn't, who can't and why: ui/PartyQuest.lua), "Description", "Quest Chain" (its
+--     steps, what it needs first and what it opens, each marked done, in your log, to pick up or not yet:
+--     Model.QuestChain; a click on one in your log opens its details, on any other the Chain tab around it), and
+--     "Rewards": what you choose one of, what you receive (an icon with its count, its name in its quality's colour,
+--     two a row), money and experience; hovering a reward shows the item's tooltip (the tooltip Command)
+--   * a bar: Abandon, Share (while the quest can be shared: you're in a group), Track or Untrack, Chain
+-- Opened by a click on a quest in the list, shown once Game has read it; back to the list on Back, when the quest leaves
+-- the log, or the panel is put away.
 
 local _, ns = ...
 local UI, Model, Runtime = ns.UI, ns.Model, ns.Runtime
-local QuestLog, Window = UI.QuestLog, UI.Window
+local QuestLog, Window, Kit = UI.QuestLog, UI.Window, UI.Kit
 local Command = ns.Game.Command
 local PartyQuest = UI.PartyQuest
 
-local panel = QuestLog.panel
-local WIDTH, HEAD, PAD, Art, Has = QuestLog.WIDTH, QuestLog.HEAD, QuestLog.PAD, QuestLog.Art, QuestLog.Has
+local page = QuestLog.pages.quests
+local PAD, Font = QuestLog.PAD, QuestLog.Font
+local BAND = 32 -- the Back button's band
 local BAR = 36 -- the buttons' bar
-local BUTTON_W, BUTTON_H, BUTTON_GAP, BUTTON_Y = 88, 22, 8, 7
-local BACK = 22
-local TEXT_W = WIDTH - 2 * PAD
+local BUTTON_W, BUTTON_GAP = 64, 6
+local BAR_ROOM = 10 -- the scroll bar's room on the right
+local TEXT_W = 1 -- the texts' width: the pane's, less the padding and the bar (QuestLog.OnSize)
 local GAP, PARA = 6, 3 -- px under a text, between a quest's paragraphs
-local ICON, CELL_H, COL_W = 36, 42, 140 -- a reward: its icon, its cell, two a row
-local WHEEL = 54
+local ICON, CELL_H, COL_W = 32, 40, 136 -- a reward: its icon, its cell, two a row
+local STEP_H = 18 -- a chain quest's line
 local MEMBER = 14 -- a party member's class icon, in its line
 local GOLD, BODY, WHITE = { 1, 0.82, 0 }, { 0.93, 0.89, 0.78 }, { 1, 1, 1 }
 local DONE_GREY = 0.6
-local DIVIDER, BACK_ATLAS = "QuestLog-frame-devider", "common-icon-backarrow"
-local BACK_TEXTURE = "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-%s"
 local TICK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t "
+-- A chain quest's mark by its state (Model.QuestState), as the quest givers' and OneMoreQuest's: done, in your log,
+-- to pick up, not yet (greyed); and its name's colour.
+local STATE_MARK = {
+	done = TICK,
+	log = "|TInterface\\GossipFrame\\ActiveQuestIcon:12|t ",
+	open = "|TInterface\\GossipFrame\\AvailableQuestIcon:12|t ",
+	later = "|TInterface\\GossipFrame\\AvailableQuestIcon:12:12:0:0:16:16:0:16:0:16:110:110:110|t ",
+}
+local STATE_COLOR = { done = { DONE_GREY, DONE_GREY, DONE_GREY }, log = WHITE, open = BODY, later = { 0.72, 0.68, 0.55 } }
 
-local QuestDetails = {}
+local QuestDetails = { STATE_MARK = STATE_MARK, STATE_COLOR = STATE_COLOR }
 UI.QuestDetails = QuestDetails
 
-local details = CreateFrame("Frame", nil, panel)
+local details = CreateFrame("Frame", nil, page)
 details:SetAllPoints()
 details:Hide()
 QuestDetails.frame = details
 
-local back = CreateFrame("Button", nil, details)
-back:SetSize(BACK, BACK)
-back:SetPoint("TOPLEFT", PAD - 4, -4)
-if Has(BACK_ATLAS) then
-	back:SetNormalAtlas(BACK_ATLAS)
-else
-	back:SetNormalTexture(BACK_TEXTURE:format("Up"))
-	back:SetPushedTexture(BACK_TEXTURE:format("Down"))
-end
-back:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-QuestDetails.back = back
-UI.Controls.Tip(back, function() return "Back to the quest log" end)
+local back = Kit:IconButton(details, { symbol = "chevron_left", variant = "ghost", size = "sm",
+	tooltip = "Back to the quest log",
+	onClick = Runtime.Wrap("map: quest details back", function() QuestDetails.Close() end, Runtime.FRAME_MS) })
+back:SetPoint("TOPLEFT", PAD - 2, -4)
+QuestDetails.back = back:GetFrame()
 
-local band = details:CreateFontString(nil, "OVERLAY")
-band:SetFontObject(GameFontNormal)
+local band = Font(details:CreateFontString(nil, "OVERLAY"), "label")
 band:SetJustifyH("LEFT")
 band:SetWordWrap(false)
-band:SetPoint("LEFT", back, "RIGHT", 4, 0)
+band:SetPoint("LEFT", back:GetFrame(), "RIGHT", 6, 0)
 band:SetPoint("RIGHT", details, "TOPRIGHT", -PAD, 0)
 QuestDetails.band = band
-local rule = Art(details:CreateTexture(nil, "ARTWORK"), DIVIDER)
-rule:SetPoint("TOPLEFT", 4, -HEAD + 6)
-rule:SetPoint("TOPRIGHT", -4, -HEAD + 6)
-rule:SetHeight(8)
 
-local view = CreateFrame("ScrollFrame", nil, details)
-view:SetPoint("TOPLEFT", 0, -HEAD)
-view:SetPoint("BOTTOMRIGHT", 0, BAR)
-view:EnableMouseWheel(true)
-local body = CreateFrame("Frame", nil, view)
-body:SetSize(WIDTH, 1)
-view:SetScrollChild(body)
+local view = Kit:ScrollArea(details, { width = 300, height = 200 })
+view:SetPoint("TOPLEFT", details, "TOPLEFT", 0, -BAND)
+local body = view:GetContent()
 QuestDetails.scroll, QuestDetails.body = view, body
-
-local function ScrollTo(y)
-	local most = math.max(0, body:GetHeight() - view:GetHeight())
-	view:SetVerticalScroll(math.max(0, math.min(most, y)))
-end
-view:SetScript("OnMouseWheel", Runtime.Wrap("map: quest details wheel", function(_, delta)
-	ScrollTo(view:GetVerticalScroll() - delta * WHEEL)
-end))
 
 ---------------------------------------------------------------------------
 -- The bar: what you can do with the quest
 ---------------------------------------------------------------------------
 
-local function Action(label, slot, fn)
-	local b = CreateFrame("Button", nil, details, "UIPanelButtonTemplate")
-	b:SetSize(BUTTON_W, BUTTON_H)
-	b:SetPoint("BOTTOMLEFT", PAD + slot * (BUTTON_W + BUTTON_GAP), BUTTON_Y)
-	b:SetText(label)
-	b:SetScript("OnClick", Runtime.Wrap("map: quest details " .. label, function()
-		local d = Model.questdetails
-		if d then fn(d) end
-	end))
+local slot = PAD
+local function Action(label, fn)
+	local b = Kit:Button(details, { text = label, size = "sm", width = BUTTON_W,
+		onClick = Runtime.Wrap("map: quest details " .. label, function()
+			local d = Model.questdetails
+			if d then fn(d) end
+		end, Runtime.FRAME_MS) })
+	b:SetPoint("BOTTOMLEFT", details, "BOTTOMLEFT", slot, (BAR - b:GetHeight()) / 2)
+	slot = slot + BUTTON_W + BUTTON_GAP
 	return b
 end
-local abandon = Action("Abandon", 0, function(d) Command({ kind = "questabandon", quest = d.id }) end)
-local share = Action("Share", 1, function(d) Command({ kind = "questshare", quest = d.id }) end)
-local track = Action("Track", 2, function(d) Command({ kind = "questwatch", quest = d.id, on = not d.watched }) end)
-QuestDetails.abandon, QuestDetails.share, QuestDetails.track = abandon, share, track
+local Relayout -- (below: the details laid out again at the pane's new width)
+QuestLog.OnSize(function(w, h)
+	view:SetSize(w, math.max(1, h - BAND - BAR))
+	local textW = math.max(1, w - 2 * PAD - BAR_ROOM)
+	if textW ~= TEXT_W then
+		TEXT_W = textW
+		if Relayout then Relayout() end
+	end
+end)
+local abandon = Action("Abandon", function(d) Command({ kind = "questabandon", quest = d.id }) end)
+local share = Action("Share", function(d) Command({ kind = "questshare", quest = d.id }) end)
+local track = Action("Untrack", function(d) Command({ kind = "questwatch", quest = d.id, on = not d.watched }) end)
+local chain = Action("Chain", function(d) QuestLog.ShowChain(d.id) end)
+QuestDetails.abandon, QuestDetails.share, QuestDetails.track, QuestDetails.chain = abandon, share, track, chain
 
 ---------------------------------------------------------------------------
--- The scroll's contents: texts and rewards, made as needed, reused
+-- The scroll's contents: texts, chain quests and rewards, made as needed, reused
 ---------------------------------------------------------------------------
 
-local texts, items = {}, {}
-QuestDetails.texts, QuestDetails.cells = texts, items
-local y, textN, itemN = 0, 0, 0 -- the layout's cursor, and how many it has used
+local texts, steps, items = {}, {}, {}
+QuestDetails.texts, QuestDetails.steps, QuestDetails.cells = texts, steps, items
+local y, textN, stepN, itemN = 0, 0, 0, 0 -- the layout's cursor, and how many of each it has used
 
--- The next text, str in font and colour c, wrapped to the width left of x.
-local function Text(str, font, c, x)
+-- The next text, str in style and colour c, wrapped to the width left of x.
+local function Text(str, style, c, x)
 	textN = textN + 1
 	local fs = texts[textN]
 	if not fs then
 		fs = body:CreateFontString(nil, "ARTWORK")
 		fs:SetJustifyH("LEFT")
 		fs:SetJustifyV("TOP")
+		fs:SetWordWrap(true)
 		texts[textN] = fs
 	end
 	x = x or PAD
-	fs:SetFontObject(font)
-	fs:SetWidth(WIDTH - x - PAD)
+	Font(fs, style)
+	fs:SetWidth(TEXT_W - (x - PAD))
 	fs:ClearAllPoints()
 	fs:SetPoint("TOPLEFT", body, "TOPLEFT", x, -y)
 	fs:SetText(str)
@@ -133,14 +131,68 @@ end
 
 local function Heading(str)
 	y = y + GAP
-	Text(str, GameFontNormalLarge, GOLD)
+	Text(str, "h3", GOLD)
 end
 
 local function Paragraphs(str)
 	for paragraph in str:gmatch("[^\n]+") do
-		Text(paragraph, GameFontHighlight, BODY)
+		Text(paragraph, "body", BODY)
 		y = y + PARA
 	end
+end
+
+-- A chain quest e (Model.QuestChain's) clicked: its details where it's in your log, else the Chain tab around it.
+local StepClicked = Runtime.Wrap("map: quest details chain", function(self)
+	local e = self.entry
+	if not e or e.this then return end
+	if e.state == "log" then QuestDetails.Open(e.id) else QuestLog.ShowChain(e.id) end
+end, Runtime.FRAME_MS)
+
+-- A chain quest's line: its mark, its level and name; the quest itself in gold.
+local function Step(e)
+	stepN = stepN + 1
+	local b = steps[stepN]
+	if not b then
+		b = CreateFrame("Button", nil, body)
+		b:SetHeight(STEP_H)
+		b.text = Font(b:CreateFontString(nil, "ARTWORK"), "body")
+		b.text:SetJustifyH("LEFT")
+		b.text:SetWordWrap(false)
+		b.text:SetAllPoints()
+		local hl = b:CreateTexture(nil, "HIGHLIGHT")
+		hl:SetAllPoints()
+		hl:SetColorTexture(1, 1, 1, 0.06)
+		b:SetScript("OnClick", StepClicked)
+		steps[stepN] = b
+	end
+	b.entry = e
+	b:ClearAllPoints()
+	b:SetPoint("TOPLEFT", body, "TOPLEFT", PAD, -y)
+	b:SetWidth(TEXT_W)
+	b.text:SetText(STATE_MARK[e.state] .. ((e.level and ("[" .. e.level .. "] ")) or "") .. e.name)
+	local c = e.this and GOLD or STATE_COLOR[e.state]
+	b.text:SetTextColor(c[1], c[2], c[3])
+	b:Show()
+	y = y + STEP_H
+end
+
+-- The quests around the quest (Model.QuestChain): its chain step by step, what it needs first, what it opens.
+local function Chain(d)
+	local c = Model.QuestChain(d.id)
+	if #c.steps == 0 and #c.requires == 0 and #c.unlocks == 0 then return end
+	Heading(c.step and ("Quest Chain (" .. c.step .. " of " .. c.total .. ")") or "Before and After")
+	for _, e in ipairs(c.steps) do Step(e) end
+	if #c.requires > 0 then
+		y = y + PARA
+		Text(c.any and "Needs one of these first:" or "Needs first:", "label", GOLD)
+		for _, e in ipairs(c.requires) do Step(e) end
+	end
+	if #c.unlocks > 0 then
+		y = y + PARA
+		Text(#c.unlocks == 1 and "Unlocks:" or ("Unlocks " .. #c.unlocks .. " quests:"), "label", GOLD)
+		for _, e in ipairs(c.unlocks) do Step(e) end
+	end
+	y = y + GAP
 end
 
 local function Entered(self)
@@ -152,18 +204,13 @@ local function Left() Command({ kind = "tooltip", owner = false }) end
 local function NewItem()
 	local b = CreateFrame("Button", nil, body)
 	b:SetSize(COL_W, CELL_H)
-	b.icon = b:CreateTexture(nil, "ARTWORK")
-	b.icon:SetSize(ICON, ICON)
-	b.icon:SetPoint("TOPLEFT", 0, -2)
-	b.count = b:CreateFontString(nil, "OVERLAY")
-	b.count:SetFontObject(GameFontHighlightSmall)
-	b.count:SetPoint("BOTTOMRIGHT", b.icon, "BOTTOMRIGHT", -2, 2)
-	b.name = b:CreateFontString(nil, "ARTWORK")
-	b.name:SetFontObject(GameFontNormalSmall)
+	b.icon = Kit:Icon(b, { size = ICON })
+	b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", 0, -2)
+	b.icon:GetFrame():EnableMouse(false) -- (the cell takes the mouse: its tooltip)
+	b.name = Font(b:CreateFontString(nil, "ARTWORK"), "small")
 	b.name:SetJustifyH("LEFT")
 	b.name:SetWidth(COL_W - ICON - 8)
-	b.name:SetPoint("LEFT", b.icon, "RIGHT", 6, 0)
-	b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+	b.name:SetPoint("LEFT", b.icon:GetFrame(), "RIGHT", 6, 0)
 	b:SetScript("OnEnter", Runtime.Wrap("map: quest details item", Entered))
 	b:SetScript("OnLeave", Runtime.Wrap("map: quest details item left", Left))
 	return b
@@ -178,7 +225,7 @@ local function Item(r, kind, id, col)
 	b:ClearAllPoints()
 	b:SetPoint("TOPLEFT", body, "TOPLEFT", PAD + col * COL_W, -y)
 	b.icon:SetTexture(r.texture)
-	b.count:SetText(r.count > 1 and r.count or "")
+	b.icon:SetCount(r.count)
 	b.name:SetText(r.name)
 	b.name:SetTextColor(r.color[1], r.color[2], r.color[3])
 	b:Show()
@@ -197,37 +244,38 @@ local function Rewards(d)
 	if #d.choices == 0 and #d.items == 0 and d.money <= 0 and d.xp <= 0 then return end
 	Heading("Rewards")
 	if #d.choices > 0 then
-		Text("You will be able to choose one of these rewards:", GameFontHighlight, BODY)
+		Text("You will be able to choose one of these rewards:", "body", BODY)
 		Grid(d.choices, "choice", d.id)
 	end
-	Text("You will receive:", GameFontHighlight, BODY)
+	Text("You will receive:", "body", BODY)
 	Grid(d.items, "reward", d.id)
-	if d.money > 0 then Text("Money: " .. d.coins, GameFontHighlight, WHITE) end
-	if d.xp > 0 then Text("Experience: " .. d.xp, GameFontHighlight, WHITE) end
+	if d.money > 0 then Text("Money: " .. d.coins, "body", WHITE) end
+	if d.xp > 0 then Text("Experience: " .. d.xp, "body", WHITE) end
 end
 
 local function Party(d)
 	if not PartyQuest.Any() then return end
 	Heading("Party")
-	for _, line in ipairs(PartyQuest.Lines(d.id, MEMBER)) do Text(line, GameFontHighlight, WHITE) end
+	for _, line in ipairs(PartyQuest.Lines(d.id, MEMBER)) do Text(line, "body", WHITE) end
 end
 
 local opened, seen -- the quest asked for; Game's read of it came
-local laidRev, laidId, laidParty -- the Model.questdetails rev laid out, its quest, and the party's rev (PartyQuest.Rev)
+local laidRev, laidId, laidParty, laidChain -- the Model.questdetails rev laid out, its quest, the party's rev
+-- (PartyQuest.Rev) and the chains' (Model.chainRev)
 
 local function Fill(d)
-	laidRev, laidParty = d.rev, PartyQuest.Rev()
-	y, textN, itemN = PAD, 0, 0
+	laidRev, laidParty, laidChain = d.rev, PartyQuest.Rev(), Model.chainRev
+	y, textN, stepN, itemN = PAD, 0, 0, 0
 	band:SetText(d.title)
-	Text(d.title, GameFontNormalLarge, GOLD)
+	Text(d.title, "h2", GOLD)
 	if d.objectivesText ~= "" or #d.objectives > 0 then
 		Heading("Quest Objectives")
 		Paragraphs(d.objectivesText)
 		for _, o in ipairs(d.objectives) do
 			if o.finished then
-				Text(TICK .. o.text, GameFontHighlight, { DONE_GREY, DONE_GREY, DONE_GREY })
+				Text(TICK .. o.text, "body", { DONE_GREY, DONE_GREY, DONE_GREY })
 			else
-				Text("- " .. o.text, GameFontHighlight, BODY)
+				Text("- " .. o.text, "body", BODY)
 			end
 		end
 	end
@@ -236,11 +284,13 @@ local function Fill(d)
 		Heading("Description")
 		Paragraphs(d.text)
 	end
+	Chain(d)
 	Rewards(d)
 	for i = textN + 1, #texts do texts[i]:Hide() end
+	for i = stepN + 1, #steps do steps[i]:Hide() end
 	for i = itemN + 1, #items do items[i]:Hide() end
-	body:SetHeight(math.max(1, y + PAD))
-	ScrollTo(laidId == d.id and view:GetVerticalScroll() or 0)
+	view:SetContentHeight(math.max(1, y + PAD))
+	view:ScrollTo(laidId == d.id and view:GetScroll() or 0, true)
 	laidId = d.id
 	abandon:SetEnabled(d.canAbandon)
 	share:SetEnabled(d.canShare)
@@ -263,15 +313,20 @@ function QuestDetails.Close()
 	Command({ kind = "questdetails", quest = false })
 end
 
+function Relayout() laidRev = nil end -- (the step lays it out again)
+
 -- Ask Game for quest id's details: shown in the list's place once they're read.
 function QuestDetails.Open(id)
+	QuestLog.Page("quests")
 	if opened == id then return end
 	opened, seen, laidRev = id, false, nil
 	Command({ kind = "questdetails", quest = id })
 end
 
-back:SetScript("OnClick", Runtime.Wrap("map: quest details back", QuestDetails.Close))
-panel:HookScript("OnHide", Runtime.Wrap("map: quest details hidden", QuestDetails.Close))
+-- The quest whose details are open (or asked for), nil: the list.
+function QuestDetails.Opened() return opened end
+
+QuestLog.panel:HookScript("OnHide", Runtime.Wrap("map: quest details hidden", QuestDetails.Close))
 
 Runtime.Step("ui", "map: quest details", function()
 	if not opened then return end
@@ -281,7 +336,7 @@ Runtime.Step("ui", "map: quest details", function()
 		return
 	end
 	seen = true
-	if d.rev ~= laidRev or PartyQuest.Rev() ~= laidParty then Fill(d) end
+	if d.rev ~= laidRev or PartyQuest.Rev() ~= laidParty or Model.chainRev ~= laidChain then Fill(d) end
 	if not details:IsShown() then
 		QuestLog.SetListShown(false)
 		details:Show()

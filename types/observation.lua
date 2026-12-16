@@ -30,6 +30,7 @@
 ---@field quests? MM.ObsQuests      on change: your quest log
 ---@field questlog? MM.ObsQuestLog  on change: your whole quest log, its headers and quests in order, read while the big map is up
 ---@field questdetails? MM.ObsQuestDetails|false  on change: the details of the quest the big map's quest log opened; false: none asked for, or it left the log
+---@field questsdone? table<integer, boolean> on change: the quests you handed in (game/parts/QuestsDone.lua)
 ---@field party? MM.ObsPartyMember[]  on change: your party's other members and which quests of your log each has, read while the big map is up; {}: in none
 ---@field places? MM.ObsPlace[]      on change: live places the game marks (Atlas has the static ones)
 ---@field corpse? MM.Pos|false       on change: false = no corpse known
@@ -319,5 +320,5 @@ function Oracles.Inside(quest, col, row) end
 ---@field watched? boolean          in Blizzard's tracker
 ---@field followed? boolean         super-tracked
 ---@field map? MM.UiMapID           its zone's map (GetQuestUiMapID); nil: none given
----@field objectives? { text: string, finished: boolean }[]  what it still needs; done: the one completion line
+---@field objectives? { text: string, finished: boolean, have?: integer, need?: integer, type?: string }[]  what it still needs (numFulfilled of numRequired); done: the one completion line
 ---@field rewards? MM.ObsQuestRewards  what it gives (the same table while unchanged)

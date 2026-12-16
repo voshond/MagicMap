@@ -62,7 +62,7 @@ def test_bigmap():
     r = ns.Atlas.MapRect(1429)
     vw, vh = UI.Window.Size()
     fit = min(vw / (r.col1 - r.col0), vh / (r.row1 - r.row0)) * 0.92
-    assert big.big and fit > 150 / 1.5 and abs(cam().zoom - fit) < 1e-9
+    assert big.big and fit > 150 / 1.5 and abs(cam().zoom - fit) < 0.05  # (the split's panes snap to whole pixels)
     sim.Click(UI.Controls.mode)
     sim.Run(0.4)
     assert not big.big and near(rect(f), small) and abs(cam().zoom - 150) < 1e-9

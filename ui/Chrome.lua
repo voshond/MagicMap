@@ -1,15 +1,15 @@
--- The window's chrome: the template's frame (whose top is a header bar) gives way to its
--- metal border on all four sides from the client's frame atlases; the view fills it, inset by
--- the border's thickness clamped 2..6 (Forever's edge atlases report far more than their visible
--- metal). Above it: the band (title, gear, mode: ui/Title.lua, ui/Controls.lua), the map's
--- controls and the resize grip. Everything else of the template is hidden. Settings > General > Map
--- window > Border swaps the metal for Blizzard's tooltip edge (Chrome.SetBorder): the view and what
--- Chrome.OnInsets places follow the shown one's insets.
+-- The window's chrome: the template's frame gives way to FramesUI's box (ui/Kit.lua: the gold theme's tooltip border),
+-- or, by Settings > General > Map window > Border, the client's metal border on all four sides (its frame atlases) or
+-- Blizzard's tooltip edge (Chrome.SetBorder). Inside it, the window's layout: FramesUI's SplitPanel, the map's pane on
+-- the left (the view fills it) and the quest log's on the right (ui/QuestLog.lua), its rail dragged to size it, the
+-- pane shown only while the quest log is (Chrome.SetSide). Above it: the band (title, gear, mode: ui/Title.lua,
+-- ui/Controls.lua), the map's controls and the resize grip at the window's corner. Everything else of the template
+-- is hidden. The view and what Chrome.OnInsets places follow the shown border's insets.
 
 local _, ns = ...
 local UI = ns.UI
 local Runtime = ns.Runtime
-local Window = UI.Window
+local Window, Kit = UI.Window, UI.Kit
 local frame, view = Window.frame, Window.view
 
 local MAX_INSET = 6 -- px a side, at most
@@ -91,9 +91,21 @@ local function Tooltip(level)
 	return b
 end
 
+-- FramesUI's box (the gold theme's tooltip border): the window's own look, its lines over the map's edge; its fill is
+-- the frame's own (framedFill, below: under the view). Its insets: the split's edge, where its panes start
+-- (SplitPanel.Edges), so the rail tees into its walls.
+local function Framed(level)
+	local b = CreateFrame("Frame", nil, frame)
+	b:SetAllPoints()
+	b:SetFrameLevel(level)
+	b.box = Kit:Box(b, { fill = false })
+	return b
+end
+
 local base = frame:GetFrameLevel()
 
-local borders = { metal = Border(base + LEVEL_BORDER, frame.NineSlice), tooltip = Tooltip(base + LEVEL_BORDER) }
+local borders = { framesui = Framed(base + LEVEL_BORDER), metal = Border(base + LEVEL_BORDER, frame.NineSlice),
+	tooltip = Tooltip(base + LEVEL_BORDER) }
 Chrome.borders = borders
 Chrome.border = borders.metal -- the one shown (Chrome.SetBorder)
 
@@ -103,11 +115,10 @@ band:SetFrameLevel(base + LEVEL_BAND)
 band:SetAllPoints()
 Chrome.band = band
 
--- On the view's corner, as far from it as the metal border puts it (4 px in from the frame's): it moves with the view.
-local metal = borders.metal.insets
+-- At the window's corner, 4 px in from it (over the quest log's pane when it shows): it sizes the whole window.
 local grip = CreateFrame("Button", nil, frame)
 grip:SetSize(14, 14)
-grip:SetPoint("BOTTOMRIGHT", view, "BOTTOMRIGHT", metal[3] - 4, 4 - metal[4])
+grip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -4, 4)
 grip:SetFrameLevel(base + LEVEL_GRIP)
 grip:SetAlpha(0.8)
 grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
@@ -154,9 +165,29 @@ indicators:SetSize(1, 1)
 indicators:SetPoint("TOPRIGHT", view, "TOPRIGHT", -3, -3)
 Chrome.indicators = indicators
 
+-- The window's layout: the map's pane and the quest log's, split by a rail (FramesUI's SplitPanel, no box of its own:
+-- its rail tees into the window's border). The quest log's pane starts hidden (Chrome.SetSide); its width is saved
+-- (UI.saved.questlogWidth) after a drag.
+local QUESTLOG_W, QUESTLOG_MIN, QUESTLOG_MAX = 300, 240, 520
+local split = Kit:SplitPanel(frame, { border = false, padding = 0,
+	panes = { { key = "map", min = 200, padding = 0 }, { key = "questlog", size = QUESTLOG_W, min = QUESTLOG_MIN,
+		max = QUESTLOG_MAX, padding = 0 } },
+	onResize = Runtime.Wrap("map: split", function(_, sizes)
+		if sizes.questlog then
+			UI.saved.questlogWidth = sizes.questlog
+			Chrome.side = sizes.questlog
+			for _, fn in ipairs(Chrome.sided or {}) do fn(sizes.questlog) end
+		end
+	end) })
+split:GetFrame():SetFrameLevel(base + 2) -- (over the view, under the layers on it: the rail alone takes the mouse)
+split:SetPaneShown("questlog", false)
+Chrome.split = split
+Chrome.mapPane, Chrome.questPane = split:GetPane("map"), split:GetPane("questlog")
+Chrome.QUESTLOG_W = QUESTLOG_W
+
 -- Everything of the template but its border's art goes; the map stops where that art begins.
 local KEEP = { [view] = true, [band] = true, [grip] = true, [borders.metal] = true, [borders.tooltip] = true,
-	[controls] = true, [overlay] = true }
+	[borders.framesui] = true, [controls] = true, [overlay] = true, [split:GetFrame()] = true }
 for _, r in ipairs({ frame:GetRegions() }) do r:Hide() end
 for _, c in ipairs({ frame:GetChildren() }) do
 	if not KEEP[c] then c:Hide() end
@@ -169,6 +200,10 @@ backing:SetVertexColor(unpack(TOOLTIP_BACKING))
 backing:SetPoint("TOPLEFT", TOOLTIP_INSET, -TOOLTIP_INSET)
 backing:SetPoint("BOTTOMRIGHT", -TOOLTIP_INSET, TOOLTIP_INSET)
 Chrome.backing = backing
+local framedFill = frame:CreateTexture(nil, "BACKGROUND")
+framedFill:SetAllPoints()
+framedFill:SetColorTexture(Kit:ColorRGBA("panel"))
+Chrome.framedFill = framedFill
 
 -- Who places by the border's insets (ui/Controls.lua: the zoom buttons, the quest pill): fn(insets), now and on each change.
 local placed = {}
@@ -177,30 +212,57 @@ function Chrome.OnInsets(fn)
 	fn(Chrome.border.insets)
 end
 
--- The view inside the border shown, short of the side's room on its right (Chrome.SetSide).
+-- The split inside the border shown (FramesUI's: out to its walls, so its panes start at the insets), laid out again as
+-- the window's size changes; the view fills the map's pane.
 Chrome.side = 0
-local function PlaceView()
-	view:ClearAllPoints()
+local function PlaceSplit()
+	local f = split:GetFrame()
 	local insets = Chrome.border.insets
-	view:SetPoint("TOPLEFT", insets[1], -insets[2])
-	view:SetPoint("BOTTOMRIGHT", -insets[3] - Chrome.side, insets[4])
+	local lead, trail = split:Edges()
+	f:ClearAllPoints()
+	f:SetPoint("TOPLEFT", insets[1] - lead, -(insets[2] - lead))
+	f:SetPoint("BOTTOMRIGHT", -(insets[3] - trail), insets[4] - trail)
+	split:Layout()
 end
+local function PlaceView()
+	PlaceSplit()
+	view:ClearAllPoints()
+	view:SetAllPoints(Chrome.mapPane)
+end
+frame:HookScript("OnSizeChanged", Runtime.Wrap("map: layout", PlaceSplit))
 
--- Settings > General > Map window > Border: "metal" (the client's frame) or "tooltip"; the view and all placed by it follow.
+-- Settings > General > Map window > Border: "framesui" (the window's own), "metal" (the client's frame) or "tooltip";
+-- the view and all placed by it follow. FramesUI's insets are where its split's panes start.
+borders.framesui.insets = (function()
+	local lead, trail = split:Edges()
+	return { lead, lead, trail, trail }
+end)()
+Chrome.RAIL = select(2, split.box:GetMetrics()) -- the rail's line between the panes (a texel), as the map loses it
 function Chrome.SetBorder(style)
-	local shown = borders[style] or borders.metal
+	local shown = borders[style] or borders.framesui
 	for _, b in pairs(borders) do b:SetShown(b == shown) end
 	backing:SetShown(shown == borders.tooltip)
+	framedFill:SetShown(shown == borders.framesui)
 	Chrome.border = shown
 	PlaceView()
 	for _, fn in ipairs(placed) do fn(shown.insets) end
 end
 
--- px kept on the view's right, inside the border, for a panel there (the big map's quest log: ui/QuestLog.lua); 0: none.
--- The map (and the controls and pills placed on it) narrows to leave it.
+-- The quest log's pane shown (px: its width, the saved one if dragged) or hidden (0): the map's pane (and the controls
+-- and pills placed on it) narrows to leave it. Chrome.side: its width while shown, else 0.
 function Chrome.SetSide(px)
-	if px == Chrome.side then return end
-	Chrome.side = px
-	PlaceView()
+	local on = px > 0
+	local want = on and (UI.saved and UI.saved.questlogWidth or px) or 0
+	if want == Chrome.side then return end
+	Chrome.side = want
+	if on then split:SetSizes({ questlog = want }) end
+	split:SetPaneShown("questlog", on)
+	split:Layout()
 end
-Chrome.SetBorder("metal")
+
+-- Who follows the quest log pane's width as it's dragged: fn(px).
+function Chrome.OnSide(fn)
+	Chrome.sided = Chrome.sided or {}
+	Chrome.sided[#Chrome.sided + 1] = fn
+end
+Chrome.SetBorder("framesui")

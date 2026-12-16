@@ -22,6 +22,8 @@ cd "$(dirname "$0")/.."
 .venv/bin/python tools/maplint.py --no-install --no-art -q --baseline tools/maplint-baseline.json
 # wow-ui-testing into .wut/ once, here: the passes' workers each running scripts/fetch-wut.sh on a cold .wut race on .wut.new.
 bash scripts/fetch-wut.sh >/dev/null
+# FramesUI into Libs/ (git-ignored): the TOC lists its files, the quest log is built with it.
+bash scripts/fetch-framesui.sh
 if [ "${1:-}" = --quick ]; then
 	shift
 	# -k picks a few tests: starting workers costs more than they save.

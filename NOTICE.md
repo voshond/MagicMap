@@ -22,6 +22,23 @@ MagicMap is not affiliated with or endorsed by the Questie project, and doesn't 
 logo for itself: it names Questie only to credit this data and, at runtime, to place Questie's own pins
 on its map when Questie is installed.
 
+## Quest chains
+
+`atlas/Chain.lua` (a quest's place in its chain, what it needs first and what it opens, and the tree of the quests
+around it) is ported from **OneMoreQuest** by Vidlec (https://github.com/Vidlec/OneMoreQuest), its
+`Quests/Chain.lua`. `Data/QuestChains.lua` is derived by `tools/gen_chains.py` from `Data/Quests.lua` (so from
+QuestieDB and Questie, above), as OneMoreQuest's `Quests/AvailabilityIndex.lua` indexes it. OneMoreQuest is licensed
+under the GPLv3; its code is used, modified (rewritten for MagicMap's Atlas and Model) and redistributed under those
+terms. MagicMap is not affiliated with OneMoreQuest.
+
+## FramesUI
+
+`Libs/FramesUI/` (the quest log's widgets) is **FramesUI-1.0** by voshond (https://github.com/voshond/frames-ui-lib),
+fetched at the commit `.framesui-version` names by `scripts/fetch-framesui.sh` and shipped in the release zip. It
+bundles LibStub (public domain), Polymorph (MIT, `Libs/FramesUI/Libs/Polymorph/LICENSE`), the Roboto Condensed fonts
+(SIL Open Font License 1.1, `Libs/FramesUI/Fonts/RobotoCondensed-OFL.txt`) and icons drawn from Material Symbols
+(Apache License 2.0, `Libs/FramesUI/Art/MaterialSymbols-LICENSE.txt`), each under its own licence.
+
 ## Boat, zeppelin and tram routes, zone facts
 
 `Data/Transports.lua` is derived by `tools/gen_transports.py` from **MapUtils** by D4KiR

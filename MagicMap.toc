@@ -35,6 +35,7 @@ Data\Npcs.lua
 Data\Objects.lua
 Data\Items.lua
 Data\Quests.lua
+Data\QuestChains.lua
 Data\Interiors.lua
 Data\Light.lua
 Data\Transports.lua
@@ -50,6 +51,7 @@ atlas\UiMaps.lua
 atlas\Areas.lua
 atlas\Places.lua
 atlas\Entities.lua
+atlas\Chain.lua
 atlas\Camera.lua
 atlas\Labels.lua
 atlas\Interiors.lua
@@ -65,6 +67,7 @@ model\Rares.lua
 model\Quests.lua
 model\QuestLog.lua
 model\QuestDetails.lua
+model\Chain.lua
 model\Party.lua
 model\Offers.lua
 model\Places.lua
@@ -125,6 +128,7 @@ game\parts\Addons.lua
 game\parts\Quests.lua
 game\parts\QuestLog.lua
 game\parts\QuestDetails.lua
+game\parts\QuestsDone.lua
 game\parts\Party.lua
 game\parts\Offers.lua
 game\parts\Waypoint.lua
@@ -143,10 +147,57 @@ game\parts\Buttons.lua
 game\parts\Clock.lua
 game\parts\Ride.lua
 
+# FramesUI-1.0 (Libs/ is fetched, never committed: scripts/fetch-framesui.sh)
+Libs\FramesUI\Libs\LibStub\LibStub.lua
+Libs\FramesUI\Libs\Polymorph\Polymorph.lua
+Libs\FramesUI\Core\Init.lua
+Libs\FramesUI\Core\Class.lua
+Libs\FramesUI\Core\Theme.lua
+Libs\FramesUI\Core\Context.lua
+Libs\FramesUI\Core\Pixel.lua
+Libs\FramesUI\Core\State.lua
+Libs\FramesUI\Core\Motion.lua
+Libs\FramesUI\Art\Atlas.lua
+Libs\FramesUI\Art\Symbols.lua
+Libs\FramesUI\Border\Pieces.lua
+Libs\FramesUI\Border\Box.lua
+Libs\FramesUI\Border\Rail.lua
+Libs\FramesUI\Border\Highlight.lua
+Libs\FramesUI\Components\Widget.lua
+Libs\FramesUI\Components\Text.lua
+Libs\FramesUI\Components\Divider.lua
+Libs\FramesUI\Components\Panel.lua
+Libs\FramesUI\Components\Button.lua
+Libs\FramesUI\Components\Checkbox.lua
+Libs\FramesUI\Components\Icon.lua
+Libs\FramesUI\Components\ScrollArea.lua
+Libs\FramesUI\Components\Input.lua
+Libs\FramesUI\Components\Select.lua
+Libs\FramesUI\Components\SegmentButton.lua
+Libs\FramesUI\Components\Handle.lua
+Libs\FramesUI\Components\List.lua
+Libs\FramesUI\Components\Modal.lua
+Libs\FramesUI\Components\SplitPanel.lua
+Libs\FramesUI\Components\Tabs.lua
+Libs\FramesUI\Components\Slider.lua
+Libs\FramesUI\Components\ColorSwatch.lua
+Libs\FramesUI\Components\NavList.lua
+Libs\FramesUI\Components\Toggle.lua
+Libs\FramesUI\Components\ProgressBar.lua
+Libs\FramesUI\Components\Badge.lua
+Libs\FramesUI\Components\SelectionCard.lua
+Libs\FramesUI\Components\ChoiceGroup.lua
+Libs\FramesUI\Components\VirtualList.lua
+Libs\FramesUI\Components\Rows.lua
+Libs\FramesUI\Components\ContextMenu.lua
+Libs\FramesUI\Components\Diagram.lua
+Libs\FramesUI\Core\Finish.lua
+
 # UI
 ui\Camera.lua
 ui\Tip.lua
 ui\Window.lua
+ui\Kit.lua
 ui\Popup.lua
 ui\Feel.lua
 ui\Chrome.lua
@@ -184,6 +235,7 @@ ui\ZoneInfo.lua
 ui\PartyQuest.lua
 ui\QuestLog.lua
 ui\QuestDetails.lua
+ui\QuestChain.lua
 ui\Sockets.lua
 ui\You.lua
 ui\Group.lua

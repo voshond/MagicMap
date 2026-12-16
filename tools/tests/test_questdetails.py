@@ -10,6 +10,7 @@ shows a quest:
     Objectives, Description and Rewards in order, the rewards two a row with their count and quality colour, money and
     experience; Back returns to the list, its scroll kept; the panel put away returns to the list for next time; a
     quest abandoned (gone from the log) returns to the list; the right-click menu's Details opens it too.
+  (The details are FramesUI's: ui/Kit.lua. A button is its widget; its frame is what a click goes to.)
   test_questdetails_buttons: Abandon, Share and Track send their Commands; Abandon is enabled by what the quest allows,
     Share by a group and a pushable quest, Track says Untrack while it's tracked.
   test_questdetails_tooltip: hovering a reward shows the item's tooltip through the tooltip Command, the selected quest
@@ -17,7 +18,7 @@ shows a quest:
 """
 from test_addon import errors
 from test_quests import CANDLES, FRONTIER, LOVERS, client
-from test_questlog import big, row, seq
+from test_questlog import big, menu, row, seq
 
 DETAILS = """local Sim = ...
 local q = Sim.quests[60]
@@ -123,13 +124,14 @@ def test_questdetails_panel():
     L, sim, ns, G = setup()
     UI = ns.UI
     ql, dq = UI.QuestLog, UI.QuestDetails
-    assert not dq.frame.IsShown(dq.frame) and ql.scroll.IsShown(ql.scroll)
-    ql.scroll.SetVerticalScroll(ql.scroll, 40)
-    assert ql.scroll.GetVerticalScroll(ql.scroll) == 40
+    lst = ql.list
+    assert not dq.frame.IsShown(dq.frame) and lst.IsShown(lst)
+    lst.area.ScrollTo(lst.area, 40, True)
+    assert lst.area.GetScroll(lst.area) == 40
     open_candles(ns, sim)
     assert sim.superTracked == 60  # (the click still follows it)
-    assert dq.frame.IsShown(dq.frame) and not ql.scroll.IsShown(ql.scroll) and not ql.title.IsShown(ql.title)
-    assert not ql.count.IsShown(ql.count) and ql.panel.IsShown(ql.panel)
+    assert dq.frame.IsShown(dq.frame) and not lst.IsShown(lst) and not ql.search.IsShown(ql.search)
+    assert ql.panel.IsShown(ql.panel)
     assert dq.band.GetText(dq.band) == "Kobold Candles"
     money = "Money: 1" + GOLD_ICON + " 25" + SILVER_ICON
     assert shown_texts(ns) == [
@@ -137,7 +139,7 @@ def test_questdetails_panel():
         TICK + "Find the mine", "Description", "Bring me 8 candles.", "I mean it.", "Rewards",
         "You will be able to choose one of these rewards:", "You will receive:", money, "Experience: 450"]
     # The finished objective greyed; the body in a light colour, the headings gold.
-    texts = {fs.GetText(fs): fs for fs in seq(dq.texts) if fs.IsShown(fs)}
+    texts = {fs.GetText(fs): fs for fs in seq(dq.texts) if fs.IsShown(fs)}  # (FramesUI's fonts, our colours)
     assert tuple(texts[TICK + "Find the mine"].GetTextColor(texts[TICK + "Find the mine"]))[:3] == (0.6, 0.6, 0.6)
     assert tuple(texts["Description"].GetTextColor(texts["Description"]))[:3] == (1, 0.82, 0)
     assert tuple(texts["I mean it."].GetTextColor(texts["I mean it."]))[0] > 0.9
@@ -146,17 +148,18 @@ def test_questdetails_panel():
     assert [b.name.GetText(b.name) for b in items] == ["Rusty Dagger", "Kobold Mace", "Large Candle", "Gold-Trimmed Cloak"]
     assert [(b.kind, b.index, b.quest) for b in items] == [("choice", 1, 60), ("choice", 2, 60), ("reward", 1, 60), ("reward", 2, 60)]
     at = [b.GetPoint(b, 1) for b in items]
-    assert at[0][3] == at[2][3] == 10 and at[1][3] == at[3][3] == 150 and at[0][4] == at[1][4] and at[2][4] == at[3][4]
-    assert at[2][4] < at[0][4] and sim.state[items[0].icon].width == 36
-    assert items[2].count.GetText(items[2].count) == "5" and not items[3].count.GetText(items[3].count)
+    assert at[0][3] == at[2][3] == 8 and at[1][3] == at[3][3] == 144 and at[0][4] == at[1][4] and at[2][4] == at[3][4]
+    icon = items[0].icon.GetFrame(items[0].icon)
+    assert at[2][4] < at[0][4] and abs(icon.GetWidth(icon) - 32) < 1e-6
+    assert items[2].icon.count.GetText(items[2].icon.count) == "5" and not items[3].icon.count.GetText(items[3].icon.count)
     assert tuple(items[1].name.GetTextColor(items[1].name))[:3] == (0, 0.44, 0.87)
     assert tuple(items[3].name.GetTextColor(items[3].name))[:3] == (0.12, 1, 0)
-    assert dq.body.GetHeight(dq.body) > 300
+    assert dq.scroll.GetContentHeight(dq.scroll) > 300
     # Back: the list, its scroll where it was; nothing asked of Game any more.
     sim.Click(dq.back)
     sim.Run(0.2)
-    assert not dq.frame.IsShown(dq.frame) and ql.scroll.IsShown(ql.scroll) and ql.title.IsShown(ql.title)
-    assert ql.scroll.GetVerticalScroll(ql.scroll) == 40 and ns.Game.detailsQuest is None
+    assert not dq.frame.IsShown(dq.frame) and lst.IsShown(lst) and ql.search.IsShown(ql.search)
+    assert lst.area.GetScroll(lst.area) == 40 and ns.Game.detailsQuest is None
     sim.Run(1.5)
     assert ns.Game.obs.questdetails is False and not dq.frame.IsShown(dq.frame)
     # The map put away and back: the list.
@@ -169,11 +172,11 @@ def test_questdetails_panel():
     f.Show(f)
     sim.Run(0.2)
     big(sim)
-    assert ql.panel.IsShown(ql.panel) and ql.scroll.IsShown(ql.scroll) and not dq.frame.IsShown(dq.frame)
+    assert ql.panel.IsShown(ql.panel) and lst.IsShown(lst) and not dq.frame.IsShown(dq.frame)
     # The right-click menu's Details opens a quest too (without following it).
     sim.FireScript(row(ns, "[11] Protect the Frontier"), "OnClick", "RightButton", False)
-    assert [e.text for e in sim.menu["items"].values()][1] == "Details"
-    sim.Pick(next(e for e in sim.menu["items"].values() if e.text == "Details"))
+    assert menu(ns)[1][0] == "Details"
+    sim.Click(menu(ns)[1][1])
     sim.Run(0.3)
     assert dq.frame.IsShown(dq.frame) and dq.band.GetText(dq.band) == "Protect the Frontier" and sim.superTracked == 60
     assert shown_texts(ns)[:3] == ["Protect the Frontier", "Quest Objectives", "- Prowler slain: 2/8"]
@@ -181,7 +184,7 @@ def test_questdetails_panel():
     L.execute("local Sim = ...; Sim.quests[52] = nil", sim)
     sim.FireEvent("QUEST_LOG_UPDATE")
     sim.Run(2)
-    assert not dq.frame.IsShown(dq.frame) and ql.scroll.IsShown(ql.scroll) and ns.Game.detailsQuest is None
+    assert not dq.frame.IsShown(dq.frame) and lst.IsShown(lst) and ns.Game.detailsQuest is None
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
 
 
@@ -189,6 +192,10 @@ def test_questdetails_buttons():
     L, sim, ns, G = setup()
     dq = ns.UI.QuestDetails
     open_candles(ns, sim)
+
+    def click(button):
+        sim.Click(button.GetFrame(button))
+
     assert dq.abandon.IsEnabled(dq.abandon) and not dq.share.IsEnabled(dq.share)
     assert dq.abandon.GetText(dq.abandon) == "Abandon" and dq.share.GetText(dq.share) == "Share"
     assert dq.track.GetText(dq.track) == "Untrack"
@@ -201,17 +208,17 @@ def test_questdetails_buttons():
     sim.FireEvent("GROUP_ROSTER_UPDATE")
     sim.Run(0.3)
     assert dq.share.IsEnabled(dq.share)
-    sim.Click(dq.share)
+    click(dq.share)
     sim.Run(0.1)
     assert sim.pushed == G.C_QuestLog.GetLogIndexForQuestID(60)
-    sim.Click(dq.abandon)
+    click(dq.abandon)
     sim.Run(0.1)
     assert sim.abandonAsked == 60
     # Track: out of the tracker and the button says so; again, in.
-    sim.Click(dq.track)
+    click(dq.track)
     sim.Run(0.3)
     assert sim.watches[60] is False and dq.track.GetText(dq.track) == "Track"
-    sim.Click(dq.track)
+    click(dq.track)
     sim.Run(0.3)
     assert sim.watches[60] and dq.track.GetText(dq.track) == "Untrack"
     # A quest that can't be abandoned: its button off.
@@ -250,17 +257,21 @@ def test_questlog_rewards_line():
     L, sim, ns, G = setup()
     tip, S = G.GameTooltip, sim.state
     candles, frontier = row(ns, "[7] Kobold Candles"), row(ns, "[11] Protect the Frontier")
-    icons = [b for b in seq(candles.rewards) if b.IsShown(b)]
+    widgets = [b for b in seq(candles.rewards) if b.IsShown(b)]  # (FramesUI's chamfered icons)
+    icons = [b.GetFrame(b) for b in widgets]
     assert [(b.kind, b.index) for b in icons] == [("choice", 1), ("choice", 2), ("reward", 1), ("reward", 2)]
-    assert [S[b.icon].texture for b in icons] == [135641, 135321, 133750, 133001]
-    assert icons[2].count.GetText(icons[2].count) == "5" and icons[0].count.GetText(icons[0].count) == ""
+    assert [S[b.texture].texture for b in widgets] == [135641, 135321, 133750, 133001]
+    def count(w):  # (a compact icon makes its count's text only when one shows)
+        return w.count.GetText(w.count) if w.count else ""
+
+    assert count(widgets[2]) == "5" and count(widgets[0]) == ""
     assert candles.xp.GetText(candles.xp) == "450 XP" and candles.xp.IsShown(candles.xp)
     assert candles.money.GetText(candles.money) == "1" + GOLD_ICON + " 25" + SILVER_ICON
-    assert abs(sim.state[candles].height - (18 + 14 + 4 + 20)) < 1e-6
+    assert abs(sim.state[candles].height - (22 + 17 + 22)) < 1e-6  # (title, objective, foot)
     assert all(abs(b.GetTop(b) - icons[0].GetTop(icons[0])) < 1e-6 for b in icons)  # (all in a line)
-    assert icons[0].GetTop(icons[0]) <= candles.GetTop(candles) - 18 - 14  # (under its objective)
-    assert not any(b.IsShown(b) for b in seq(frontier.rewards)) and not frontier.xp.IsShown(frontier.xp)
-    assert abs(sim.state[frontier].height - (18 + 14 + 4)) < 1e-6
+    assert icons[0].GetTop(icons[0]) <= candles.GetTop(candles) - 22 - 17 + 2  # (under its objective)
+    assert not any(b.IsShown(b) for b in seq(frontier.rewards)) and not (frontier.xp and frontier.xp.IsShown(frontier.xp))
+    assert abs(sim.state[frontier].height - (22 + 17 + 4)) < 1e-6
     selects = sim.selects
     sim.FireScript(icons[3], "OnEnter", False)
     sim.Step()

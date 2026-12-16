@@ -81,7 +81,7 @@ NS_RULES = {
     "model": ({"Model", "Atlas", "Runtime"}, {}),
     "ui": ({"UI", "Atlas", "Runtime"}, {"Game": {"Command"},
                                        "Model": {"Known", "Target", "Route", "you", "hooked", "minimap", "addons", "levels", "build",
-                                                 "waypointSet", "explored", "exploredCells", "interior", "tracking", "skills", "buttons", "clock", "questlog", "questdetails", "party", "PartyOnQuest", "ping", "Focus", "QuestColor", "ZoneColor", "FOLLOW", "Reroute", "Timetable", "legacy"}}),  # types/model.lua, focus.lua
+                                                 "waypointSet", "explored", "exploredCells", "interior", "tracking", "skills", "buttons", "clock", "questlog", "questdetails", "party", "PartyOnQuest", "ChainStep", "QuestChain", "QuestState", "QuestDiagram", "chainRev", "ping", "Focus", "QuestColor", "ZoneColor", "FOLLOW", "Reroute", "Timetable", "legacy"}}),  # types/model.lua, focus.lua
     "game": ({"Game", "Atlas", "Runtime"}, {"UI": {"View"}, "Model": {"Observe", "Load", "SAVED"}}),
     "game/parts": ({"Game", "Atlas", "Runtime"}, {}),
     "game/commands": ({"Game", "Atlas", "Runtime"}, {}),
@@ -478,7 +478,9 @@ def main() -> None:
         paths, problems = [os.path.abspath(f) for f in ns.files], 0
     else:
         problems = check_toc()
-        paths = [os.path.join(ROOT, f) for f in existing_toc_files() if os.path.exists(os.path.join(ROOT, f))]
+        # (a library under Libs/ is its own: its repo lints it, and MagicMap's rules aren't its)
+        paths = [os.path.join(ROOT, f) for f in existing_toc_files()
+                 if os.path.exists(os.path.join(ROOT, f)) and not f.startswith("Libs/")]
     problems += check(paths, ns.globals, os.path.abspath(ns.allow))
     if not ns.globals:
         print(f"{len(paths)} files, {problems} problem{'s' if problems != 1 else ''}")

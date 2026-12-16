@@ -34,6 +34,7 @@ their GPLv3 terms (NOTICE.md); they're committed like the rest.
     .venv/bin/python tools/gen_areagrid.py  local "$W" wowf -o Data/AreaGrid.lua
     .venv/bin/python tools/gen_world.py     local "$W" wowf -o Data   # UiMaps, Areas, Places, ItemIcons
     .venv/bin/python tools/gen_questie.py "$W/_forever_/Interface/AddOns/QuestieDB"
+    .venv/bin/python tools/gen_chains.py    # Data/QuestChains.lua, from Data/Quests.lua
     .venv/bin/python tools/gen_world.py     local "$W" wowf -o Data   # again: ItemIcons for the items kept
     .venv/bin/python tools/gen_labels.py    -o Data/Labels.lua
     .venv/bin/python tools/gen_interiors.py local "$W" wowf -o Data/Interiors.lua   # reads Data/Tiles.lua's maps

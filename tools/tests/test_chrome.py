@@ -48,11 +48,13 @@ def test_chrome():
     assert tuple(saved.window[k] for k in ("left", "top", "w", "h")) == home and saved.zoom == UI.Camera.cam.zoom
     assert ns.Game.minimap.engaged  # (Game takes the Minimap under it)
 
-    # L2: the border's edges claim 95 px; the view stops 2..6 px in, the zoom buttons clear of the grip.
+    # The window's own border (FramesUI's box, ui/Kit.lua): the view stops 1..6 px in (where its split's panes start:
+    # four texels in at the top and left, two at the bottom and right), the zoom buttons clear of the grip.
     left, top, w, h = rect(f)
     vl, vt, vw, vh = rect(view)
     insets = (vl - left, top - vt, left + w - vl - vw, vt - vh - (top - h))
-    assert all(2 <= i <= 6 for i in insets), insets
+    assert all(1 <= i <= 6 for i in insets), insets
+    assert UI.Feel.Get("general.border") == "framesui" and c.framedFill.IsShown(c.framedFill)
     zo, grip = box(ctl.zoomOut), box(c.grip)
     assert zo[1] >= grip[3] or zo[2] <= grip[0], (zo, grip)
     # Levels over the frame's (Core.lua:142-153); the template's own parts hidden.
@@ -122,9 +124,10 @@ def test_chrome():
 
 
 def test_border_style():
-    """General > Map window > Border (general.border): the metal frame by default; Tooltip swaps it live for Blizzard's
-    tooltip edge (unit-frames' look: edge 12, grey 0.5) over a dark backing, and the view, the zoom buttons and the grip
-    follow its insets; saved across a /reload; Metal again is the look it was."""
+    """General > Map window > Border (general.border): MagicMap's own (FramesUI's box) by default; Metal swaps it for the
+    client's frame and Tooltip for Blizzard's tooltip edge (unit-frames' look: edge 12, grey 0.5) over a dark backing,
+    and the view and the zoom buttons follow its insets, the grip staying at the window's corner; saved across a
+    /reload; the default again is the look it was."""
     from fixtures import lua_tools
     L, sim, ns = fresh()
     UI, G = ns.UI, L.globals()
@@ -138,19 +141,25 @@ def test_border_style():
         vl, vt, vw, vh = rect(view)
         return (vl - left, top - vt, left + w - vl - vw, vt - vh - (top - h))
 
+    def near(a, b):  # (FramesUI's split snaps its panes to whole pixels: within one)
+        return all(abs(x - y) < 1 for x, y in zip(a, b))
+
     def zoom_y(ins):
         return max(2, 12 + ins[0] - ins[3]) + 6  # (Controls' PAD 12, bottomY + 6)
 
-    def grip_from_view():
-        g, v = box(c.grip), box(view)
+    def grip_from_view():  # (now from the window's corner: it sizes the whole window)
+        g, v = box(c.grip), box(f)
         return (g[2] - v[2], g[1] - v[1])
 
+    framed = insets(f, view)
+    UI.Feel.Set("general.border", "metal")
+    sim.Run(0.1)
     assert UI.Feel.Get("general.border") == "metal" and same(c.border, metal)
     assert shown(metal) and not shown(tip) and not shown(c.backing)
     before = insets(f, view)
     point = ctl.zoomOut.GetPoint(ctl.zoomOut)
     grip = grip_from_view()
-    assert tuple(metal.insets[i] for i in (1, 2, 3, 4)) == before and point[4] == zoom_y(before)
+    assert near(tuple(metal.insets[i] for i in (1, 2, 3, 4)), before) and point[4] == zoom_y(tuple(metal.insets.values()))
 
     UI.Feel.Set("general.border", "tooltip")
     sim.Run(0.1)
@@ -159,7 +168,7 @@ def test_border_style():
     assert b.edgeFile == "Interface\\Tooltips\\UI-Tooltip-Border" and b.edgeSize == 12
     assert tip.GetBackdropBorderColor(tip) == (0.5, 0.5, 0.5, 1)
     assert tip.GetFrameLevel(tip) - f.GetFrameLevel(f) == 505
-    assert insets(f, view) == (3, 3, 3, 3)
+    assert near(insets(f, view), (3, 3, 3, 3))
     zo = ctl.zoomOut.GetPoint(ctl.zoomOut)
     assert (zo[0], zo[3], zo[4]) == ("BOTTOMRIGHT", -12, zoom_y((3, 3, 3, 3)))
     assert grip_from_view() == grip  # (it moved with the view)
@@ -170,13 +179,16 @@ def test_border_style():
     sim2.Step()
     c2, w2 = ns2.UI.Chrome, ns2.UI.Window
     assert L2.eval("rawequal")(c2.border, c2.borders.tooltip) and shown(c2.borders.tooltip) and not shown(c2.borders.metal)
-    assert insets(w2.frame, w2.view) == (3, 3, 3, 3)
+    assert near(insets(w2.frame, w2.view), (3, 3, 3, 3))
     assert not errors(sim2, ns2), "\n\n".join(errors(sim2, ns2))
 
     UI.Feel.Set("general.border", "metal")
     sim.Run(0.1)
     assert same(c.border, metal) and shown(metal) and not shown(tip) and not shown(c.backing)
-    assert insets(f, view) == before and ctl.zoomOut.GetPoint(ctl.zoomOut)[4] == point[4] and grip_from_view() == grip
+    assert near(insets(f, view), before) and ctl.zoomOut.GetPoint(ctl.zoomOut)[4] == point[4] and grip_from_view() == grip
+    UI.Feel.Set("general.border", "framesui")
+    sim.Run(0.1)
+    assert same(c.border, c.borders.framesui) and not shown(metal) and near(insets(f, view), framed)
     assert "feel" not in G.MagicMap2DB.UI or G.MagicMap2DB.UI.feel is None or G.MagicMap2DB.UI.feel["general.border"] is None
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
 

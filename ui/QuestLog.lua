@@ -1,162 +1,161 @@
--- The big map's quest log: a panel down the map's right side, inside the border (the map narrows to leave it:
--- Chrome.SetSide), as Forever's world map lists your quests beside its map (QuestMapFrame's QuestScrollFrame:
--- Blizzard_UIPanels_Game/Mainline/QuestMapFrame.lua, Camelot's: no tabs, the count beside the title). Model.questlog
--- (game/parts/QuestLog.lua: Game reads it only while the big map is up), laid out again only when its rev changes
--- or a header is folded:
---   * a title band, "Quest Log" and how many quests of how many the log holds (red when over)
---   * a search box under it: typed in, only the quests whose name or zone has the text, every zone unfolded
---     ("No quests found" where none has it)
---   * a header a zone, its quests under it, and at its right its level range in its colour for your level; the zone
---     you're in first, then the lowest range (model/QuestLog.lua); a click folds or unfolds it (UI.saved.questCollapsed:
---     by its name)
---   * a quest: its level and name in its difficulty's colour (the pins'), its icon (in progress, or ready to turn in),
---     the glow on the one you follow, a box ticked while it's in Blizzard's tracker (a click: the questwatch
---     Command), under it what it still needs (done: the log's completion line), and under that its rewards in a
---     line: small icons of what you choose from and what you get (hovered: the item's tooltip, the tooltip Command,
---     as the details'), the experience and the money
+-- The big map's quest log: a FramesUI panel (ui/Kit.lua) down the map's right side, inside the border (the map narrows
+-- to leave it: Chrome.SetSide), with two tabs on its header, Quests and Chain, and the count of the log at its right
+-- (red when over). Model.questlog (game/parts/QuestLog.lua: Game reads it only while the big map is up), handed to the
+-- list again only when its rev changes:
+--   * Quests: a search box (typed in, only the quests whose name or zone has the text, every zone unfolded; "No quests
+--     found" where none has it) over a list (FramesUI's VirtualList: only the rows in view are made)
+--   * a header a zone, at its right its level range in its colour for your level; the zone you're in first, then the
+--     lowest range (model/QuestLog.lua); a click folds or unfolds it (UI.saved.questCollapsed: by its name)
+--   * a quest: its level and name in its difficulty's colour (the pins'), its step in its chain ("2/5"), its icon (in
+--     progress, or ready to turn in), the one you follow selected, a box ticked while it's in Blizzard's tracker (the
+--     questwatch Command), under it what it still needs (done: the log's completion line), and under that its rewards
+--     in a line: small icons of what you choose from and what you get (hovered: the item's tooltip, the tooltip
+--     Command), the experience and the money
 --   * in a party, beside a quest's name, a class icon for each other member (ui/PartyQuest.lua): bright, they have it;
 --     faded, they don't; faded red, they can't take it
+--   * Chain: the quest diagram (ui/QuestChain.lua)
 -- Hovering a quest lights its area on the map and shows its pin's tooltip (ui/QuestTooltip.lua), where it has a pin,
--- and under it who in your party has it, who hasn't and who can't (laid out again when the party's rev changes too).
--- A click follows it (the follow Command: Blizzard's super-tracked quest) and flies the map there: to its pin, else
--- its zone whole, and opens its details in the panel (ui/QuestDetails.lua), in the list's place. A shift-click puts
--- its link in chat (the questlink Command), as Blizzard's quest log does. A right-click:
--- Details, Track or Untrack, Follow or Stop following, Share, Abandon, Open in quest log.
--- The wheel scrolls it. The chevron at the map's top right puts it away and brings it back, as Settings > Tracking >
--- Quest log > Quest log on the big map does. With Replace quest log (ui/Replace.lua), L opens the big map with it
--- out, and closes the big map again (Key).
+-- and under it who in your party has it, who hasn't and who can't. A click follows it (the follow Command) and flies
+-- the map there: to its pin, else its zone whole, and opens its details (ui/QuestDetails.lua) in the list's place. A
+-- shift-click puts its link in chat (the questlink Command). A right-click, FramesUI's menu: Details, Track or Untrack,
+-- Follow or Stop following, Show chain, Share, Abandon, Open in quest log.
+-- The chevron at the map's top right puts the panel away and brings it back, as Settings > Quests > Quest log on the
+-- big map does. With Replace quest log (ui/Replace.lua), L opens the big map with it out, and closes the big map
+-- again (Key).
 
 local _, ns = ...
 local UI, Model, Atlas, Runtime = ns.UI, ns.Model, ns.Atlas, ns.Runtime
-local Window, Chrome, Camera, Motion, Menus = UI.Window, UI.Chrome, UI.Camera, UI.Motion, UI.Menus
+local Window, Chrome, Camera, Motion, Kit = UI.Window, UI.Chrome, UI.Camera, UI.Motion, UI.Kit
 local Command = ns.Game.Command
 local PartyQuest = UI.PartyQuest
 
-local WIDTH = 300
 local MIN_MAP = 400 -- px of map it leaves at least: a narrower big window has no quest log
-local LEVEL = 500 -- over the frame's: under the border's (ui/Chrome.lua's 505), over the map's
-local HEAD = 30 -- the title band
-local SEARCH_H = 26 -- the search box's band, under it
-local HEADER_H, TITLE_H, LINE_H = 24, 18, 14
-local PAD = 10
-local TEXT_X = 26 -- a quest's name, past its icon
-local LINE_X = 34 -- its objectives', past the dash
-local CHECK = 14
-local ICON = 16
-local REWARD, REWARD_GAP, REWARD_H = 16, 3, 20 -- a reward's icon, between them, its line
-local MEMBER, MEMBER_GAP, TIP_MEMBER = 13, 2, 14 -- a party member's icon beside a quest's name, between them; in its tooltip
-local WHEEL = 3 * TITLE_H -- px a notch
+local HEAD = 32 -- the pane's head: the tabs and the count
+local BOTTOM = 0 -- the list's room above the pane's bottom (its border's line is the window's)
+local SEARCH_H = 36 -- the search box's band, under it (FramesUI's md control and a gap)
+local HEADER_H = 24
+local PAD = 8
+local CHECK_BOX = 14 -- the tracking box
+local REWARD_GAP = 3 -- between a row's reward icons
+local MEMBER_GAP, TIP_MEMBER = 2, 14 -- between a row's party icons; a member's icon in its tooltip
 local GOLD, WHITE, RED = { 1, 0.82, 0 }, { 1, 1, 1 }, { 1, 0.13, 0.13 }
 local XP_COLOR = { 0.6, 0.6, 1 }
 local LINE_GREY = 0.8
--- Blizzard's own art (QuestMapFrame.xml, ListTemplates.lua), each drawn only where the client has it.
-local BACKGROUND, DIVIDER = "QuestLog-main-background", "QuestLog-frame-devider"
-local CHECK_BOX, CHECK_MARK, GLOW = "questlog-icon-ticksquare", "questlog-icon-checkmark-yellow", "questlog-quest-glow-yellow"
-local PLUS, MINUS = "common-button-list-plus", "common-button-list-minus"
-local ACTIVE, TURN_IN = "Quest-In-Progress-Icon-yellow", "questturnin"
 
-local QuestLog = { on = true }
+local QuestLog = { on = true, PAD = PAD }
 UI.QuestLog = QuestLog
 
 local function Has(atlas) return C_Texture.GetAtlasInfo(atlas) ~= nil end
-local function Art(t, atlas)
-	if Has(atlas) then t:SetAtlas(atlas) end
-	return t
+QuestLog.Has = Has
+
+-- Font string fs in FramesUI's text style (its font, size and colour: theme.text).
+local function Font(fs, style)
+	fs:SetFont(Kit:Font(style))
+	local spec = Kit.theme.text[style]
+	fs:SetTextColor(Kit:ColorRGBA(spec and spec.color or "text"))
+	return fs
 end
+QuestLog.Font = Font
 
 local frame = Window.frame
-local panel = CreateFrame("Frame", nil, frame)
-panel:SetFrameLevel(frame:GetFrameLevel() + LEVEL)
-panel:SetWidth(WIDTH)
-panel:EnableMouse(true) -- (the map under it takes no press)
-panel:Hide()
+-- The quest log's pane in the window's layout (ui/Chrome.lua's split): shown with the quest log (Chrome.SetSide), its
+-- width dragged on its rail. Its head holds the tabs and the count; the pages fill the rest.
+local panel = Chrome.questPane
+panel:EnableMouse(true) -- (the map beside it takes no press through it)
+panel:Hide() -- (shown with the quest log: the step below)
 QuestLog.panel = panel
-Chrome.OnInsets(function(insets)
-	panel:ClearAllPoints()
-	panel:SetPoint("TOPRIGHT", -insets[3], -insets[2])
-	panel:SetPoint("BOTTOMRIGHT", -insets[3], insets[4])
+-- Its own solid background (the theme's panel, opaque): the window's fill is a touch see-through, and the map beside it
+-- fades while you move (Settings > Map window > Fade while moving), never the quest log.
+local fill = panel:CreateTexture(nil, "BACKGROUND", nil, -8)
+fill:SetAllPoints()
+do
+	local r, g, b = Kit:ColorRGBA("panel")
+	fill:SetColorTexture(r, g, b, 1)
+end
+local head = CreateFrame("Frame", nil, panel)
+head:SetPoint("TOPLEFT")
+head:SetPoint("TOPRIGHT")
+head:SetHeight(HEAD)
+QuestLog.head = head
+
+-- The pages' size, and who sizes by it (the list, the details, the diagram): the pane's width (Chrome.side) and the
+-- window's height inside the border, under the head. Set from the window's size and the pane's width (a scroll area
+-- sized by two anchors hears no change in every client).
+local fits, insets = {}, Chrome.border.insets
+local function PageSize()
+	return math.max(1, Chrome.side), math.max(1, frame:GetHeight() - insets[2] - insets[4] - HEAD)
+end
+function QuestLog.OnSize(fn)
+	fits[#fits + 1] = fn
+	fn(PageSize())
+end
+local fitW, fitH -- the size last handed out
+local function Fit()
+	if Chrome.side == 0 then return end -- (hidden: sized when it shows; the grow's every frame costs nothing here)
+	local w, h = PageSize()
+	if w == fitW and h == fitH then return end
+	fitW, fitH = w, h
+	for _, fn in ipairs(fits) do fn(w, h) end
+end
+QuestLog.Fit = Fit
+Chrome.OnInsets(function(now)
+	insets = now
+	Fit()
 end)
+Chrome.OnSide(Fit)
+frame:HookScript("OnSizeChanged", Runtime.Wrap("map: quest log size", Fit))
 
-local dark = panel:CreateTexture(nil, "BACKGROUND", nil, -2)
-dark:SetAllPoints()
-dark:SetColorTexture(0.06, 0.05, 0.04, 0.97)
-Art(panel:CreateTexture(nil, "BACKGROUND", nil, -1), BACKGROUND):SetAllPoints()
-local edge = panel:CreateTexture(nil, "BORDER")
-edge:SetPoint("TOPLEFT")
-edge:SetPoint("BOTTOMLEFT")
-edge:SetWidth(2)
-edge:SetColorTexture(0, 0, 0, 1)
+local count = Font(head:CreateFontString(nil, "OVERLAY"), "label")
+count:SetPoint("RIGHT", -PAD - 2, 0)
+QuestLog.count = count
 
-local title = panel:CreateFontString(nil, "OVERLAY")
-title:SetFontObject(GameFontNormal)
-title:SetPoint("TOPLEFT", PAD, -9)
-title:SetText("Quest Log")
-local count = panel:CreateFontString(nil, "OVERLAY")
-count:SetFontObject(GameFontNormalSmall)
-count:SetPoint("TOPRIGHT", -PAD, -10)
-QuestLog.title, QuestLog.count = title, count
-QuestLog.WIDTH, QuestLog.HEAD, QuestLog.PAD, QuestLog.Art, QuestLog.Has = WIDTH, HEAD, PAD, Art, Has
-local rule = Art(panel:CreateTexture(nil, "ARTWORK"), DIVIDER)
-rule:SetPoint("TOPLEFT", 4, -HEAD + 6)
-rule:SetPoint("TOPRIGHT", -4, -HEAD + 6)
-rule:SetHeight(8)
+-- The pages under the tabs: Quests (the list, or a quest's details in its place) and Chain.
+local content = CreateFrame("Frame", nil, panel)
+content:SetPoint("TOPLEFT", 0, -HEAD)
+content:SetPoint("BOTTOMRIGHT")
+local pages = {}
+QuestLog.pages = pages
+for _, name in ipairs({ "quests", "chain" }) do
+	local page = CreateFrame("Frame", nil, content)
+	page:SetAllPoints()
+	page:SetShown(name == "quests")
+	pages[name] = page
+end
+QuestLog.page = "quests"
 
--- The search box under the title band (as QuestScrollFrame's SearchBox): typed in, the list holds only the quests
--- whose name or zone has the text.
-local search = CreateFrame("EditBox", nil, panel, "SearchBoxTemplate")
-search:SetAutoFocus(false) -- (else it takes the keyboard as it shows)
-search:SetHeight(SEARCH_H - 4)
-search:SetPoint("TOPLEFT", PAD + 5, -HEAD)
-search:SetPoint("TOPRIGHT", -PAD, -HEAD)
+local Layout -- (below)
+local query -- the search box's text, lowercased and trimmed; nil while empty
+
+local search = Kit:SearchBox(pages.quests, {
+	width = Chrome.QUESTLOG_W - 2 * PAD,
+	onChange = Runtime.Wrap("map: quest log search", function(_, text)
+		local trimmed = (text or ""):match("^%s*(.-)%s*$"):lower()
+		local q = trimmed ~= "" and trimmed or nil
+		if q == query then return end
+		query = q
+		QuestLog.list.area:ScrollTo(0, true)
+		Layout()
+	end, Runtime.FRAME_MS),
+})
+search:SetPoint("TOPLEFT", pages.quests, "TOPLEFT", PAD, -4)
 QuestLog.search = search
-local none = panel:CreateFontString(nil, "OVERLAY")
-none:SetFontObject(GameFontHighlightSmall)
-none:SetTextColor(LINE_GREY, LINE_GREY, LINE_GREY)
-none:SetPoint("TOP", 0, -HEAD - SEARCH_H - PAD)
+QuestLog.OnSize(function(w) search:SetWidth(math.max(1, w - 2 * PAD)) end)
+
+local none = Font(pages.quests:CreateFontString(nil, "OVERLAY"), "muted")
+none:SetPoint("TOP", 0, -SEARCH_H - PAD)
 none:SetText("No quests found")
 none:Hide()
 QuestLog.none = none
 
-local scroll = CreateFrame("ScrollFrame", nil, panel)
-QuestLog.rule = rule
-scroll:SetPoint("TOPLEFT", 0, -HEAD - SEARCH_H)
-scroll:SetPoint("BOTTOMRIGHT", 0, 4)
-scroll:EnableMouseWheel(true)
-local content = CreateFrame("Frame", nil, scroll)
-content:SetSize(WIDTH, 1)
-scroll:SetScrollChild(content)
-QuestLog.scroll, QuestLog.content = scroll, content
-
-local function ScrollTo(y)
-	local most = math.max(0, content:GetHeight() - scroll:GetHeight())
-	scroll:SetVerticalScroll(math.max(0, math.min(most, y)))
-end
-scroll:SetScript("OnMouseWheel", Runtime.Wrap("map: quest log wheel", function(_, delta)
-	ScrollTo(scroll:GetVerticalScroll() - delta * WHEEL)
-end))
-
 ---------------------------------------------------------------------------
 -- What a row does: fold a header; follow a quest and fly there; its menu; its box
 ---------------------------------------------------------------------------
-
-local Layout -- (below)
-local query -- the search box's text, lowercased and trimmed; nil while empty
 
 local function Collapsed()
 	local s = UI.saved
 	s.questCollapsed = s.questCollapsed or {}
 	return s.questCollapsed
 end
-
--- (A hook: the template's own OnTextChanged shows its clear button.)
-search:HookScript("OnTextChanged", Runtime.Wrap("map: quest log search", function(self)
-	local text = self:GetText():match("^%s*(.-)%s*$"):lower()
-	local q = text ~= "" and text or nil
-	if q == query then return end
-	query = q
-	scroll:SetVerticalScroll(0)
-	Layout()
-end, Runtime.FRAME_MS))
 
 -- Its pin (Known("quests"): the quests on your map's zones and the shown one's), if it has one.
 local function Pin(id)
@@ -185,16 +184,48 @@ QuestLog.Fly = Fly
 
 local Fits -- (below)
 
--- Quest id's details in this log (a pin's Open in quest log: ui/Track.lua): the map grown, the log brought back
--- if put away. A big window too narrow for it has the client's log instead.
-function QuestLog.Open(id)
+-- One of the tabs' pages: "quests" or "chain" (the tabs follow).
+function QuestLog.Page(name)
+	if QuestLog.page == name then return end
+	QuestLog.page = name
+	for key, page in pairs(pages) do page:SetShown(key == name) end
+	if QuestLog.tabs:GetValue() ~= name then QuestLog.tabs:SetValue(name) end
+	if name ~= "quests" then search.edit:ClearFocus() end
+end
+
+-- The tabs: FramesUI's segment control in the head (a Panel's Tabs need a panel of their own: the pane is the window's).
+QuestLog.tabs = Kit:SegmentButton(head, {
+	options = { { value = "quests", label = "Quests" }, { value = "chain", label = "Chain" } },
+	value = "quests",
+	size = "sm",
+	onChange = Runtime.Wrap("map: quest log tab", function(_, value) QuestLog.Page(value) end),
+})
+QuestLog.tabs:SetPoint("LEFT", head, "LEFT", PAD, 0)
+
+-- The map grown with the log out (a big window too narrow for it: false, the client's log instead).
+local function Out(id)
 	local big = UI.BigMap
 	if big.big and not big.Tweening() and not Fits(frame:GetWidth()) then
-		return Command({ kind = "questlog", quest = id })
+		Command({ kind = "questlog", quest = id })
+		return false
 	end
 	if not QuestLog.on then UI.Feel.Set("questlog.sidebar", true) end
 	if not big.big then big.Toggle() end
+	return true
+end
+
+-- Quest id's details in this log (a pin's Open in quest log: ui/Track.lua), the log brought back if put away.
+function QuestLog.Open(id)
+	if not Out(id) then return end
+	QuestLog.Page("quests")
 	UI.QuestDetails.Open(id)
+end
+
+-- Quest id in the Chain tab's diagram.
+function QuestLog.ShowChain(id)
+	if not Out(id) then return end
+	UI.QuestChain.Show(id)
+	QuestLog.Page("chain")
 end
 
 -- L, caught (hooked "questlog": game/Hooks.lua, with Replace quest log): the big map with this log out, as L
@@ -216,32 +247,28 @@ end
 
 local function Watch(q) Command({ kind = "questwatch", quest = q.id, on = not q.watched }) end
 
+-- Quest q's menu (FramesUI's, at the cursor). A choice runs wrapped (Pick).
 local Pick = Runtime.Wrap("map: quest log pick", function(fn) fn() end)
-local function Menu(owner, q)
-	Menus.Show(owner, function(_, root)
-		root:CreateTitle(q.title)
-		root:CreateButton("Details", function() Pick(function() UI.QuestDetails.Open(q.id) end) end)
-		root:CreateButton(q.watched and "Untrack" or "Track", function() Pick(function() Watch(q) end) end)
-		root:CreateButton(q.followed and "Stop following" or "Follow", function()
-			Pick(function() Command({ kind = "follow", quest = not q.followed and q.id }) end)
-		end)
-		root:CreateButton("Share", function() Pick(function() Command({ kind = "questshare", quest = q.id }) end) end)
-		root:CreateButton("Abandon", function() Pick(function() Command({ kind = "questabandon", quest = q.id }) end) end)
-		root:CreateDivider()
-		root:CreateButton("Open in quest log", function() Pick(function() Command({ kind = "questlog", quest = q.id }) end) end)
-	end)
+local function Item(text, fn) return { text = text, onClick = function() Pick(fn) end } end
+function QuestLog.Menu(q)
+	Kit:OpenMenu({
+		{ text = q.title, isTitle = true },
+		Item("Details", function() QuestLog.Open(q.id) end),
+		Item(q.watched and "Untrack" or "Track", function() Watch(q) end),
+		Item(q.followed and "Stop following" or "Follow", function() Command({ kind = "follow", quest = not q.followed and q.id }) end),
+		Item("Show chain", function() QuestLog.ShowChain(q.id) end),
+		Item("Share", function() Command({ kind = "questshare", quest = q.id }) end),
+		Item("Abandon", function() Command({ kind = "questabandon", quest = q.id }) end),
+		{ separator = true },
+		Item("Open in quest log", function() Command({ kind = "questlog", quest = q.id }) end),
+	})
 end
 
-local function Clicked(row, button)
-	local r = row.data
-	if not r then return end
-	if r.header then
-		if query then return end -- (searching, every zone shows its matches, folded or not)
-		local c = Collapsed()
-		c[r.title] = not c[r.title] or nil
-		Layout()
-	elseif button == "RightButton" then
-		Menu(row, r)
+local function Clicked(item, button)
+	local r = item.data
+	if r.header then return end -- (the list folded it: Toggled)
+	if button == "RightButton" then
+		QuestLog.Menu(r)
 	elseif IsShiftKeyDown() then
 		Command({ kind = "questlink", quest = r.id })
 	else
@@ -251,10 +278,15 @@ local function Clicked(row, button)
 	end
 end
 
-local function Entered(row)
-	local r = row.data
-	if not r or r.header then return end
-	row.hl:Show()
+-- A header folded or unfolded: kept by its name; searching, every zone shows its matches, folded or not.
+local function Toggled(item, collapsed)
+	if query then return false end
+	Collapsed()[item.data.title] = collapsed or nil
+end
+
+local function Entered(item, row)
+	local r = item.data
+	if r.header then return end
 	local e = Pin(r.id)
 	local party = PartyQuest.Any() and PartyQuest.Lines(r.id, TIP_MEMBER) or {}
 	if not e and #party == 0 then return end
@@ -269,97 +301,14 @@ local function Entered(row)
 	GameTooltip:Show()
 end
 
-local function Left(row)
-	row.hl:Hide()
+local function Left(_, row)
 	UI.Areas.Hover(nil)
 	if GameTooltip:IsOwned(row) then GameTooltip:Hide() end
 end
 
 ---------------------------------------------------------------------------
--- Rows: made as needed, reused
+-- Rows: FramesUI's VirtualList makes the ones in view; each binds a header or a quest
 ---------------------------------------------------------------------------
-
-local rows = {}
-QuestLog.rows = rows
-
--- The list (its title, count, rule and rows) shown, or put away while a quest's details take its place (its scroll kept).
-function QuestLog.SetListShown(on)
-	if not on then
-		for _, row in ipairs(rows) do
-			if row.hl:IsShown() then Left(row) end
-			for _, b in ipairs(row.rewards) do
-				if GameTooltip:IsOwned(b) then Command({ kind = "tooltip", owner = false }) end
-			end
-		end
-		search:ClearFocus()
-	end
-	title:SetShown(on)
-	count:SetShown(on)
-	rule:SetShown(on)
-	search:SetShown(on)
-	scroll:SetShown(on)
-	none:SetShown(on and none.want == true)
-end
-
-local function NewRow()
-	local row = CreateFrame("Button", nil, content)
-	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	row.hl = row:CreateTexture(nil, "BACKGROUND")
-	row.hl:SetAllPoints()
-	row.hl:SetColorTexture(1, 1, 1, 0.06)
-	row.hl:Hide()
-	row.glow = Art(row:CreateTexture(nil, "BACKGROUND", nil, 1), GLOW)
-	row.glow:SetPoint("TOPLEFT", 2, 0)
-	row.glow:SetPoint("TOPRIGHT", -2, 0)
-	row.glow:SetHeight(TITLE_H + 2)
-	row.icon = row:CreateTexture(nil, "ARTWORK")
-	row.text = row:CreateFontString(nil, "ARTWORK")
-	row.text:SetJustifyH("LEFT")
-	row.text:SetWordWrap(false)
-	local check = CreateFrame("Button", nil, row)
-	check:SetSize(CHECK, CHECK)
-	check:SetPoint("TOPRIGHT", -PAD, -2)
-	Art(check:CreateTexture(nil, "ARTWORK"), CHECK_BOX):SetAllPoints()
-	check.mark = Art(check:CreateTexture(nil, "OVERLAY"), CHECK_MARK)
-	check.mark:SetAllPoints()
-	check:SetScript("OnClick", Runtime.Wrap("map: quest log track", function(self)
-		local r = self:GetParent().data
-		if r and not r.header then Watch(r) end
-	end))
-	row.check = check
-	row.lines = {}
-	row.rewards = {}
-	row.members = {}
-	row.xp = row:CreateFontString(nil, "ARTWORK")
-	row.xp:SetFontObject(GameFontHighlightSmall)
-	row.xp:SetJustifyH("LEFT")
-	row.xp:SetTextColor(XP_COLOR[1], XP_COLOR[2], XP_COLOR[3])
-	row.money = row:CreateFontString(nil, "ARTWORK")
-	row.money:SetFontObject(GameFontHighlightSmall)
-	row.money:SetJustifyH("LEFT")
-	row.range = row:CreateFontString(nil, "ARTWORK")
-	row.range:SetFontObject(GameFontNormalSmall)
-	row.range:SetPoint("RIGHT", -PAD, 0)
-	row:SetScript("OnClick", Runtime.Wrap("map: quest log click", Clicked, Runtime.FRAME_MS))
-	row:SetScript("OnEnter", Runtime.Wrap("map: quest log hover", Entered))
-	row:SetScript("OnLeave", Runtime.Wrap("map: quest log left", Left))
-	return row
-end
-
-local function Line(row, k)
-	local fs = row.lines[k]
-	if not fs then
-		fs = row:CreateFontString(nil, "ARTWORK")
-		fs:SetFontObject(GameFontHighlightSmall)
-		fs:SetJustifyH("LEFT")
-		fs:SetWordWrap(false)
-		fs:SetPoint("TOPLEFT", LINE_X, -TITLE_H - (k - 1) * LINE_H)
-		fs:SetPoint("TOPRIGHT", -PAD, -TITLE_H - (k - 1) * LINE_H) -- (TOPRIGHT, not RIGHT: a RIGHT would set its height too)
-		row.lines[k] = fs
-	end
-	fs:Show()
-	return fs
-end
 
 local function RewardEntered(self)
 	Command({ kind = "tooltip", owner = self, anchor = "ANCHOR_LEFT",
@@ -367,26 +316,154 @@ local function RewardEntered(self)
 end
 local function RewardLeft() Command({ kind = "tooltip", owner = false }) end
 
-local function Reward(row, k)
-	local b = row.rewards[k]
-	if not b then
-		b = CreateFrame("Button", nil, row)
-		b:SetSize(REWARD, REWARD)
-		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-		b.icon = b:CreateTexture(nil, "ARTWORK")
-		b.icon:SetAllPoints()
-		b.count = b:CreateFontString(nil, "OVERLAY")
-		b.count:SetFontObject(GameFontHighlightSmall)
-		b.count:SetPoint("BOTTOMRIGHT", 2, -1)
-		b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-		b:SetScript("OnEnter", Runtime.Wrap("map: quest log reward", RewardEntered))
-		b:SetScript("OnLeave", Runtime.Wrap("map: quest log reward left", RewardLeft))
-		b:SetScript("OnClick", Runtime.Wrap("map: quest log reward click", function(self, button)
-			Clicked(self:GetParent(), button)
-		end, Runtime.FRAME_MS))
-		row.rewards[k] = b
+-- A quest's row (the quest log's A3 look), built of parts, top down, each left aligned at X0 past the box:
+--   * its box: FramesUI's compact checkbox, in its own column, centred top to bottom (tracked: the questwatch Command)
+--   * the title: its level as a pill in its difficulty's colour, its name; its chain step ("2/3") a pill at the top right
+--   * its objectives: a counted one (2 or more to do) a bar (a segment each, up to SEGMENTS) and its words; others
+--     their words; done, a tick and the log's completion line ("Ready to turn in"), in green
+--   * its foot: its rewards (chamfered icons: what you choose from, then what you get; hovered, the item's tooltip),
+--     the experience and the money; at its right, the party's class icons (chamfered; ui/PartyQuest.lua)
+local COL = 26 -- the box's column
+local X0 = COL + 2 -- where every part starts
+local TOP_H, OBJ_H, FOOT_H = 22, 17, 22 -- the title's line, an objective's, the foot's
+local BAR_W, BAR_GAP, SEGMENTS = 72, 6, 12
+local REWARD_ICON, MEMBER_ICON = 18, 16
+local DONE_GREEN = { 0.25, 0.75, 0.25 }
+
+local function HasRewards(w)
+	return w and (#w.choices > 0 or #w.items > 0 or w.money > 0 or w.xp > 0)
+end
+
+-- How many of your party show on quest id (their icons at the foot's right): kept while the party is the same (a
+-- row's height asks it at every fill).
+local partyCounts, countedRev = {}, nil
+local function PartyCount(id)
+	if not PartyQuest.Any() then return 0 end
+	if countedRev ~= PartyQuest.Rev() then partyCounts, countedRev = {}, PartyQuest.Rev() end
+	local n = partyCounts[id]
+	if not n then
+		local on = Model.PartyOnQuest(id)
+		n = #on.accepted + #on.missing + #on.ineligible
+		partyCounts[id] = n
 	end
-	return b
+	return n
+end
+
+-- Objective o counted: two or more to do, a bar for it.
+local function Counted(o) return o.need and o.need > 1 and o.type ~= "progressbar" end
+
+-- Quest r's row height: its title, a line each objective, its foot (rewards or party) if it has one.
+local function QuestHeight(r)
+	local foot = HasRewards(r.rewards) or PartyCount(r.id) > 0
+	return TOP_H + #r.objectives * OBJ_H + (foot and FOOT_H or 4)
+end
+
+local function QuestRow(row)
+	row.check = Kit:Checkbox(row, { compact = true, size = CHECK_BOX,
+		onChange = Runtime.Wrap("map: quest log track", function()
+			if row.data then Watch(row.data) end
+		end) })
+	row.check:SetPoint("LEFT", row, "LEFT", (COL - CHECK_BOX) / 2 + 2, 0)
+	row.level = Kit:Badge(row, { text = "" })
+	row.level:SetPoint("TOPLEFT", row, "TOPLEFT", X0, -4)
+	row.chain = Kit:Badge(row, { text = "" })
+	row.chain:SetPoint("TOPRIGHT", row, "TOPRIGHT", -PAD, -4)
+	row.text = Font(row:CreateFontString(nil, "ARTWORK"), "body")
+	row.text:SetJustifyH("LEFT")
+	row.text:SetWordWrap(false)
+	row.lines, row.bars, row.ticks, row.rewards, row.members = {}, {}, {}, {}, {}
+	QuestLog.rows[#QuestLog.rows + 1] = row
+end
+
+-- Objective line k: its words (made once), its bar and its tick (made as first needed).
+local function Line(row, k)
+	local fs = row.lines[k]
+	if not fs then
+		fs = Font(row:CreateFontString(nil, "ARTWORK"), "small")
+		fs:SetJustifyH("LEFT")
+		fs:SetWordWrap(false)
+		fs:SetPoint("RIGHT", row, "RIGHT", -PAD, 0)
+		row.lines[k] = fs
+	end
+	fs:Show()
+	return fs
+end
+local function Bar(row, k)
+	local bar = row.bars[k]
+	if not bar then
+		bar = Kit:ProgressBar(row, { width = BAR_W })
+		row.bars[k] = bar
+	end
+	return bar
+end
+local function Tick(row, k)
+	local t = row.ticks[k]
+	if not t then
+		t = row:CreateTexture(nil, "ARTWORK")
+		t:SetSize(12, 12)
+		Kit.Pieces.SetIcon(t, "check")
+		t:SetVertexColor(DONE_GREEN[1], DONE_GREEN[2], DONE_GREEN[3])
+		row.ticks[k] = t
+	end
+	return t
+end
+
+-- Objective o on line k at y: a tick and its words (done), a bar and its words (counted), or its words.
+local function Objective(row, o, k, y, complete)
+	local fs = Line(row, k)
+	local mid = -y - OBJ_H / 2
+	local x = X0
+	local tick, bar = row.ticks[k], row.bars[k]
+	if complete then
+		tick = Tick(row, k)
+		tick:ClearAllPoints()
+		tick:SetPoint("LEFT", row, "TOPLEFT", X0, mid)
+		tick:Show()
+		x = X0 + 16
+		fs:SetTextColor(DONE_GREEN[1], DONE_GREEN[2], DONE_GREEN[3])
+	elseif tick then
+		tick:Hide()
+	end
+	if not complete and Counted(o) then
+		bar = Bar(row, k)
+		bar:ClearAllPoints()
+		bar:SetPoint("LEFT", row, "TOPLEFT", X0, mid)
+		bar:SetSegments(o.need <= SEGMENTS and o.need or 0)
+		bar:SetValue(math.min(o.have or 0, o.need), o.need)
+		bar:Show()
+		x = X0 + BAR_W + BAR_GAP
+	elseif bar then
+		bar:Hide()
+	end
+	if not complete then
+		local v = LINE_GREY
+		fs:SetTextColor(v, v, v)
+	end
+	fs:SetPoint("LEFT", row, "TOPLEFT", x, mid)
+	fs:SetText(o.text)
+end
+
+-- The rows' icons' border size, measured once (FramesUI's compact icons: chamfered, cheap enough for every row).
+local borderSize
+local function BorderSize()
+	borderSize = borderSize or Kit:BorderSize(panel)
+	return borderSize
+end
+
+local function Reward(row, k)
+	local icon = row.rewards[k]
+	if not icon then
+		icon = Kit:Icon(row, { compact = true, size = REWARD_ICON, borderSize = BorderSize() })
+		local f = icon:GetFrame()
+		f:EnableMouse(true)
+		f:SetScript("OnEnter", Runtime.Wrap("map: quest log reward", RewardEntered))
+		f:SetScript("OnLeave", Runtime.Wrap("map: quest log reward left", RewardLeft))
+		f:SetScript("OnMouseUp", Runtime.Wrap("map: quest log reward click", function(_, button)
+			if row.item then Clicked(row.item, button) end
+		end, Runtime.FRAME_MS))
+		row.rewards[k] = icon
+	end
+	return icon
 end
 
 -- fs showing str (false: hidden) at x on the line through mid; x past it.
@@ -399,191 +476,237 @@ local function Fact(fs, str, x, mid)
 	return x + fs:GetStringWidth() + 8
 end
 
--- Quest r's rewards in a line at y under its name: the choices' and items' icons, its experience, its money; how
--- many icons it used.
+-- A row's experience and money texts, made the first time it shows a quest with rewards.
+local function Facts(row)
+	if row.xp then return end
+	row.xp = Font(row:CreateFontString(nil, "ARTWORK"), "small")
+	row.xp:SetTextColor(XP_COLOR[1], XP_COLOR[2], XP_COLOR[3])
+	row.money = Font(row:CreateFontString(nil, "ARTWORK"), "small")
+	row.money:SetTextColor(WHITE[1], WHITE[2], WHITE[3])
+end
+
+-- Quest r's foot at y: the choices' and items' icons, its experience, its money; how many icons it used.
 local function Rewards(row, r, y)
-	local w, n = r.rewards, 0
-	local x = LINE_X
+	Facts(row)
+	local w, n, x = r.rewards, 0, X0
+	local mid = -y - FOOT_H / 2
 	for _, list in ipairs({ { w.choices, "choice" }, { w.items, "reward" } }) do
 		for _, item in ipairs(list[1]) do
 			n = n + 1
-			local b = Reward(row, n)
-			b.kind, b.index, b.quest = list[2], item.index, r.id
-			b:ClearAllPoints()
-			b:SetPoint("TOPLEFT", x, -y)
-			b.icon:SetTexture(item.texture)
-			b.count:SetText(item.count > 1 and item.count or "")
-			b:Show()
-			x = x + REWARD + REWARD_GAP
+			local icon = Reward(row, n)
+			local f = icon:GetFrame()
+			f.kind, f.index, f.quest = list[2], item.index, r.id
+			icon:ClearAllPoints()
+			icon:SetPoint("LEFT", row, "TOPLEFT", x, mid)
+			icon:SetTexture(item.texture)
+			icon:SetCount(item.count > 1 and item.count or nil)
+			icon:Show()
+			x = x + REWARD_ICON + REWARD_GAP
 		end
 	end
-	local mid = -y - REWARD / 2
 	if n > 0 then x = x + REWARD_GAP end
 	x = Fact(row.xp, w.xp > 0 and (w.xp .. " XP"), x, mid)
 	Fact(row.money, w.money > 0 and w.coins, x, mid)
 	return n
 end
 
--- Quest r's party beside its name, right to left from its box (accepted first, nearest the name), its name short of them.
+-- Quest r's party at its foot's right, right to left (accepted nearest the edge), chamfered class icons.
 local function Members(row, r)
 	local on, n = Model.PartyOnQuest(r.id), 0
-	for k = #PartyQuest.GROUPS, 1, -1 do
+	local mid = -(row.footY or 0) - FOOT_H / 2
+	for k = 1, #PartyQuest.GROUPS do
 		local g = PartyQuest.GROUPS[k]
-		local list = on[g.key]
-		for i = #list, 1, -1 do
+		for _, e in ipairs(on[g.key]) do
 			n = n + 1
-			local t = row.members[n]
-			if not t then
-				t = row:CreateTexture(nil, "ARTWORK")
-				t:SetSize(MEMBER, MEMBER)
-				row.members[n] = t
+			local icon = row.members[n]
+			if not icon then
+				icon = Kit:Icon(row, { compact = true, size = MEMBER_ICON, borderSize = BorderSize() })
+				row.members[n] = icon
 			end
-			t:ClearAllPoints()
-			t:SetPoint("TOPRIGHT", row.check, "TOPLEFT", -4 - (n - 1) * (MEMBER + MEMBER_GAP), 0)
-			PartyQuest.Icon(t, list[i], g)
-			t:Show()
+			icon:ClearAllPoints()
+			icon:SetPoint("RIGHT", row, "TOPRIGHT", -PAD - (n - 1) * (MEMBER_ICON + MEMBER_GAP), mid)
+			PartyQuest.Icon(icon.texture, e, g)
+			icon:Show()
 		end
 	end
 	for k = n + 1, #row.members do row.members[k]:Hide() end
-	row.text:SetPoint("TOPRIGHT", row.check, "TOPLEFT", -4 - n * (MEMBER + MEMBER_GAP), 0)
 end
 
-local function HasRewards(w)
-	return w and (#w.choices > 0 or #w.items > 0 or w.money > 0 or w.xp > 0)
-end
+local partyLater = false -- a new log's rows bind without their party's icons, painted the frame after (Paint)
 
-local function Header(row, r, folded)
-	row:SetHeight(HEADER_H)
-	row.icon:ClearAllPoints()
-	row.icon:SetPoint("CENTER", row, "LEFT", PAD + (ICON - 2) / 2, 0)
-	local atlas = folded and PLUS or MINUS
-	if Has(atlas) then row.icon:SetAtlas(atlas, true) end -- (its own size, as CollapseButtonMixin: the minus is a bar)
-	row.icon:SetShown(Has(atlas))
-	row.text:SetFontObject(GameFontHighlight)
-	row.text:ClearAllPoints()
-	row.text:SetPoint("LEFT", PAD + ICON + 4, 0)
-	row.text:SetPoint("RIGHT", row.range, "LEFT", -4, 0)
-	row.text:SetText(r.title)
-	row.text:SetTextColor(WHITE[1], WHITE[2], WHITE[3])
-	row.range:SetText(r.lo and (r.lo == r.hi and tostring(r.lo) or (r.lo .. "-" .. r.hi)) or "")
-	row.range:SetTextColor(r.color[1], r.color[2], r.color[3])
-	row.range:Show()
-	row.check:Hide()
-	row.glow:Hide()
-	for _, t in ipairs(row.members) do t:Hide() end
-	row.xp:Hide()
-	row.money:Hide()
-	for _, b in ipairs(row.rewards) do b:Hide() end
-	return HEADER_H
-end
-
-local function Quest(row, r)
+local function BindQuest(row, item)
+	local r = item.data
+	row.data = r
 	local c = r.failed and RED or r.color
-	local name = r.level and ("[" .. r.level .. "] " .. r.title) or r.title
-	if r.failed then name = name .. " (Failed)" end
-	row.icon:ClearAllPoints()
-	row.icon:SetPoint("TOPLEFT", PAD, -1)
-	local atlas = r.complete and TURN_IN or ACTIVE
-	Art(row.icon, atlas)
-	row.icon:SetSize(ICON, ICON) -- (after SetAtlas: a header's left it at its atlas's size)
-	row.icon:SetShown(not r.failed and Has(atlas))
-	row.text:SetFontObject(GameFontNormal)
-	row.text:ClearAllPoints()
-	row.text:SetPoint("TOPLEFT", TEXT_X, -2)
-	row.text:SetPoint("TOPRIGHT", row.check, "TOPLEFT", -4, 0)
-	row.range:Hide()
-	for _, t in ipairs(row.members) do t:Hide() end
-	row.party = nil -- (its icons painted on the next frame: Paint)
-	row.text:SetText(name)
-	row.text:SetTextColor(c[1], c[2], c[3])
-	row.check:Show()
-	row.check.mark:SetShown(r.watched)
-	row.glow:SetShown(r.followed and Has(GLOW))
-	for k, o in ipairs(r.objectives) do
-		local fs = Line(row, k)
-		fs:SetText("- " .. o.text)
-		local v = o.finished and 1 or LINE_GREY
-		fs:SetTextColor(v, v, v)
+	-- The title: the level's pill, the name after it (short of the chain's pill).
+	row.level:SetShown(r.level ~= nil)
+	if r.level then
+		row.level:SetText(tostring(r.level))
+		row.level:SetColor({ c[1], c[2], c[3], 1 }, "onAccent")
 	end
-	local h = TITLE_H + #r.objectives * LINE_H + 4
+	local step, total = Model.ChainStep(r.id)
+	row.chain:SetShown(step ~= nil)
+	if step then row.chain:SetText(step .. "/" .. total) end
+	row.text:ClearAllPoints()
+	row.text:SetPoint("LEFT", r.level and row.level:GetFrame() or row, r.level and "RIGHT" or "LEFT", r.level and 5 or X0, 0)
+	row.text:SetPoint("RIGHT", step and row.chain:GetFrame() or row, step and "LEFT" or "RIGHT", step and -6 or -PAD, 0)
+	row.text:SetText(r.failed and (r.title .. " (Failed)") or r.title)
+	row.text:SetTextColor(c[1], c[2], c[3])
+	row.check:SetChecked(r.watched, true)
+	-- The objectives.
+	local y = TOP_H
+	for k, o in ipairs(r.objectives) do
+		Objective(row, o, k, y, r.complete)
+		y = y + OBJ_H
+	end
+	for k = #r.objectives + 1, #row.lines do
+		row.lines[k]:Hide()
+		if row.bars[k] then row.bars[k]:Hide() end
+		if row.ticks[k] then row.ticks[k]:Hide() end
+	end
+	-- The foot.
+	row.footY = y
 	local used = 0
 	if HasRewards(r.rewards) then
-		used = Rewards(row, r, h - 1)
-		h = h + REWARD_H
-	else
+		used = Rewards(row, r, y)
+	elseif row.xp then
 		row.xp:Hide()
 		row.money:Hide()
 	end
 	for k = used + 1, #row.rewards do row.rewards[k]:Hide() end
-	row:SetHeight(h)
-	return h
+	row.party = nil
+	if not partyLater then Members(row, r) end
+end
+
+-- The party's icons on the rows in view whose party isn't painted, PAINT_STEP rows a frame (each a few chamfered icons,
+-- made as first needed): from the frame after a new log's rows (Layout) till every row in view has them.
+local PAINT_STEP = 2
+local function Paint()
+	local n = 0
+	for _, row in ipairs(QuestLog.rows) do
+		if row.item and row:IsShown() and row.party == nil then
+			if n == PAINT_STEP then return end
+			n = n + 1
+			row.party = true
+			Members(row, row.data)
+		end
+	end
+	partyLater = false
+end
+
+QuestLog.rows = {} -- every quest row the list made (QuestRow)
+
+local list = Kit:VirtualList(pages.quests, {
+	width = Chrome.QUESTLOG_W,
+	rowTypes = {
+		header = Kit:NavHeaderRow({ height = HEADER_H }), -- (the zone, its level range a pill, the fold on the right)
+		quest = { height = function(item) return QuestHeight(item.data) end, create = QuestRow, bind = BindQuest },
+	},
+	items = {},
+	onClick = Runtime.Wrap("map: quest log click", function(_, item, _, button) Clicked(item, button) end, Runtime.FRAME_MS),
+	onRightClick = Runtime.Wrap("map: quest log menu", function(_, item) Clicked(item, "RightButton") end),
+	onToggle = Runtime.Wrap("map: quest log fold", function(_, item, collapsed)
+		local keep = Toggled(item, collapsed)
+		if keep == false then return false end
+	end),
+	onEnter = Runtime.Wrap("map: quest log hover", function(_, item, row) Entered(item, row) end),
+	onLeave = Runtime.Wrap("map: quest log left", function(_, item, row) Left(item, row) end),
+})
+list:SetPoint("TOPLEFT", pages.quests, "TOPLEFT", 0, -SEARCH_H)
+QuestLog.list = list
+QuestLog.OnSize(function(w, h) list:SetSize(w, math.max(1, h - SEARCH_H - BOTTOM)) end)
+
+-- The list (the search box and the rows) shown, or put away while a quest's details take its place (its scroll kept).
+function QuestLog.SetListShown(on)
+	if not on then
+		UI.Areas.Hover(nil)
+		GameTooltip:Hide()
+		search.edit:ClearFocus()
+	end
+	search:SetShown(on)
+	list:SetShown(on)
+	none:SetShown(on and none.want == true)
+end
+
+---------------------------------------------------------------------------
+-- The list's items: one a model row, the same table while Model keeps the row (the list binds only what changed)
+---------------------------------------------------------------------------
+
+local items = setmetatable({}, { __mode = "k" }) -- Model.questlog's row -> its list item
+
+local function ItemOf(r)
+	local item = items[r]
+	if not item then
+		item = { type = r.header and "header" or "quest", data = r }
+		if r.header then -- (the nav header's: its title and its level range's pill, in the range's colour)
+			item.text = r.title
+			item.badge = r.lo and (r.lo == r.hi and tostring(r.lo) or (r.lo .. "-" .. r.hi)) or nil
+			item.badgeColor = r.color
+			item.badgeTextColor = "onAccent"
+		end
+		items[r] = item
+	end
+	return item
 end
 
 local function Matches(text) return text:lower():find(query, 1, true) ~= nil end
 
--- The log's entries to show, top down, and whether each header is folded: every header and the quests under the
--- unfolded ones; searching, only the quests whose name or zone has the text, under their headers (none folded).
+-- The log's items to show, top down: every header (folded as saved) and its quests; searching, only the quests whose
+-- name or zone has the text, under their headers (none folded).
 local function Shown(log)
-	local out, folded = {}, {}
-	local header, hit, fold, added
+	local out, header, hit, added = {}, nil, nil, nil
 	for _, r in ipairs(log or {}) do
+		local item = ItemOf(r)
 		if r.header then
-			header, added = r, false
-			fold = not query and Collapsed()[r.title] == true
+			header, added = item, false
+			item.collapsed = not query and Collapsed()[r.title] == true
 			hit = query and Matches(r.title)
-			if not query then
-				out[#out + 1], folded[r] = r, fold
-			end
+			if not query then out[#out + 1] = item end
 		elseif not query then
-			if not fold then out[#out + 1] = r end
+			out[#out + 1] = item
 		elseif hit or Matches(r.title) then
 			if header and not added then
-				out[#out + 1], folded[header], added = header, false, true
+				out[#out + 1], added = header, true
 			end
-			out[#out + 1] = r
+			out[#out + 1] = item
 		end
 	end
-	return out, folded
+	return out
 end
 
-local laidRev, laidParty -- the Model.questlog rev laid out, and the party's painted (PartyQuest.Rev)
--- Each row set again only where it shows something else, or the same somewhere else (Model keeps a quest's row while
--- it's the same): a count going up touches its own row, those under it only move. Its party's icons come on the next
--- frame (Paint): a whole new log fills the frame's budget alone.
+local laidRev, laidParty, laidChain -- the Model.questlog rev handed to the list, the party's (PartyQuest.Rev), the chains'
+-- A row is many regions (its box, pills, bars and chamfered icons), and each one a Show makes visible costs the
+-- client: the list is revealed REVEAL_STEP items a frame (revealing: how many so far) whenever the pane opens and on its
+-- first fill, the rows of the items past it hidden (made, the first time, as they come); then all at once.
+local REVEAL_STEP = 3
+local revealing = 0 -- items handed to the list so far while revealing; false: all of them
+local cut = {} -- (the revealed items, reused)
+function QuestLog.Reveal() revealing = 0 end
 function Layout()
 	local log = Model.questlog
-	laidRev, laidParty = log and log.rev, nil
-	local list, folds = Shown(log)
-	local y = 0
-	for n, r in ipairs(list) do
-		local folded = folds[r] == true
-		local row = rows[n] or NewRow()
-		rows[n] = row
-		if row.data ~= r or (r.header and row.folded ~= folded) then
-			for _, fs in ipairs(row.lines) do fs:Hide() end
-			row.data, row.folded = r, r.header and folded
-			row.h = r.header and Header(row, r, folded) or Quest(row, r)
+	laidRev, laidParty, laidChain = log and log.rev, PartyQuest.Rev(), Model.chainRev
+	local shown = Shown(log)
+	if revealing then
+		revealing = revealing + REVEAL_STEP
+		if revealing >= #shown then
+			revealing = false
+		else
+			for k = 1, revealing do cut[k] = shown[k] end
+			for k = revealing + 1, #cut do cut[k] = nil end
+			shown = cut
 		end
-		if row.top ~= y then
-			row.top = y
-			row:ClearAllPoints()
-			row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
-			row:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -y) -- (a RIGHT would centre it on the list: its height from the two)
-		end
-		y = y + row.h
-		row:Show()
 	end
-	local n = #list
-	for i = n + 1, #rows do
-		rows[i].data, rows[i].top, rows[i].party = nil, nil, nil
-		rows[i]:Hide()
+	partyLater = true -- (a whole new log fills the frame's budget alone)
+	list:SetItems(shown)
+	local followed
+	for _, item in ipairs(shown) do
+		if item.data.followed then followed = item end
 	end
-	content:SetHeight(math.max(1, y))
-	ScrollTo(scroll:GetVerticalScroll())
-	local want = query ~= nil and n == 0
+	list:SetSelected(followed)
+	local want = query ~= nil and #shown == 0
 	if none.want ~= want then
 		none.want = want
-		none:SetShown(want and scroll:IsShown())
+		none:SetShown(want and list:IsShown())
 	end
 	local quests, max = log and log.quests or 0, log and log.max
 	local c = max and quests > max and RED or GOLD
@@ -592,26 +715,17 @@ function Layout()
 end
 QuestLog.Layout = Layout
 
--- The party's icons on each quest shown whose party isn't the one painted.
-local function Paint()
-	laidParty = PartyQuest.Rev()
-	for _, row in ipairs(rows) do
-		local r = row.data
-		if r and not r.header and row.party ~= laidParty then
-			row.party = laidParty
-			Members(row, r)
-		end
-	end
-end
-
 ---------------------------------------------------------------------------
 -- Shown on the big map once it's grown (and with it the room on the map's right), laid out as the log changes
 ---------------------------------------------------------------------------
 
--- px it takes off the map's right in a big window w wide: WIDTH, or 0 (off, or a window too narrow for it).
-function Fits(w) return w - WIDTH >= MIN_MAP end
+-- The pane's width: as dragged (UI.saved.questlogWidth), else the layout's own.
+local function Width() return UI.saved and UI.saved.questlogWidth or Chrome.QUESTLOG_W end
+
+-- px it takes off the map's right in a big window w wide: its width, or 0 (off, or a window too narrow for it).
+function Fits(w) return w - Width() >= MIN_MAP end
 function QuestLog.Room(w)
-	return QuestLog.on and Fits(w) and WIDTH or 0
+	return QuestLog.on and Fits(w) and Width() + Chrome.RAIL or 0
 end
 
 -- The toggle: a chevron at the map's top right, on the zoom buttons' centre line, against the panel (Blizzard's spellbook page arrows): right, ">",
@@ -649,21 +763,41 @@ Runtime.Step("ui", "map: quest log", function()
 	if toggle.on ~= QuestLog.on then ToggleLook() end
 	if panelShown ~= want then
 		panelShown = want
+		-- (each region a Show makes visible costs the client: the panel's frame and the map's narrowing this frame,
+		-- its content with its rows the next)
+		if want then
+			content:Hide()
+			list:SetItems({}) -- (its rows hidden while it's hidden: the reveal shows them a few a frame)
+		end
 		panel:SetShown(want)
-		if not want then search:ClearFocus() end -- (the keyboard back to the game)
-		Chrome.SetSide(want and WIDTH or 0)
+		if not want then search.edit:ClearFocus() end -- (the keyboard back to the game)
+		Chrome.SetSide(want and Width() or 0)
+		Fit()
+		if want then return end
 	end
 	if not want then return end
+	if not content:IsShown() then -- (its rows revealed from the next frame on: Layout)
+		QuestLog.Reveal()
+		return content:Show()
+	end
 	local log = Model.questlog
-	if (log and log.rev) ~= laidRev then
+	if (log and log.rev) ~= laidRev or revealing then
 		Layout()
-	elseif PartyQuest.Rev() ~= laidParty then
+	elseif partyLater then
+		Paint()
+	elseif Model.chainRev ~= laidChain then -- (a quest handed in: the rows' chain steps)
+		laidChain = Model.chainRev
+		list:Rebind()
+	elseif PartyQuest.Rev() ~= laidParty then -- (the party's icons alone, as a new log's: Paint)
+		laidParty = PartyQuest.Rev()
+		for _, row in ipairs(QuestLog.rows) do row.party = nil end
 		Paint()
 	end
-end, { shownOnly = frame, budgetMs = Runtime.FRAME_MS }) -- (the first layout makes every row's widgets: the frame's budget)
+end, { shownOnly = frame, budgetMs = Runtime.FRAME_MS }) -- (the first layout makes the rows in view: the frame's budget)
 -- Hidden while big comes back small (ui/BigMap.lua): the panel and its chevron go with it, not shown again with the window.
 frame:HookScript("OnHide", Runtime.Wrap("map: quest log hidden", function()
-	search:ClearFocus()
+	search.edit:ClearFocus()
+	Kit:CloseMenu()
 	panel:Hide()
 	toggle:Hide()
 	panelShown, toggleShown = false, false
@@ -673,5 +807,5 @@ end))
 UI.Feel.Add("quests", "Quest log", {
 	{ key = "questlog.sidebar", kind = "toggle", label = "Quest log on the big map", default = true,
 		apply = function(v) QuestLog.on = v end,
-		tip = "Your quests down the big map's right side, as Blizzard's world map lists them: click one to follow it and fly there, right-click for more." },
+		tip = "Your quests down the big map's right side: click one to follow it and fly there, right-click for more, Chain for the quests around it." },
 })

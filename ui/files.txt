@@ -1,6 +1,7 @@
 ui/Camera.lua
 ui/Tip.lua
 ui/Window.lua
+ui/Kit.lua
 ui/Popup.lua
 ui/Feel.lua
 ui/Chrome.lua
@@ -38,6 +39,7 @@ ui/ZoneInfo.lua
 ui/PartyQuest.lua
 ui/QuestLog.lua
 ui/QuestDetails.lua
+ui/QuestChain.lua
 ui/Sockets.lua
 ui/You.lua
 ui/Group.lua

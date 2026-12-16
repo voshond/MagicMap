@@ -83,11 +83,11 @@ def test_party_list():
     L, sim, ns, G = setup()
     big(sim)
     r = row(ns, "[7] Kobold Candles")
-    icons = [t for t in seq(r.members) if t.IsShown(t)]
+    icons = [t.texture for t in seq(r.members) if t.IsShown(t)]  # (FramesUI's chamfered icons, at the row's foot)
     S = sim.state
-    # Right to left from the box: Elandra (ineligible), Thorn (missing), Brannock (accepted, nearest the name).
+    # Right to left from the row's edge: Brannock (accepted, nearest the edge), Thorn (missing), Elandra (ineligible).
     looks = [(S[t].desaturated, t.GetVertexColor(t)) for t in icons]
-    assert looks == [(True, (1, 0.35, 0.35, 0.6)), (True, (1, 1, 1, 0.45)), (False, (1, 1, 1, 1))]
+    assert looks == [(False, (1, 1, 1, 1)), (True, (1, 1, 1, 0.45)), (True, (1, 0.35, 0.35, 0.6))]
     assert [tuple(S[t].color.values())[:3] for t in icons] == [(1, 1, 1)] * 3  # (no class atlas in the sim: its colour)
     sim.FireScript(r, "OnEnter", False)
     tip = G.GameTooltip

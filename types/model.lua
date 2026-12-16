@@ -141,6 +141,35 @@
 ---@field class? string        class token
 ---@field why? string          "level 4, needs 5", "wrong race", "wrong class" or "offline"
 
+---Model.QuestState(id): "done" handed in, "log" in your quest log, "open" yours to pick up now (as far as Atlas
+---knows), "later" not yet.
+---@alias MM.QuestState "done"|"log"|"open"|"later"
+
+---Model.QuestChain(id): quest id among the quests around it (model/Chain.lua, Atlas.Chain).
+---@class MM.QuestChain
+---@field id integer
+---@field step? integer             its step in its chain; nil: in none
+---@field total? integer            the chain's steps
+---@field steps MM.ChainQuest[]     the chain's quests in order; {} in none
+---@field requires MM.ChainQuest[]  what it needs first that the chain doesn't show
+---@field any? boolean              one of requires is enough
+---@field unlocks MM.ChainQuest[]   what it opens that the chain doesn't show, not done
+
+---@class MM.ChainQuest
+---@field id integer
+---@field name string
+---@field level? integer
+---@field state MM.QuestState
+---@field this? boolean             the quest asked about (a step of its own chain)
+
+---Model.QuestDiagram(id): a quest of the diagram, with what it needs first (before) or opens (after).
+---@class MM.ChainNode : MM.ChainQuest
+---@field children? MM.ChainNode[]  the next ring out: what it needs first (a before node), what it opens (an after node)
+---@field before? MM.ChainNode[]    the quest's own: what it needs first
+---@field after? MM.ChainNode[]     the quest's own: what it opens
+---@field cutBefore? boolean        some left out: too far or too many
+---@field cutAfter? boolean
+
 ---@class MM.ModelRead
 ---@field you MM.ModelYou
 ---@field hooked MM.HookedInput[]  this frame's hooked keys, handed on from obs.hooked unchanged (ADR 0003)
@@ -166,6 +195,12 @@
 ---@field questlog? MM.ObsQuestLog obs.questlog's rows, each quest with its difficulty colour (color), and rev (one more each change): the big map's quest log (ui/QuestLog.lua); nil until first read
 ---@field questdetails? MM.ModelQuestDetails|false obs.questdetails, the last handed, with rev (one more each change): the opened quest's details in the big map's quest log (ui/QuestDetails.lua); false: none or gone; nil until first read
 ---@field party? MM.ModelParty     obs.party's members with rev (one more each change): who in your party has which quest (ui/PartyQuest.lua); nil until first read
+---@field chainRev integer         one more each time a quest's chain state may have changed (model/Chain.lua): the
+---                                quest details lay their chain out again
+---@field ChainStep fun(id: integer): integer?, integer?  quest id's step in its chain and how many it has; nil: in none
+---@field QuestState fun(id: integer): MM.QuestState
+---@field QuestChain fun(id: integer): MM.QuestChain
+---@field QuestDiagram fun(id: integer): MM.ChainNode  quest id among the quests around it (the Chain tab's diagram)
 ---@field clock? MM.ObsClock       obs.clock, the last handed (nil until known): the title's time and day or night
 ---@field SAVED MM.SavedSpec       Model's saved part's spec (types/saved.lua MM.SavedModel)
 local Model = {}

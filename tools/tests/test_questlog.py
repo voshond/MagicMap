@@ -5,28 +5,40 @@ questabandon Commands) on the simulated client, as Forever's world map lists you
     quests (hidden ones left out) with level, done, failed, watched, followed, zone map and what each still needs
     (done: the completion line); a read that finds nothing new hands the same table on, a quest unchanged keeps its row.
   test_questlog_panel: hidden on the small map; on the big map once grown, down its right side, the map narrowed to
-    leave it; a header and its quests in their difficulty's colour, their lines under them, the count; the box tracks
-    and untracks; a header folds (kept in UI.saved) and unfolds; turned off in Settings, or a window too narrow, it's
-    gone and the map whole again; hidden with the window.
+    leave it; FramesUI's panel with the Quests and Chain tabs; a header and its quests in their difficulty's colour,
+    their lines under them, each row as tall as what it holds, the count; the box tracks and untracks; a header folds
+    (kept in UI.saved) and unfolds; turned off in Settings, or a window too narrow, it's gone and the map whole again;
+    hidden with the window.
   test_questlog_zone_order: each header's level range at its right (its zone map's, else its quests'), in its colour;
     the zone you're in first, then the lowest range first.
   test_questlog_clicks: a click follows the quest (Blizzard's super-tracked quest), flies to its pin, else to its
-    zone whole on its own map, and opens its details (test_questdetails.py); the right-click menu opens the details,
-    tracks, follows, shares and asks to abandon.
+    zone whole on its own map, and opens its details (test_questdetails.py); the right-click menu (FramesUI's) opens
+    the details, tracks, follows, shows the chain, shares and asks to abandon.
 """
 from test_addon import errors
 from test_quests import CANDLES, FRONTIER, LOVERS, client
 
 
+def shown_rows(ns):
+    """The list's rows in view, top down (the VirtualList's: headers and quests)."""
+    rs = [r for r in ns.UI.QuestLog.list.rows.values() if r.IsShown(r) and r.item]
+    return sorted(rs, key=lambda r: -r.GetTop(r))
+
+
+def title(r):
+    """A row's title as read: a quest's level (its pill) in brackets before its name; a header's name."""
+    lvl = r.level
+    if lvl and lvl.IsShown(lvl):
+        return "[%s] %s" % (lvl.GetText(lvl), r.text.GetText(r.text))
+    return r.text.GetText(r.text)
+
+
 def rows(ns):
-    """What the panel shows, top down: (kind, text, [lines]) of each shown row."""
+    """What the panel shows, top down: (kind, title, [lines]) of each shown row."""
     out = []
-    ql = ns.UI.QuestLog
-    for r in ql.rows.values():
-        if not r.IsShown(r):
-            continue
-        lines = [fs.GetText(fs) for fs in r.lines.values() if fs.IsShown(fs)]
-        out.append(("header" if r.data.header else "quest", r.text.GetText(r.text), lines))
+    for r in shown_rows(ns):
+        lines = [fs.GetText(fs) for fs in (r.lines.values() if r.lines else []) if fs.IsShown(fs)]
+        out.append(("header" if r.item.data.header else "quest", title(r), lines))
     return out
 
 
@@ -41,7 +53,23 @@ def same(L, a, b):
 
 
 def row(ns, text):
-    return next(r for r in ns.UI.QuestLog.rows.values() if r.IsShown(r) and r.text.GetText(r.text) == text)
+    return next(r for r in shown_rows(ns) if title(r) == text)
+
+
+def box(r):
+    """A quest row's tracking box (FramesUI's compact checkbox): its frame, what a click goes to."""
+    return r.check.GetFrame(r.check)
+
+
+def ticked(r):
+    return r.check.GetChecked(r.check)
+
+
+def menu(ns):
+    """The open menu's rows (FramesUI's ContextMenu, the first level), top down: (text, row); a separator's text None."""
+    level = ns.UI.Kit.Menu(ns.UI.Kit).levels[1]
+    rs = [r for r in level.rows.values() if r.IsShown(r) and r.item]
+    return [(r.item.text, r) for r in sorted(rs, key=lambda r: -r.GetTop(r))]
 
 
 def big(sim):
@@ -95,33 +123,43 @@ def test_questlog_panel():
     assert UI.BigMap.big and not panel.IsShown(panel)  # (growing: it waits)
     sim.Run(0.6)
     assert panel.IsShown(panel) and UI.Chrome.side == 300
+    assert ql.tabs.GetValue(ql.tabs) == "quests" and ql.page == "quests"
     # Down the map's right, inside the border; the map stops where it starts.
-    assert abs(panel.GetRight(panel) - view.GetRight(view) - 300) < 1e-6 and abs(panel.GetWidth(panel) - 300) < 1e-6
+    rail = UI.Chrome.RAIL  # (the split's line between the map's pane and the quest log's)
+    assert abs(panel.GetRight(panel) - view.GetRight(view) - 300 - rail) < 1 and abs(panel.GetWidth(panel) - 300) < 1
     assert panel.GetRight(panel) < f.GetRight(f) and abs(panel.GetTop(panel) - view.GetTop(view)) < 1e-6
     assert rows(ns) == [("header", "Elwynn Forest", []),
-                        ("quest", "[11] Protect the Frontier", ["- Prowler slain: 2/8"]),
-                        ("quest", "[7] Kobold Candles", ["- Large Candle: 3/8"]),
+                        ("quest", "[11] Protect the Frontier", ["Prowler slain: 2/8"]),
+                        ("quest", "[7] Kobold Candles", ["Large Candle: 3/8"]),
                         ("header", "Westfall", []),
-                        ("quest", "[6] Young Lovers", ["- Ready for turn-in"])]
+                        ("quest", "[6] Young Lovers", ["Ready for turn-in"])]
     assert ql.count.GetText(ql.count) == "3/40"
     frontier, candles = row(ns, "[11] Protect the Frontier"), row(ns, "[7] Kobold Candles")
     assert tuple(frontier.text.GetTextColor(frontier.text))[:3] == (1, 0.5, 0.25)  # 3 over you (8): orange
     assert tuple(candles.text.GetTextColor(candles.text))[:3] == (1, 0.82, 0)  # yellow
     assert candles.GetTop(candles) < frontier.GetTop(frontier)
     # Each row as tall as it's set, its lines under its name (a RIGHT anchor would size it from the list's middle).
-    for r in ql.rows.values():
-        if r.IsShown(r):
-            assert abs(sim.Rect(r)[3] - sim.state[r].height) < 1e-6, r.text.GetText(r.text)
+    for r in shown_rows(ns):
+        assert abs(sim.Rect(r)[3] - sim.state[r].height) < 1e-6, r.text.GetText(r.text)
+    # (the A3 row: its title 22, an objective 17, no foot without rewards or a party: 4)
+    assert sim.state[candles].height == 22 + 17 + 4 and sim.state[row(ns, "Elwynn Forest")].height == 24
+    # Its parts left aligned: the level's pill, a counted objective's bar; the bar's words after it, under the title.
+    lvl, bar = candles.level.GetFrame(candles.level), candles.bars[1].GetFrame(candles.bars[1])
     obj = next(fs for fs in candles.lines.values() if fs.IsShown(fs))
-    points = [obj.GetPoint(obj, i)[0] for i in range(1, obj.GetNumPoints(obj) + 1)]
-    assert sorted(points) == ["TOPLEFT", "TOPRIGHT"] and obj.GetPoint(obj, 1)[4] <= -18
+    at = next(obj.GetPoint(obj, i) for i in range(1, obj.GetNumPoints(obj) + 1) if obj.GetPoint(obj, i)[0] == "LEFT")
+    assert abs(lvl.GetLeft(lvl) - bar.GetLeft(bar)) < 1e-6 and at[3] > bar.GetRight(bar) - candles.GetLeft(candles)
+    assert bar.GetTop(bar) <= lvl.GetBottom(lvl) and candles.bars[1].GetValue(candles.bars[1]) == (3, 8)
+    # The box centred top to bottom in its column, left of everything.
+    b = box(candles)
+    mid = lambda f: f.GetBottom(f) + f.GetHeight(f) / 2  # noqa: E731
+    assert abs(mid(b) - mid(candles)) < 1 and b.GetRight(b) < lvl.GetLeft(lvl)
 
     # The box: out of Blizzard's tracker (a quest taken is in it), and in again.
-    assert candles.check.mark.IsShown(candles.check.mark)
-    sim.Click(candles.check)
+    assert ticked(candles)
+    sim.Click(box(candles))
     sim.Run(0.1)
-    assert sim.watches[60] is False and not row(ns, "[7] Kobold Candles").check.mark.IsShown(row(ns, "[7] Kobold Candles").check.mark)
-    sim.Click(row(ns, "[7] Kobold Candles").check)
+    assert sim.watches[60] is False and not ticked(row(ns, "[7] Kobold Candles"))
+    sim.Click(box(row(ns, "[7] Kobold Candles")))
     sim.Run(0.1)
     assert sim.watches[60]
 
@@ -132,15 +170,14 @@ def test_questlog_panel():
     sim.Click(row(ns, "Elwynn Forest"))
     assert len(rows(ns)) == 5 and not UI.saved.questCollapsed["Elwynn Forest"]
 
-    # A header's fold button at its atlas's own size: the minus a bar, the plus a cross (not squashed square).
+    # A header (FramesUI's nav header): its level range a pill, its fold on the right.
     elwynn = row(ns, "Elwynn Forest")
-    assert elwynn.icon.GetAtlas(elwynn.icon) == "common-button-list-minus" and sim.state[elwynn.icon].height == 5
+    assert elwynn.badge.GetText(elwynn.badge) == "1-10" and elwynn.chevron.IsShown(elwynn.chevron)
     sim.Click(elwynn)
     elwynn = row(ns, "Elwynn Forest")
-    assert elwynn.icon.GetAtlas(elwynn.icon) == "common-button-list-plus" and sim.state[elwynn.icon].height == 15
+    assert elwynn.item.collapsed
     sim.Click(elwynn)
     candles = row(ns, "[7] Kobold Candles")
-    assert sim.state[candles.icon].width == 16 and sim.state[candles.icon].height == 16
 
     # The chevron at the map's top right: ">" puts it away (the setting with it), "<" brings it back.
     toggle = ql.toggle
@@ -178,7 +215,7 @@ def test_questlog_panel():
     sim.Run(0.2)
     assert not UI.BigMap.big and not panel.IsShown(panel) and not ql.toggle.IsShown(ql.toggle)
     # A big window too narrow for it: none.
-    assert ql.Room(650) == 0 and ql.Room(800) == 300
+    assert ql.Room(650) == 0 and abs(ql.Room(800) - 300 - UI.Chrome.RAIL) < 1e-9
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
 
 
@@ -200,7 +237,7 @@ def test_questlog_clicks():
     assert sim.superTracked == 60 and not UI.Camera.follow
     assert abs(c.cx - pin.pos.col) < 1e-6 and abs(c.cy - pin.pos.row) < 1e-6
     sim.Run(1)
-    assert row(ns, "[7] Kobold Candles").glow.IsShown(row(ns, "[7] Kobold Candles").glow)  # followed: its glow
+    assert ns.UI.QuestLog.list.GetSelected(ns.UI.QuestLog.list).data.id == 60  # followed: selected
 
     sim.Click(row(ns, "[10] Conscript of the Horde"))
     sim.Run(1)
@@ -208,16 +245,16 @@ def test_questlog_clicks():
     assert sim.superTracked == 840 and UI.Camera.inst == r.inst == 1 and UI.Camera.zone == "Durotar"
     assert r.col0 < c.cx < r.col1 and r.row0 < c.cy < r.row1
 
-    # The right-click menu.
+    # The right-click menu (FramesUI's).
     sim.FireScript(row(ns, "[11] Protect the Frontier"), "OnClick", "RightButton", False)
-    items = [(e.kind, e.text) for e in sim.menu["items"].values()]
-    assert items == [("title", "Protect the Frontier"), ("button", "Details"), ("button", "Untrack"), ("button", "Follow"), ("button", "Share"),
-                     ("button", "Abandon"), ("divider", None), ("button", "Open in quest log")]
+    assert [t for t, _ in menu(ns)] == ["Protect the Frontier", "Details", "Untrack", "Follow", "Show chain", "Share",
+                                        "Abandon", None, "Open in quest log"]
 
     def pick(text):
         sim.FireScript(row(ns, "[11] Protect the Frontier"), "OnClick", "RightButton", False)
-        sim.Pick(next(e for e in sim.menu["items"].values() if e.text == text))
+        sim.Click(next(r for t, r in menu(ns) if t == text))
         sim.Run(0.1)
+        assert not ns.UI.Kit.IsMenuOpen(ns.UI.Kit)
 
     pick("Untrack")
     assert sim.watches[52] is False
@@ -230,6 +267,8 @@ def test_questlog_clicks():
     assert sim.pushed == L.globals().C_QuestLog.GetLogIndexForQuestID(52)
     pick("Abandon")
     assert sim.abandonAsked == 52
+    pick("Show chain")
+    assert UI.QuestLog.page == "chain" and UI.QuestLog.tabs.GetValue(UI.QuestLog.tabs) == "chain"
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
 
 
@@ -244,24 +283,27 @@ def test_questlog_zone_order():
     # You're in Elwynn (7-12): first, though Mage's quest (6) is lower; then Mage, then Westfall (9-18).
     assert [r[1] for r in rows(ns)] == ["Elwynn Forest", "[7] Kobold Candles", "Mage", "[6] Young Lovers",
                                         "Westfall", "[11] Protect the Frontier"]
-    ranges = {h: row(ns, h).range for h in ("Elwynn Forest", "Mage", "Westfall")}
-    assert {h: fs.GetText(fs) for h, fs in ranges.items()} == {"Elwynn Forest": "7-12", "Mage": "6", "Westfall": "9-18"}
-    westfall = ranges["Westfall"]
-    assert tuple(westfall.GetTextColor(westfall))[:3] == tuple(ns.Model.ZoneColor(9, 18).values())
+    pills = {h: row(ns, h).badge for h in ("Elwynn Forest", "Mage", "Westfall")}
+    assert {h: b.GetText(b) for h, b in pills.items()} == {"Elwynn Forest": "7-12", "Mage": "6", "Westfall": "9-18"}
+    westfall = row(ns, "Westfall").item
+    assert tuple(westfall.badgeColor.values())[:3] == tuple(ns.Model.ZoneColor(9, 18).values())
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
 
 
 def test_questlog_search():
     L, sim, ns, G = client([CANDLES, FRONTIER, LOVERS])
     ql = ns.UI.QuestLog
-    box = ql.search
+    search = ql.search
+    box = search.edit
     L.execute("local Sim = ...; Sim.quests[106].header = 'Westfall'", sim)
     sim.FireEvent("QUEST_LOG_UPDATE")
     sim.Run(1.5)
     big(sim)
     assert box.IsVisible(box) and not box.IsAutoFocus(box) and not box.HasFocus(box)
-    # Under the title band, the list under it.
-    assert box.GetTop(box) < ql.rule.GetBottom(ql.rule) + 8 and ql.scroll.GetTop(ql.scroll) <= box.GetBottom(box)
+    # Under the head (the tabs and the count), the list under it.
+    header = ql.head
+    lst = ql.list.frame
+    assert box.GetTop(box) <= header.GetBottom(header) and lst.GetTop(lst) <= box.GetBottom(box)
     # Its name's text, any case: those quests under their zones.
     sim.Type(box, "  CANDLE ")
     assert [r[1] for r in rows(ns)] == ["Elwynn Forest", "[7] Kobold Candles"]
@@ -272,16 +314,16 @@ def test_questlog_search():
     sim.Type(box, "westf")
     assert [r[1] for r in rows(ns)] == ["Westfall", "[6] Young Lovers"]
     westfall = row(ns, "Westfall")
-    assert westfall.icon.GetAtlas(westfall.icon) == "common-button-list-minus"
+    assert not westfall.item.collapsed
     sim.Click(westfall)
     assert len(rows(ns)) == 2
     # Nothing has it: said so.
     sim.Type(box, "murloc")
     assert rows(ns) == [] and ql.none.IsVisible(ql.none)
     # Cleared: the log as it was, Westfall still folded; "No quests found" gone.
-    sim.Click(box.clearButton)
+    sim.Click(search.clear)
     assert [r[1] for r in rows(ns)] == ["Elwynn Forest", "[11] Protect the Frontier", "[7] Kobold Candles", "Westfall"]
-    assert not ql.none.IsShown(ql.none) and not box.HasFocus(box)
+    assert not ql.none.IsShown(ql.none) and box.HasFocus(box)  # (FramesUI's clear keeps the field for typing)
     # Typing, then the map closed: it gives the keyboard back.
     sim.Type(box, "kob")
     assert box.HasFocus(box)
@@ -340,7 +382,7 @@ def test_questlog_untracked_off_the_map():
         end""")(ns).values())
 
     assert pins() == ["quest:52", "quest:60"]
-    sim.Click(row(ns, "[7] Kobold Candles").check)
+    sim.Click(box(row(ns, "[7] Kobold Candles")))
     sim.Run(1)
     assert not sim.watches[60] and pins() == ["quest:52"] and 60 not in areas()
     sim.Click(row(ns, "[7] Kobold Candles"))  # followed: back, untracked or not
@@ -349,7 +391,7 @@ def test_questlog_untracked_off_the_map():
     assert sim.watches[60]  # (following tracks it too, as Blizzard's super-track does)
     L.execute("local Sim = ...; Sim.superTracked = 0", sim)
     sim.FireEvent("SUPER_TRACKING_CHANGED")
-    sim.Click(row(ns, "[7] Kobold Candles").check)
+    sim.Click(box(row(ns, "[7] Kobold Candles")))
     sim.Run(1)
     assert pins() == ["quest:52"]
     UI.Feel.Set("questlog.trackedOnly", False)

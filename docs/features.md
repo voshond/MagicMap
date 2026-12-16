@@ -53,22 +53,28 @@ default the zone and the local time, and on hover the zone, subzone, target and 
 continent, another map or an instance; with several zones in view, hover one (its name glows) and click
 to fly there. `/mm map` and `/mm zone` do the same by name.
 
-**The quest log on the big map.** Grown, the big map lists your quests down its right side, as Blizzard's world
-map does beside its own: each zone a header with its level range in its difficulty's colour, the zone you're in
-first and the rest lowest range first (click one to fold it; folded ones stay folded), each quest's level and name
-in its difficulty's colour with what it still needs under it (done: ready for turn-in), under that its rewards in a
-line (small item icons, hover one for its tooltip, then the experience and the money), and the count of how many
-the log holds. The box puts a quest in Blizzard's tracker or takes it out; a click follows it and flies the map to
-its pin (else its zone whole, on its own continent) and opens its details in the panel; hovering lights its area and
-shows its tooltip; right-click to see Details, Track, Follow, Share, Abandon or open it in the quest log. The details, as
-Blizzard's quest log shows them, take the list's place: its title, Quest Objectives (done ones greyed and ticked),
-Description and Rewards (what you choose one of and what you receive, two to a row with their counts and quality
-colours, money, experience; hover one for the item's tooltip), with Abandon, Share and Track (Untrack) under them; the
-arrow at the top (Back) returns to the list where you left it, as does the quest leaving the log or putting the panel
-away. The map narrows to leave room for it; a big window too
-narrow for both has none. The chevron at the map's top right puts it away (>) and brings it back (<), as Settings >
-Quests > Quest log does. With **Tracked quests only** (on, same place), a quest you untrack (its box) leaves the
-map: its icon, its area and Questie's icons for it; the quest you follow always shows.
+**The quest log on the big map.** Grown, the big map lists your quests down its right side in a FramesUI panel
+(gold theme) with two tabs, Quests and Chain, and the count of how many the log holds at its right. Quests: a search
+box over the list; each zone a header with its level range in its difficulty's colour, the zone you're in first and
+the rest lowest range first (click one to fold it; folded ones stay folded), each quest's level and name in its
+difficulty's colour, its step in its chain after the name ("2/5"), with what it still needs under it (done: ready for
+turn-in), under that its rewards in a line (small item icons, hover one for its tooltip, then the experience and the
+money). The quest you follow is selected. The box puts a quest in Blizzard's tracker or takes it out; a click follows
+it and flies the map to its pin (else its zone whole, on its own continent) and opens its details in the panel;
+hovering lights its area and shows its tooltip; right-click for Details, Track, Follow, Show chain, Share, Abandon or
+open it in the quest log. The details take the list's place: its title, Quest Objectives (done ones greyed and
+ticked), Description, Quest Chain (the chain's steps, what the quest needs first and what it unlocks, each marked done,
+in your log, to pick up or not yet: OneMoreQuest's rules, NOTICE.md; click one in your log for its details, any other
+for its chain) and Rewards (what you choose one of and what you receive, two to a row with their counts and quality
+colours, money, experience; hover one for the item's tooltip), with Abandon, Share, Track (Untrack) and Chain under
+them; the arrow at the top (Back) returns to the list where you left it, as does the quest leaving the log or putting
+the panel away. Chain: the quest diagram, the quest among every quest around it, what it needs first above it and what
+it opens below, a box each joined by lines and marked by where you stand with it; drag or scroll to move around, Ctrl
+and the wheel to zoom; click a box in your log for its details, any other to center the diagram on it. The map narrows
+to leave room for the panel; a big window too narrow for both has none. The chevron at the map's top right puts it
+away (>) and brings it back (<), as Settings > Quests > Quest log does. With **Tracked quests only** (on, same place),
+a quest you untrack (its box) leaves the map: its icon, its area and Questie's icons for it; the quest you follow
+always shows.
 
 **Your party on your quests.** In a party, each quest in the big map's log has a class icon for every other member
 beside its name: bright, they have it; faded, they haven't; faded red, they can't take it (under its required level,

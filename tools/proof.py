@@ -75,13 +75,38 @@ def blizzard_art(lib, fetch):
     return resolve
 
 
+ADDON_PREFIX = "interface\\addons\\magicmap\\"
+
+
+def addon_art(blizzard):
+    """The addon's own files first (Interface\\AddOns\\MagicMap\\...: FramesUI's art under Libs/, a .tga or .png on
+    disk, as unit-frames' proof resolves its own), then blizzard's."""
+    def resolve(file):
+        if isinstance(file, str) and file.lower().startswith(ADDON_PREFIX):
+            rel = file[len(ADDON_PREFIX):].replace("\\", "/")
+            for ext in ("", ".tga", ".png"):
+                path = os.path.join(ROOT, rel + ext)
+                if path.lower().endswith((".tga", ".png")) and os.path.isfile(path):
+                    return path
+        return blizzard(file)
+
+    return resolve
+
+
 def atlas_build():
     with open(ATLASES, encoding="utf-8") as f:
         return re.search(r'build = "([\d.]+)"', f.read()).group(1)
 
 
 PROOF = """
-local Sim, ns, wowproofDir, adapterPath, outDir, atlasPath, ground, art = ...
+local Sim, ns, wowproofDir, adapterPath, outDir, atlasPath, ground, art, fontDir = ...
+-- FramesUI's Roboto Condensed (Libs/FramesUI/Fonts), by its file's weight, as unit-frames' proof names it; the rest
+-- the default face.
+local WEIGHTS = { Light = 300, Regular = 400, Medium = 500, Bold = 700 }
+local function Family(path)
+	local style = type(path) == "string" and path:match("[\\/]Libs[\\/]FramesUI[\\/]Fonts[\\/]RobotoCondensed%-(%a+)%.ttf$")
+	if style then return "Roboto Condensed", WEIGHTS[style] or 400 end
+end
 package.path = wowproofDir .. "/?.lua;" .. wowproofDir .. "/?/init.lua;" .. package.path
 local Proof = require("wowproof")
 local atlases = dofile(atlasPath)
@@ -95,7 +120,7 @@ if not ground then
 end
 local function Skip(r) return skipped[r] == true end
 return Proof.New({ adapter = dofile(adapterPath)(Sim, { skip = Skip }), outDir = outDir, title = "MagicMap proof",
-	assets = { fonts = { default = "DejaVu Sans" },
+	assets = { fonts = { dirs = { fontDir }, family = Family, default = "DejaVu Sans" },
 		textures = art,
 		atlases = require("wowproof.sources.atlas_table")(atlases.atlases) } })
 """
@@ -117,9 +142,9 @@ def setup():
         Sim.quests[47].xp = 875
         Sim.quests[47].choices = { { name = "Prospector's Boots", texture = 132539, count = 1, quality = 2, itemID = 1006 },
             { name = "Miner's Gloves", texture = 132939, count = 1, quality = 1, itemID = 1007 } }
-        RAID_CLASS_COLORS.WARRIOR = { r = 0.78, g = 0.61, b = 0.43 }
-        RAID_CLASS_COLORS.PRIEST = { r = 1, g = 1, b = 1 }
-        RAID_CLASS_COLORS.SHAMAN = { r = 0, g = 0.44, b = 0.87 }
+        RAID_CLASS_COLORS.WARRIOR = { r = 0.78, g = 0.61, b = 0.43, colorStr = "ffc79c6e" }
+        RAID_CLASS_COLORS.PRIEST = { r = 1, g = 1, b = 1, colorStr = "ffffffff" }
+        RAID_CLASS_COLORS.SHAMAN = { r = 0, g = 0.44, b = 0.87, colorStr = "ff0070de" }
         local p = Sim.player
         Sim.units.party1 = { name = "Brannock", class = "WARRIOR", level = 9, guid = "Player-1-00000002", col = p.col + 0.16, row = p.row + 0.1 }
         Sim.units.party2 = { name = "Elandra", class = "PRIEST", level = 8, guid = "Player-1-00000003", col = p.col - 0.18, row = p.row + 0.06 }
@@ -155,6 +180,14 @@ def scenarios(L, sim, ns):
         sim.Click(UI.QuestDetails.back)
         sim.Run(0.3)
 
+    def chain():
+        UI.QuestLog.ShowChain(60)
+        sim.Run(0.5)
+
+    def quests_tab():
+        UI.QuestLog.Page("quests")
+        sim.Run(0.2)
+
     def pin():
         sim.Click(UI.MapPin.button)
         sim.Run(0.2)
@@ -167,8 +200,7 @@ def scenarios(L, sim, ns):
     def fold():
         UI.Feel.Set("questlog.sidebar", True)
         sim.Run(0.2)
-        header = next(r for r in UI.QuestLog.rows.values() if r.IsShown(r) and r.text.GetText(r.text) == "Elwynn Forest")
-        sim.Click(header)
+        sim.Click(row(ns, "Elwynn Forest"))
 
     def off():
         UI.Feel.Set("questlog.sidebar", False)
@@ -183,7 +215,8 @@ def scenarios(L, sim, ns):
         ("big map: quest details, Map Pin armed", pin, f, {"pad": 30}),
         ("quest log: back from the details", lambda: (pin(), back()), panel, {"pad": 8}),
         ("big map: Kalimdor from the zone title's menu", kalimdor, f, {"pad": 30}),
-        ("quest log: Elwynn folded", fold, panel, {"pad": 8}),
+        ("quest log: Chain tab", chain, panel, {"pad": 8}),
+        ("quest log: Elwynn folded", lambda: (quests_tab(), fold()), panel, {"pad": 8}),
         ("big map, quest log off", off, f, {"pad": 30}),
     ]
 
@@ -199,7 +232,8 @@ def main(filters):
     L, sim, ns = setup()
     fetch = os.environ.get("MM_PROOF_ART_FETCH") != "0"
     proof = L.execute(PROOF, sim, ns, lib, os.path.join(TOOLS, "proof", "wowsim.lua"), OUT, ATLASES,
-                      os.environ.get("MM_PROOF_GROUND") != "0", blizzard_art(lib, fetch))
+                      os.environ.get("MM_PROOF_GROUND") != "0", addon_art(blizzard_art(lib, fetch)),
+                      os.path.join(ROOT, "Libs", "FramesUI", "Fonts"))
     failed = 0
     for name, go, region, options in scenarios(L, sim, ns):
         go()

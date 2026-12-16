@@ -54,6 +54,8 @@ D.Tiles = { ... }
   allow copying under GPLv3, MagicMap's licence (NOTICE.md; D1). QuestieDB's test and placeholder
   entities ("TEST WOLF (ALPHA FIRST)", "[PH] ...", "... UNUSED", "<NYI> ...") are dropped, and every
   reference to them, unless a quest's objective names them (tools/gen_questie.py PLACEHOLDER).
+- `QuestChains` (the quests each quest opens, and the steps done back to back) is derived from `Quests` by
+  `tools/gen_chains.py`, after gen_questie: what Atlas.Chain reads that `Quests` only holds one way.
 - **The data diet** (no item tooltips, no dungeon NPCs in v1): Items and
   ItemIcons keep only the items quests reach, Npcs only the NPCs with an open-world spawn or that a
   quest, rare rank or service needs (below). Every id a kept row names is there, and

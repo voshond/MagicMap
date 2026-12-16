@@ -70,6 +70,7 @@ MANIFESTS = [
     ("Game", "game/files.txt"),
     ("Game: commands (Game.Handle)", "game/commands/files.txt"),
     ("Game: observation parts (Game.Part)", "game/parts/files.txt"),
+    ("FramesUI-1.0 (Libs/ is fetched, never committed: scripts/fetch-framesui.sh)", "Libs/FramesUI/files.txt"),
     ("UI", "ui/files.txt"),
 ]
 DEFAULT_WOW = {
@@ -79,20 +80,43 @@ DEFAULT_WOW = {
 HOST_WOW = "/mnt/data02/Games/Faugus/battlenet/drive_c/Program Files (x86)/World of Warcraft"  # arch's (Faugus)
 
 
+LIB_MEDIA = (".tga", ".blp", ".ttf", ".txt", "LICENSE")  # a library's art, fonts and licences (Libs/: not Lua)
+
+
 def texture_files() -> list[str]:
+    """Textures/, and the libraries' media and licences (Libs/FramesUI: its art, fonts and their licences)."""
     out = []
     for dirpath, dirnames, filenames in os.walk(os.path.join(ROOT, "Textures")):
         dirnames.sort()
         out += [os.path.relpath(os.path.join(dirpath, f), ROOT) for f in sorted(filenames) if not f.startswith(".")]
+    for dirpath, dirnames, filenames in os.walk(os.path.join(ROOT, "Libs")):
+        dirnames.sort()
+        out += [os.path.relpath(os.path.join(dirpath, f), ROOT).replace(os.sep, "/") for f in sorted(filenames)
+                if f.endswith(LIB_MEDIA) and f != "files.txt"]
     return out
+
+
+def fetch_libs() -> None:
+    """Libs/ (git-ignored) at their pinned commits: scripts/fetch-framesui.sh."""
+    if subprocess.call(["bash", os.path.join(ROOT, "scripts", "fetch-framesui.sh")]) != 0:
+        sys.exit("couldn't fetch FramesUI (scripts/fetch-framesui.sh); FRAMES_UI_SRC=<a frames-ui-lib checkout> to "
+                 "take it from one")
+
+
+def manifest_files(manifest: str) -> list[str]:
+    """A files.txt's files from the repo's root: a library's (Libs/) are listed from its own folder, with # comments."""
+    with open(os.path.join(ROOT, manifest), encoding="utf-8") as f:
+        files = [line.strip() for line in f if line.strip() and not line.lstrip().startswith("#")]
+    if manifest.startswith("Libs/"):
+        files = [posixpath.join(posixpath.dirname(manifest), p) for p in files]
+    return files
 
 
 def toc() -> str:
     """The TOC the manifests make."""
     out = [HEADER]
     for heading, manifest in MANIFESTS:
-        with open(os.path.join(ROOT, manifest), encoding="utf-8") as f:
-            files = f.read().split()
+        files = manifest_files(manifest)
         out.append(f"\n# {heading}\n" + "".join(p.replace("/", "\\") + "\n" for p in files))
     return "".join(out)
 
@@ -187,6 +211,7 @@ def main() -> None:
         stamp_version(*ns.stamp)
         return
 
+    fetch_libs()  # (the TOC lists their files from their own manifests)
     if write_toc():
         print(f"{ADDON}.toc: written from the manifests (commit it)")
     if ns.toc:
