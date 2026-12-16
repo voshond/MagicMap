@@ -186,6 +186,7 @@ Libs\FramesUI\Components\Toggle.lua
 Libs\FramesUI\Components\ProgressBar.lua
 Libs\FramesUI\Components\Badge.lua
 Libs\FramesUI\Components\VirtualList.lua
+Libs\FramesUI\Components\Rows.lua
 Libs\FramesUI\Components\ContextMenu.lua
 Libs\FramesUI\Components\Diagram.lua
 Libs\FramesUI\Core\Finish.lua
