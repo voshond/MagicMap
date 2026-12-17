@@ -24,6 +24,8 @@ cd "$(dirname "$0")/.."
 bash scripts/fetch-wut.sh >/dev/null
 # FramesUI into Libs/ (git-ignored): the TOC lists its files, the quest log is built with it.
 bash scripts/fetch-framesui.sh
+# Fails when Libs/FramesUI differs from the pin (another commit, an edited or added file).
+bash scripts/fetch-framesui.sh --check
 if [ "${1:-}" = --quick ]; then
 	shift
 	# -k picks a few tests: starting workers costs more than they save.
