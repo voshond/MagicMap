@@ -185,6 +185,7 @@ Libs\FramesUI\Components\NavList.lua
 Libs\FramesUI\Components\Toggle.lua
 Libs\FramesUI\Components\ProgressBar.lua
 Libs\FramesUI\Components\Badge.lua
+Libs\FramesUI\Components\Diamond.lua
 Libs\FramesUI\Components\SelectionCard.lua
 Libs\FramesUI\Components\ChoiceGroup.lua
 Libs\FramesUI\Components\VirtualList.lua
