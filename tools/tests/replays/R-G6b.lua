@@ -25,7 +25,7 @@ for i = 1, N do
 	q:AddWorldMapIconMap(Questie, icon, maps[i % #maps + 1], (i % 97) / 97, (i % 89) / 89, HBD_PINS_WORLDMAP_SHOW_WORLD)
 end
 local here = 0 -- pins on the map shown (instance 0: every map but Durotar's)
-for icon, data in pairs(q.worldmapPins) do
+for _, data in q.EnumerateRegisteredWorldMapIcons() do
 	if data.instanceID == 0 then here = here + 1 end
 end
 local canvas = view.sockets.world.frame

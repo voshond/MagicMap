@@ -1,5 +1,5 @@
 """The ground layers at the spike's look and cost (ui/Labels.lua, Tiles.lua, You.lua) on the
-simulated client. Labels: zones in Morpheus, every zone one size at a zoom (12 to 22 pt) and outlined, up to zoom 450; subzones 7 pt
+simulated client. Labels: zones in Roboto Condensed bold, every zone one size at a zoom (12 to 22 pt) and outlined, up to zoom 450; subzones 7 pt
 (9 at Subzone size 80%), by size from 120, 220 and 400; none touching another; a name new to the view fades in; a zone's
 level line in its difficulty's colour for your level. Tiles: an open-sea tile isn't drawn (the backdrop shows).
 You: the arrow, on your map only.
@@ -51,8 +51,8 @@ def placed(sim, front):
 def test_labels():
     L, sim, ns = shown(big=True)  # (names on the big map only)
     labels, S = layer(ns, "labels"), sim.state
-    font = L.globals().GameFontNormal.GetFont(None)[0]
-    title = "Fonts\\MORPHEUS.TTF"
+    fonts = ns.UI.Kit.FONTS
+    font, title = fonts.regular, fonts.bold
     counts = []
     for zoom in (40, 100, 200, 500):
         look(sim, ns, KHARANOS, zoom)
@@ -63,7 +63,7 @@ def test_labels():
         zones = [t for (t, *_), z in zip(got, zone) if z]
         subs = [w for (_, _, w, *_), z in zip(got, zone) if not z]
         assert len(zones) + len(subs) == len(got)
-        # Zones in Morpheus, mixed case, one treatment: every zone the zoom's size (0.34 a px a tile, 12 to 22 pt) and
+        # Zones in Roboto Condensed bold, mixed case, one treatment: every zone the zoom's size (0.34 a px a tile, 12 to 22 pt) and
         # outlined; subzones in the body face, 7 pt, no outline.
         assert all(t != t.upper() for t in zones)
         assert {(f[2], f[3]) for f, z in zip(faces, zone) if z} <= {({40: 14}.get(zoom, 22), "OUTLINE")}

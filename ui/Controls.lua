@@ -19,7 +19,7 @@ local FADE = 0.15 -- s, hover reveal
 local REACH = HEADER_ICON + 12 -- the title's line counts as over the map
 local GRIP_ALPHA = 0.8
 local TIP_DELAY = 0.35 -- s
-local FONT = GameFontNormal:GetFont()
+local FONT = UI.Kit.FONTS.medium
 
 local Controls = {}
 UI.Controls = Controls
