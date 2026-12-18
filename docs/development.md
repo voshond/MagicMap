@@ -229,6 +229,28 @@ so a piece sized by them (the metal frame's edges) is drawn at the sim's size wi
 
 PNGs need `rsvg-convert`.
 
+The same scenarios also run on wowmock, the library's mocked client, through its render CLI (`tests/proof/`,
+configured in `tests/wut.config.lua`):
+
+```sh
+luajit .wut/wowproof/cli.lua                  # every scenario; .proof/index.html
+luajit .wut/wowproof/cli.lua small-map        # those whose name holds the text
+```
+
+Their atlases and Interface file IDs come from the library's client tables plus MagicMap's own subsets,
+`tests/proof/atlases.lua` and `tests/proof/files.lua` (`tests/proof/setup.lua` adds both with `ClientData.Add`). The file
+table lets Forever-only files such as `Interface\WorldMap\Gear_64`, which the art mirror lacks, come from CASC by their
+file ID. A new atlas name or `Interface\` path in the addon needs a regeneration (after `scripts/fetch-framesui.sh`, so
+FramesUI's names are scanned too):
+
+```sh
+python3 -B .wut/scripts/atlas_catalog.py --fetch --output tests/proof/atlases.lua --scan 'atlas/**/*.lua' 'ui/**/*.lua' 'game/**/*.lua' 'runtime/**/*.lua' 'model/**/*.lua' 'Libs/FramesUI/**/*.lua'
+python3 -B .wut/scripts/file_tables.py --fetch --scan 'ui/**/*.lua' --output tests/proof/files.lua
+```
+
+Both tables are pinned to the library's build: bumping `.wut-version` to a new build needs them regenerated.
+`tools/proof/atlases.lua` stays for `tools/proof.py` alone.
+
 ## How to add a setting
 
 A setting is declared once, in the file that uses it; the settings window (ui/Feel.lua) is built from what's
