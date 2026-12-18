@@ -108,10 +108,17 @@ local function Grow()
 	Run(1)
 end
 
-local function Ping()
-	local radius = C_Minimap.GetViewRadius()
-	local perYard = radius > 0 and (Minimap:GetWidth() / 2) / radius or 1
-	Mock.FireEvent("MINIMAP_PING", "party3", 30 * perYard, 20 * perYard)
+-- Your ping, as a click on the small map sends it (ui/ZoneInfo.lua's Tap): Forever has no MINIMAP_PING, so a
+-- group member's never reaches us, and ours is read as sent (Game.Pinged). Two steps out first: at the start's
+-- zoom Blizzard's Minimap is over the small map (obs.minimap.overlaid) and the client draws the ping, not us.
+local function Ping(ns)
+	local view = ns.UI.Window.view
+	for _ = 1, 2 do
+		Mock.Wheel(view, -1)
+		Run(1)
+	end
+	local w, h = view:GetSize()
+	Mock.Click(view, "LeftButton", w / 2 + 40, h / 2 + 25)
 	Run(0.4)
 end
 
@@ -164,7 +171,7 @@ end
 
 return {
 	Map("small-map", function() end),
-	Map("small-map-ping", function() Ping() end),
+	Map("small-map-ping", function(ns) Ping(ns) end),
 	Map("big-map-quest-log", function(ns) OnBigMap(ns, "grown") end),
 	Panel("quest-log-panel", function(ns) OnBigMap(ns, "grown") end),
 	Panel("quest-details-kobold-candles", function(ns) OnBigMap(ns, "details") end),
