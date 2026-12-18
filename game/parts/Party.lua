@@ -17,6 +17,12 @@ local dirty, pending = true, false
 local wasBig
 
 local function Due() pending, dirty = false, true end
+
+-- v, else nil while the client keeps it secret (UnitClass and UnitRace under its unit identity restriction).
+local function Known(v)
+	if issecretvalue(v) then return nil end
+	return v
+end
 local function Soon()
 	if pending then return end
 	pending = true
@@ -38,7 +44,7 @@ local function Member(unit, rows)
 	for _, r in ipairs(rows) do
 		if not r.header and C_QuestLog.IsUnitOnQuest(unit, r.id) then quests[r.id] = true end
 	end
-	return { id = UnitGUID(unit), name = UnitName(unit) or "?", class = class, classID = classID, race = race,
+	return { id = UnitGUID(unit), name = UnitName(unit) or "?", class = Known(class), classID = Known(classID), race = Known(race),
 		level = level > 0 and level or nil, online = UnitIsConnected(unit) == true, quests = quests }
 end
 
