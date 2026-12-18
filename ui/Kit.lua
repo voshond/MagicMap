@@ -14,3 +14,6 @@ if not FUI.mediaPath then FUI:SetMediaPath("Interface\\AddOns\\" .. ADDON .. "\\
 local Kit = FUI:New(ADDON, { preset = "bagsmith" })
 UI.Kit = Kit
 Kit.Pieces = FUI.Pieces -- (its art helpers: a symbol on a texture of our own)
+-- The theme's faces (Roboto Condensed) as font files, for MagicMap's own text: the header, the quest line, the map's names.
+Kit.FONTS = {}
+for face, file in pairs(Kit.theme.fonts.faces) do Kit.FONTS[face] = FUI:FontFile(file) end

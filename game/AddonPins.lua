@@ -105,13 +105,23 @@ local METHODS = { AddWorldMapIconWorld = World, AddWorldMapIconMap = World, Remo
 -- Libs/HereBeDragons/HereBeDragons-Pins-2.0.lua: QuestieLoader:CreateModule("HBDPins"); the same tables
 -- and methods), read from the loader's table (ImportModule would make one where there's none).
 -- A newer minor loading over a copy redefines its methods, dropping our hooks: hooked again.
+-- A copy's world pins: icon -> its registration (worldmapPins) and owner -> its icons (worldmapPinRegistry). Questie's
+-- (12.21 on) keeps both in locals; EnumerateRegisteredWorldMapIcons is pairs over the live first, every icon Questie's.
+local function WorldTables(lib, tag)
+	if type(lib.worldmapPinRegistry) == "table" then return lib.worldmapPins, lib.worldmapPinRegistry end
+	if type(lib.EnumerateRegisteredWorldMapIcons) ~= "function" then return end
+	local _, pins = lib.EnumerateRegisteredWorldMapIcons()
+	if type(pins) == "table" then return pins, { [tag] = pins } end
+end
 local function Adopt(lib, tag)
-	if type(lib) ~= "table" or type(lib.worldmapPinRegistry) ~= "table" then return end
+	if type(lib) ~= "table" then return end
+	local pins, registry = WorldTables(lib, tag)
+	if not registry then return end
 	local h = hooks[lib]
 	if not h then
 		h = {}
 		hooks[lib] = h
-		copies[#copies + 1] = { lib = lib, tag = tag }
+		copies[#copies + 1] = { lib = lib, tag = tag, pins = pins, registry = registry }
 	end
 	for m, fn in pairs(METHODS) do
 		if type(lib[m]) == "function" and lib[m] ~= h[m] then
@@ -164,7 +174,7 @@ function Game.Addons()
 	local new, keys = {}, {}
 	for _, copy in ipairs(copies) do
 		if copy.tag ~= "" then Entry(new, keys, copy.tag) end
-		for ref, icons in pairs(copy.lib.worldmapPinRegistry) do
+		for ref, icons in pairs(copy.registry) do
 			if next(icons) then Entry(new, keys, Key(copy, ref)).world = true end
 		end
 		for ref, icons in pairs(copy.lib.minimapPinRegistry) do
@@ -189,11 +199,11 @@ end
 -- the length of that call its library's world map is a stand-in that lists every icon the library has, wherever
 -- Blizzard's map is. Given back, the icon's own OnEnter again. (Only that call: the library places its pins through
 -- the same map.)
-local standLib, standReal -- the library whose icons the stand-in lists, and the map it stands in for (for the call)
+local standPins, standReal -- the icons the stand-in lists (its library's worldmapPins), the map it stands in for
 local standPin = {} -- the pin it hands out, one icon at a time
 local standMap = setmetatable({}, { __index = function(_, k) return standReal and standReal[k] end })
 function standMap:EnumeratePinsByTemplate()
-	local pins, icon = standLib.worldmapPins, nil
+	local pins, icon = standPins, nil
 	return function()
 		repeat icon = next(pins, icon) until icon == nil or rawget(icon, "data") ~= nil
 		if icon == nil then return nil end
@@ -202,17 +212,28 @@ function standMap:EnumeratePinsByTemplate()
 	end
 end
 local function Stand() return standMap end
+-- Questie's 12.21 on lists the placed icons through its library's EnumerateWorldMapIcons instead: the same stand-in.
+local function StandIcons()
+	return function(pins, icon)
+		repeat icon = next(pins, icon) until icon == nil or rawget(icon, "data") ~= nil
+		return icon
+	end, standPins, nil
+end
 local function Entered(self, ...)
 	local rec = hosted[self]
 	if not (rec and rec.enter) then return end
 	local provider = rec.lib.worldmapProvider
 	if type(provider) ~= "table" or type(provider.GetMap) ~= "function" then return rec.enter(self, ...) end
 	local own = rawget(provider, "GetMap") -- (nil: inherited, and so again after)
-	standLib, standReal = rec.lib, provider:GetMap()
+	standPins, standReal = rec.pins, provider:GetMap()
 	provider.GetMap = Stand
+	local lib = rec.lib
+	local icons = rawget(lib, "EnumerateWorldMapIcons") -- (Questie's own field; other copies have none)
+	if icons then lib.EnumerateWorldMapIcons = StandIcons end
 	local ok, err = pcall(rec.enter, self, ...)
 	provider.GetMap = own
-	standLib, standReal = nil, nil
+	if icons then lib.EnumerateWorldMapIcons = icons end
+	standPins, standReal = nil, nil
 	if not ok then error(err, 0) end
 end
 
@@ -242,7 +263,7 @@ local function Claim(icon, level, copy, ref)
 	icon:Show() -- as the library does when it places one
 	local enter = copy.tag == "Questie" and icon:GetScript("OnEnter")
 	if enter and enter ~= Entered then
-		rec.enter, rec.lib = enter, copy.lib
+		rec.enter, rec.lib, rec.pins = enter, copy.lib, copy.pins
 		icon:SetScript("OnEnter", Entered)
 	end
 	hosted[icon] = rec
@@ -367,8 +388,8 @@ local function Sync()
 	local hideContinents = profile and profile.hideIconsOnContinents
 	wipe(seen)
 	for _, copy in ipairs(copies) do
-		local pins = copy.lib.worldmapPins
-		for ref, icons in pairs(copy.lib.worldmapPinRegistry) do
+		local pins = copy.pins
+		for ref, icons in pairs(copy.registry) do
 			if on["addon:" .. Key(copy, ref)] then
 				for icon in pairs(icons) do
 					local data = pins[icon]
@@ -405,7 +426,7 @@ end
 local function Any()
 	if next(hosted) then return true end
 	for _, copy in ipairs(copies) do
-		for _, icons in pairs(copy.lib.worldmapPinRegistry) do
+		for _, icons in pairs(copy.registry) do
 			if next(icons) then return true end
 		end
 	end
@@ -666,7 +687,7 @@ Game.Slash("worldpins", "other addons' world pins: borrowed, shown, and what cou
 	end
 	for _, copy in ipairs(copies) do
 		local here, total = 0, 0
-		for _, data in pairs(copy.lib.worldmapPins) do
+		for _, data in pairs(copy.pins) do
 			total = total + 1
 			if data.instanceID == inst then here = here + 1 end
 		end

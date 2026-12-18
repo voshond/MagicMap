@@ -17,6 +17,10 @@ docs/walk.md. Data formats: docs/atlas-data.md. Frame budgets: docs/runtime.md.
   (tools/walk_smooth.py, walk_scorecard.py for the route; `/mm perf` and tools/telemetry.py in game).
 - Comments say what a value means and why a choice was made (often a client behaviour). No history, milestone ids
   or citations of old files.
+- UI primitives come from FramesUI (frames-ui-lib, pinned in `.framesui-version`, fetched into `Libs/`). A new
+  capability (a widget option, a hover or halo, a theme token, a performance fix in a component) goes into
+  frames-ui-lib first, then MagicMap pins the release that has it. Compositions only MagicMap uses (the quest row,
+  the quest log's layout) stay here, built from those primitives.
 - Commit to main and push; ask before tagging or releasing.
 
 ## Commands

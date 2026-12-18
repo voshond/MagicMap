@@ -200,8 +200,9 @@ backing:SetVertexColor(unpack(TOOLTIP_BACKING))
 backing:SetPoint("TOPLEFT", TOOLTIP_INSET, -TOOLTIP_INSET)
 backing:SetPoint("BOTTOMRIGHT", -TOOLTIP_INSET, TOOLTIP_INSET)
 Chrome.backing = backing
+-- Inset as the box's own fill would be (Box:GetInset): out to the frame's edge it hides the box's soft outer shadow
+-- under a hard dark line.
 local framedFill = frame:CreateTexture(nil, "BACKGROUND")
-framedFill:SetAllPoints()
 framedFill:SetColorTexture(Kit:ColorRGBA("panel"))
 Chrome.framedFill = framedFill
 
@@ -216,6 +217,10 @@ end
 -- the window's size changes; the view fills the map's pane.
 Chrome.side = 0
 local function PlaceSplit()
+	local inset = borders.framesui.box:GetInset()
+	framedFill:ClearAllPoints()
+	framedFill:SetPoint("TOPLEFT", inset, -inset)
+	framedFill:SetPoint("BOTTOMRIGHT", -inset, inset)
 	local f = split:GetFrame()
 	local insets = Chrome.border.insets
 	local lead, trail = split:Edges()

@@ -1,8 +1,8 @@
 -- Zone and subzone names (Atlas.Labels, ranked offline: Data/Labels.lua): quiet, as on a printed map.
--- Zones in Morpheus, mixed case, one treatment for every zone: its size the zoom's alone (12 pt out at the
+-- Zones in Roboto Condensed bold, mixed case, one treatment for every zone: its size the zoom's alone (12 pt out at the
 -- continent, growing to 22 as you close in; the same for a sliver of a zone as for the widest, so no name
 -- outranks its neighbour), an outline over a soft dark shadow at every size, up to zoom 450; subzones quieter,
--- one look at every zoom: Friz Quadrata 9 pt, dimmer, the shadow alone, from zoom 120, 220 or 400 by their size. Zones first,
+-- one look at every zoom: Roboto Condensed 9 pt, dimmer, the shadow alone, from zoom 120, 220 or 400 by their size. Zones first,
 -- then subzones, each biggest first: a name tries its spot, just above, just below, and is skipped
 -- if all three touch one placed. Every zone of the map is placed (its box: a name's spot doesn't
 -- change on a pan), those over the view and its margin drawn (ui/Engine.lua); subzones are placed
@@ -12,7 +12,7 @@
 -- are subzones too, placed first, but for a name the terrain's subzones have. Settings > Map > Names (ui/Feel.lua,
 -- declared at the bottom): zone names and subzone names each on or off (the gear's rows too: ui/Menus.lua), the
 -- label size, the zone names' opacity, the subzones' own size and opacity, and Zone levels: a zone's level range
--- ("Level 10-20") under its name, smaller, in Friz Quadrata, outlined as its name is and in its difficulty's colour
+-- ("Level 10-20") under its name, smaller, in Roboto Condensed, outlined as its name is and in its difficulty's colour
 -- for your level (Model.ZoneColor: the quests' grey, green, yellow, orange and red, so the map shows where you'd
 -- level); the client's range for its map (Model.levels), else the data's, its subzones' exploration levels
 -- (Atlas.ZoneLevels); placed with its name as one box. A zone's name has two states of its own, each a look the
@@ -25,7 +25,7 @@ local UI, Model = ns.UI, ns.Model
 local Atlas, Runtime, Engine = ns.Atlas, ns.Runtime, ns.UI.Engine
 local Get, Unget, At, Yield = Engine.Get, Engine.Unget, Engine.At, Runtime.Yield
 
-local TITLE, BODY = "Fonts\\MORPHEUS.TTF", GameFontNormal:GetFont() -- Morpheus for zones; Friz Quadrata
+local TITLE, BODY = UI.Kit.FONTS.bold, UI.Kit.FONTS.regular -- FramesUI's Roboto Condensed: bold for zones
 local ZONE, SUB = { 1, 0.89, 0.63, 0.95 }, { 0.91, 0.86, 0.77, 0.45 } -- subzones quieter
 -- The zone names' colour, a preset or one picked (Settings > Map > Names > Zone names > Colour): ZONE's by default.
 local COLORS = {

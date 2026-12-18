@@ -33,7 +33,7 @@ local SEP = "  ·  "
 local HINT = "|cff8a7f6e|A:UI-RefreshButton:12:12|a Back to you|r" -- the reset's (ui/Controls.lua)
 local COLOR, HOVER = { 1, 0.82, 0.25 }, { 1, 0.93, 0.6 } -- the title's, and hovered
 local DEBUG = "|cff777777%d_%d  %s  zoom %d  %s|r"
-local FONT = GameFontNormal:GetFont()
+local FONTS = UI.Kit.FONTS
 local _, BUILD = Atlas.TileSet()
 
 local Title = {}
@@ -41,9 +41,9 @@ UI.Title = Title
 
 local frame, band = Window.frame, Chrome.band
 
-local function Text(size, r, g, b)
+local function Text(face, size, r, g, b)
 	local fs = band:CreateFontString(nil, "OVERLAY")
-	fs:SetFont(FONT, size, "")
+	fs:SetFont(face, size, "")
 	fs:SetTextColor(r, g, b)
 	fs:SetShadowOffset(1, -1)
 	fs:SetShadowColor(0, 0, 0, 1)
@@ -51,8 +51,8 @@ local function Text(size, r, g, b)
 	fs:SetWordWrap(false)
 	return fs
 end
-local title = Text(14, COLOR[1], COLOR[2], COLOR[3])
-local subtitle = Text(11, 0.74, 0.68, 0.58)
+local title = Text(FONTS.bold, 14, COLOR[1], COLOR[2], COLOR[3])
+local subtitle = Text(FONTS.regular, 11, 0.74, 0.68, 0.58)
 Title.title, Title.subtitle = title, subtitle
 
 -- The gold ring Blizzard_Minimap's Diel.lua puts round its day and night picture (UI-HUD-Minimap-Frame-Cycle: 42 px
