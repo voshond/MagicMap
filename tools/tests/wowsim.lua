@@ -2639,7 +2639,9 @@ function ButtonFrameTemplate_HideButtonBar(f) end
 -- radius, turned under Rotate Minimap, hidden past 0.9 of it unless
 -- floatOnEdge; re-placed at the end of a frame when you, the radius or that
 -- frame changed, while that frame is visible (HereBeDragons-Pins-2.0.lua:539). The shared copy holds GatherMate's pin (Sim.gatherPin);
--- Questie's copy (its loader's module, not LibStub's) comes with Sim.LoadQuestie(), as if Questie loaded later.
+-- Questie's copy (its loader's module, not LibStub's) comes with Sim.LoadQuestie(), as if Questie loaded later; shaped
+-- as Questie 12.21's: its world pins and registry in locals, read through EnumerateRegisteredWorldMapIcons (pairs over
+-- the live icon -> registration table) and EnumerateWorldMapIcons (the icons placed on Blizzard's map).
 ---------------------------------------------------------------------------
 
 HBD_PINS_WORLDMAP_SHOW_PARENT, HBD_PINS_WORLDMAP_SHOW_CONTINENT, HBD_PINS_WORLDMAP_SHOW_WORLD = 1, 2, 3
@@ -2653,13 +2655,28 @@ local function zoneToWorld(uiMapID, x, y)
 end
 
 function Sim.HBDPins(major)
+	local worldPins, worldRegistry = {}, {}
 	local pins = { Minimap = Minimap, minimapPins = {}, activeMinimapPins = {}, minimapPinRegistry = {},
-		worldmapPins = {}, worldmapPinRegistry = {}, worldmapProvider = { forceUpdate = false }, last = {} }
+		worldmapProvider = { forceUpdate = false }, last = {} }
+	if major then
+		pins.worldmapPins, pins.worldmapPinRegistry = worldPins, worldRegistry
+	else -- (Questie's)
+		function pins.EnumerateRegisteredWorldMapIcons() return pairs(worldPins) end
+	end
 	local provider, canvas, free, used = pins.worldmapProvider, WorldMapFrame.canvas, {}, {}
 	-- The map the provider is on (MapCanvasDataProviderMixin:GetMap): the world map, its pins those placed on it now.
 	local map = { GetMapID = function() return WorldMapFrame.mapID end }
 	function map:EnumeratePinsByTemplate() return next, used end
 	function provider:GetMap() return map end
+	if not major then
+		function pins.EnumerateWorldMapIcons()
+			local pin
+			return function()
+				pin = next(used, pin)
+				return pin and pin.icon
+			end
+		end
+	end
 
 	local function release(pin)
 		used[pin] = nil
@@ -2698,7 +2715,7 @@ function Sim.HBDPins(major)
 	function provider:RefreshAllData()
 		if self.lastMap == WorldMapFrame.mapID and not self.forceUpdate then return end
 		for pin in pairs(used) do release(pin) end
-		for icon, data in pairs(pins.worldmapPins) do self:HandlePin(icon, data) end
+		for icon, data in pairs(worldPins) do self:HandlePin(icon, data) end
 		self.lastMap, self.forceUpdate = WorldMapFrame.mapID, false
 	end
 	WorldMapFrame:HookScript("OnShow", function() provider:RefreshAllData() end)
@@ -2764,11 +2781,11 @@ function Sim.HBDPins(major)
 	local function addWorld(ref, icon, inst, x, y, uiMapID, showFlag, frameLevel)
 		assert(ref ~= nil and type(icon) == "table" and icon.SetPoint,
 			(major or "HBDPins") .. ": a ref and an icon frame expected")
-		pins.worldmapPinRegistry[ref] = pins.worldmapPinRegistry[ref] or {}
-		pins.worldmapPinRegistry[ref][icon] = true
-		local t = pins.worldmapPins[icon] or {}
+		worldRegistry[ref] = worldRegistry[ref] or {}
+		worldRegistry[ref][icon] = true
+		local t = worldPins[icon] or {}
 		t.instanceID, t.x, t.y, t.uiMapID, t.worldMapShowFlag, t.frameLevelType = inst, x, y, uiMapID, showFlag or 0, frameLevel
-		pins.worldmapPins[icon] = t
+		worldPins[icon] = t
 		provider:HandlePin(icon, t)
 	end
 	function pins:AddWorldMapIconWorld(ref, icon, instanceID, x, y, showFlag, frameLevel)
@@ -2779,14 +2796,14 @@ function Sim.HBDPins(major)
 		if wx then addWorld(ref, icon, inst, wx, wy, uiMapID, showFlag, frameLevel) end
 	end
 	function pins:RemoveWorldMapIcon(ref, icon)
-		if not (ref and icon and self.worldmapPinRegistry[ref]) then return end
-		self.worldmapPinRegistry[ref][icon] = nil
-		self.worldmapPins[icon] = nil
+		if not (ref and icon and worldRegistry[ref]) then return end
+		worldRegistry[ref][icon] = nil
+		worldPins[icon] = nil
 		provider:RemovePinByIcon(icon)
 		provider.forceUpdate = true
 	end
 	function pins:RemoveAllWorldMapIcons(ref)
-		for icon in pairs(self.worldmapPinRegistry[ref] or NONE) do self:RemoveWorldMapIcon(ref, icon) end
+		for icon in pairs(worldRegistry[ref] or NONE) do self:RemoveWorldMapIcon(ref, icon) end
 	end
 
 	copies[#copies + 1] = pins
