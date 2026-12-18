@@ -16,7 +16,7 @@ demo/ai/
 /demo/objects/
 /.proof/
 /.wut/
-/.proof-art/
+/.proof-art
 
 # Promo videos: game footage (Blizzard art), never committed
 promo/
