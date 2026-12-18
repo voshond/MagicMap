@@ -94,13 +94,11 @@ local function isA(obj, name)
 	return false
 end
 
-local made = 0 -- widgets made: each one's creation order (draw order among equals: tools/proof's renders)
 local function new(typ, name, parent)
 	local obj = setmetatable({}, classes[typ].mt)
-	made = made + 1
 	S[obj] = {
 		type = typ, name = name, parent = parent, points = {}, shown = true, alpha = 1, scale = 1,
-		children = {}, regions = {}, scripts = {}, events = {}, level = 0, strata = "MEDIUM", order = made,
+		children = {}, regions = {}, scripts = {}, events = {}, level = 0, strata = "MEDIUM",
 	}
 	if name then
 		named[name] = obj

@@ -170,25 +170,25 @@ CI (`.github/workflows/check.yml`) runs `tools/check.sh` on every push and PR.
 
 ## Proof pictures
 
-`tools/proof.py` drives the simulated client to a few states (the small map, the big map with its quest log, a map
-picked from the zone title's menu, a folded header, the quest log off) and renders the window's frames to SVG and PNG,
-with a contact sheet, in `.proof/` (gitignored):
+`scripts/proof.sh` drives MagicMap on wowmock, the library's mocked client, to a few states (the small map, the big
+map with its quest log, a map picked from the zone title's menu, a folded header, the quest log off) and renders the
+window's frames to SVG and PNG, with a contact sheet, in `.proof/` (gitignored). The scenarios are in `tests/proof/`,
+configured in `tests/wut.config.lua`:
 
 ```sh
-.venv/bin/python tools/proof.py            # every scenario; .proof/index.html
-.venv/bin/python tools/proof.py questlog   # those whose name holds the text
+bash scripts/proof.sh             # every scenario; .proof/index.html
+bash scripts/proof.sh small-map   # those whose name holds the text
 ```
 
 It renders with wowproof from [wow-ui-testing](https://github.com/voshond/wow-ui-testing), our shared test
 library: `scripts/fetch-wut.sh` (a copy of the library's own) downloads the commit `.wut-version` pins into `.wut/`
-(gitignored, never in the release zip: it's PolyForm Noncommercial), and `tools/proof.py` runs it first, so a clean
+(gitignored, never in the release zip: it's PolyForm Noncommercial), and `scripts/proof.sh` runs it first, so a clean
 clone needs nothing else (the library is public; `GITHUB_TOKEN`/`GH_TOKEN` or a logged-in `gh`, when there, only
-spare GitHub's rate limit). To bump it, put the new commit's full SHA in `.wut-version` (the next run refetches). While working on the
-library itself, point `WUT_DIR` at its checkout instead:
+spare GitHub's rate limit). To bump it, put the new commit's full SHA in `.wut-version` (the next run refetches). While
+working on the library itself, point `WUT_DIR` at its checkout instead:
 
 ```sh
-bash scripts/fetch-wut.sh                                            # .wut/ at the pin (a no-op once there)
-WUT_DIR=~/Documents/GitHub/wow-ui-testing .venv/bin/python tools/proof.py
+WUT_DIR=~/Documents/GitHub/wow-ui-testing bash scripts/proof.sh
 ```
 
 The same library holds the sim to the real client: `tools/tests/test_api_contract.py` checks every widget method
@@ -196,23 +196,12 @@ The same library holds the sim to the real client: `tools/tests/test_api_contrac
 API snapshot for the Forever build. Today's gaps are in `tools/tests/api_allowlist.json`, each with its reason: a
 ratchet, so a new one fails and so does an entry that's no longer a gap.
 
-`tools/proof/wowsim.lua` is the adapter over the sim's widgets (it reports each texture's `file`, a path or a
-FileDataID, and its `atlas`). The pictures prove layout, text and colour, as the tests can't (an anchor that stretches
-a row reads the same text), and they draw Blizzard's real art:
+The pictures prove layout, text and colour, as the tests can't (an anchor that stretches a row reads the same text),
+and they draw Blizzard's real art:
 
-- `Interface\...` paths come from [Gethe/wow-ui-textures](https://github.com/Gethe/wow-ui-textures) (the ref
-  `clientdata/forever.json` pins), FileDataIDs (the minimap tiles, the atlas sheets) from wago.tools' CASC at build
-  1.60.1.70862 (BLPs decoded by the library, PNGs by ImageMagick). Needs `curl`, `jq`, `luajit` and ImageMagick: the
-  library's decoder uses LuaJIT's ffi and shells out, which the sim's Lua 5.1 can't, so `tools/proof.py` resolves each
-  file in a `luajit` process. Without `luajit` the art stays dashed boxes.
-- Atlases go through `tools/proof/atlases.lua`, a committed subset of the client's atlas table: the names this addon
-  uses plus the ping atlases. A name the addon starts using (a new literal in `ui/`, `game/` or `atlas/` is found by
-  itself; one built dynamically or without a hyphen goes in `tools/proof/atlas_names.lua`) needs a regeneration:
-
-  ```sh
-  .venv/bin/python tools/proof.py --atlases     # downloads the pinned wago.tools exports; rewrites tools/proof/atlases.lua
-  ```
-
+- `Interface\...` paths come from [Gethe/wow-ui-textures](https://github.com/Gethe/wow-ui-textures), FileDataIDs (the
+  minimap tiles, the atlas sheets) from wago.tools' CASC (BLPs decoded by the library, PNGs by ImageMagick). Needs
+  `curl`, `jq`, `luajit` and ImageMagick.
 - The ground (the minimap tiles) renders too. Everything downloads once into `.proof-art/` (gitignored: never commit
   it; the first run with the ground is a few hundred files and takes minutes, later ones are cached).
 
@@ -223,21 +212,9 @@ a row reads the same text), and they draw Blizzard's real art:
 | `MM_PROOF_ART_FETCH=0` | offline: only what's cached (the rest stays dashed) |
 | `GH_TOKEN` / `GITHUB_TOKEN` | spares GitHub's rate limit for the texture mirror |
 
-Still dashed: the addon's own textures (the base and sea pictures) and `Interface\WorldMap\Gear_64` (not in the art
-mirror). The sim's atlas sizes (`Sim.atlases` in `tools/tests/wowsim.lua`, as Forever reports them) aren't the export's,
-so a piece sized by them (the metal frame's edges) is drawn at the sim's size with the real art.
-
 PNGs need `rsvg-convert`.
 
-The same scenarios also run on wowmock, the library's mocked client, through its render CLI (`tests/proof/`,
-configured in `tests/wut.config.lua`):
-
-```sh
-luajit .wut/wowproof/cli.lua                  # every scenario; .proof/index.html
-luajit .wut/wowproof/cli.lua small-map        # those whose name holds the text
-```
-
-Their atlases and Interface file IDs come from the library's client tables plus MagicMap's own subsets,
+Atlases and Interface file IDs come from the library's client tables plus MagicMap's own subsets,
 `tests/proof/atlases.lua` and `tests/proof/files.lua` (`tests/proof/setup.lua` adds both with `ClientData.Add`). The file
 table lets Forever-only files such as `Interface\WorldMap\Gear_64`, which the art mirror lacks, come from CASC by their
 file ID. A new atlas name or `Interface\` path in the addon needs a regeneration (after `scripts/fetch-framesui.sh`, so
@@ -249,7 +226,6 @@ python3 -B .wut/scripts/file_tables.py --fetch --scan 'ui/**/*.lua' --output tes
 ```
 
 Both tables are pinned to the library's build: bumping `.wut-version` to a new build needs them regenerated.
-`tools/proof/atlases.lua` stays for `tools/proof.py` alone.
 
 ## How to add a setting
 
