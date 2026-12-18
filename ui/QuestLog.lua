@@ -396,6 +396,7 @@ local function QuestRow(row)
 	Kit.Pieces.SetIcon(row.done, "check")
 	row.done:SetVertexColor(DONE_GREEN[1], DONE_GREEN[2], DONE_GREEN[3])
 	row.done:Hide()
+	row.done._on = false
 	row.chain = Kit:Badge(row, { text = "" })
 	row.chain:SetPoint("RIGHT", row, "TOPRIGHT", -PAD, TITLE_Y)
 	row.text = Font(row:CreateFontString(nil, "ARTWORK"), "body")
@@ -405,7 +406,36 @@ local function QuestRow(row)
 	QuestLog.rows[#QuestLog.rows + 1] = row
 end
 
--- Objective line k: its words (made once) and its bar (made as first needed).
+-- A row binds by difference: each part keeps what it last showed (its own fields, _-led), and only a change reaches the
+-- client (each widget call is time a frame pays, docs/runtime.md: a scroll binds rows every frame).
+local function Shown(part, on)
+	if part._on ~= on then
+		part._on = on
+		part:SetShown(on)
+	end
+end
+local function Text(fs, str)
+	if fs._str ~= str then
+		fs._str = str
+		fs:SetText(str)
+	end
+end
+local function Color(fs, c)
+	if fs._color ~= c then
+		fs._color = c
+		fs:SetTextColor(c[1], c[2], c[3])
+	end
+end
+-- part's LEFT at x, mid on the row (its other points kept).
+local function Left(part, row, x, mid)
+	if part._x ~= x or part._mid ~= mid then
+		part._x, part._mid = x, mid
+		part:SetPoint("LEFT", row, "TOPLEFT", x, mid)
+	end
+end
+
+-- Objective line k: its words (made once, at its line's place: line k is always the same height down) and its bar (made
+-- as first needed, at the line's start).
 local function Line(row, k, mid)
 	local fs = row.lines[k]
 	if not fs then
@@ -413,44 +443,49 @@ local function Line(row, k, mid)
 		fs:SetJustifyH("LEFT")
 		fs:SetWordWrap(false)
 		fs:SetPoint("RIGHT", row, "TOPRIGHT", -PAD, mid)
+		fs._on = true
 		row.lines[k] = fs
 	end
-	fs:Show()
 	return fs
 end
-local function Bar(row, k)
+local function Bar(row, k, mid)
 	local bar = row.bars[k]
 	if not bar then
 		bar = Kit:ProgressBar(row, { width = BAR_W })
+		bar:SetPoint("LEFT", row, "TOPLEFT", X0, mid)
+		bar._on = true
 		row.bars[k] = bar
 	end
 	return bar
 end
 
+local LINE_COLOR = { LINE_GREY, LINE_GREY, LINE_GREY }
 -- Objective o on line k at y: its words in green (done), a bar and its words (counted), or its words.
 local function Objective(row, o, k, y, complete)
 	local mid = -y - OBJ_H / 2 -- /: never 0 (objective centre)
 	local fs = Line(row, k, mid)
+	Shown(fs, true)
 	local x = X0
-	local bar = row.bars[k]
-	if complete then fs:SetTextColor(DONE_GREEN[1], DONE_GREEN[2], DONE_GREEN[3]) end
-	if not complete and Counted(o) then
-		bar = Bar(row, k)
-		bar:ClearAllPoints()
-		bar:SetPoint("LEFT", row, "TOPLEFT", X0, mid)
-		bar:SetSegments(o.need <= SEGMENTS and o.need or 0)
-		bar:SetValue(math.min(o.have or 0, o.need), o.need)
-		bar:Show()
+	local counted = not complete and Counted(o)
+	if counted then
+		local bar = Bar(row, k, mid)
+		local segments, have = o.need <= SEGMENTS and o.need or 0, math.min(o.have or 0, o.need)
+		if bar._segments ~= segments then
+			bar._segments = segments
+			bar:SetSegments(segments)
+		end
+		if bar._have ~= have or bar._need ~= o.need then
+			bar._have, bar._need = have, o.need
+			bar:SetValue(have, o.need)
+		end
+		Shown(bar, true)
 		x = X0 + BAR_W + BAR_GAP
-	elseif bar then
-		bar:Hide()
+	elseif row.bars[k] then
+		Shown(row.bars[k], false)
 	end
-	if not complete then
-		local v = LINE_GREY
-		fs:SetTextColor(v, v, v)
-	end
-	fs:SetPoint("LEFT", row, "TOPLEFT", x, mid)
-	fs:SetText(o.text)
+	Color(fs, complete and DONE_GREEN or LINE_COLOR)
+	Left(fs, row, x, mid)
+	Text(fs, o.text)
 end
 
 -- The rows' icons' border size, measured once (FramesUI's compact icons: chamfered, cheap enough for every row).
@@ -471,6 +506,7 @@ local function Reward(row, k)
 		f:SetScript("OnMouseUp", Runtime.Wrap("map: quest log reward click", function(_, button)
 			if row.item then Clicked(row.item, button) end
 		end, Runtime.FRAME_MS))
+		icon._on = true
 		row.rewards[k] = icon
 	end
 	return icon
@@ -478,12 +514,14 @@ end
 
 -- fs showing str (false: hidden) at x on the line through mid; x past it.
 local function Fact(fs, str, x, mid)
-	fs:SetShown(str and true or false)
+	Shown(fs, str and true or false)
 	if not str then return x end
-	fs:ClearAllPoints()
-	fs:SetPoint("LEFT", fs:GetParent(), "TOPLEFT", x, mid)
-	fs:SetText(str)
-	return x + fs:GetStringWidth() + 8
+	Left(fs, fs:GetParent(), x, mid)
+	if fs._str ~= str then
+		Text(fs, str)
+		fs._w = fs:GetStringWidth()
+	end
+	return x + fs._w + 8
 end
 
 -- A row's experience and money texts, made the first time it shows a quest with rewards.
@@ -491,8 +529,10 @@ local function Facts(row)
 	if row.xp then return end
 	row.xp = Font(row:CreateFontString(nil, "ARTWORK"), "small")
 	row.xp:SetTextColor(XP_COLOR[1], XP_COLOR[2], XP_COLOR[3])
+	row.xp._on = true
 	row.money = Font(row:CreateFontString(nil, "ARTWORK"), "small")
 	row.money:SetTextColor(WHITE[1], WHITE[2], WHITE[3])
+	row.money._on = true
 end
 
 -- Quest r's foot at y: the choices' and items' icons, its experience, its money; how many icons it used.
@@ -506,11 +546,17 @@ local function Rewards(row, r, y)
 			local icon = Reward(row, n)
 			local f = icon:GetFrame()
 			f.kind, f.index, f.quest = list[2], item.index, r.id
-			icon:ClearAllPoints()
-			icon:SetPoint("LEFT", row, "TOPLEFT", x, mid)
-			icon:SetTexture(item.texture)
-			icon:SetCount(item.count > 1 and item.count or nil)
-			icon:Show()
+			Left(icon, row, x, mid)
+			if icon._texture ~= item.texture then
+				icon._texture = item.texture
+				icon:SetTexture(item.texture)
+			end
+			local count = item.count > 1 and item.count or nil
+			if icon._count ~= count then
+				icon._count = count
+				icon:SetCount(count)
+			end
+			Shown(icon, true)
 			x = x + REWARD_ICON + REWARD_GAP
 		end
 	end
@@ -531,18 +577,33 @@ local function Members(row, r)
 			local icon = row.members[n]
 			if not icon then
 				icon = Kit:Icon(row, { compact = true, size = MEMBER_ICON, borderSize = BorderSize() })
+				icon._on = true
 				row.members[n] = icon
 			end
-			icon:ClearAllPoints()
-			icon:SetPoint("RIGHT", row, "TOPRIGHT", -PAD - (n - 1) * (MEMBER_ICON + MEMBER_GAP), mid)
+			if icon._mid ~= mid then
+				icon._mid = mid
+				icon:ClearAllPoints()
+				icon:SetPoint("RIGHT", row, "TOPRIGHT", -PAD - (n - 1) * (MEMBER_ICON + MEMBER_GAP), mid)
+			end
 			PartyQuest.Icon(icon.texture, e, g)
-			icon:Show()
+			Shown(icon, true)
 		end
 	end
-	for k = n + 1, #row.members do row.members[k]:Hide() end
+	for k = n + 1, #row.members do Shown(row.members[k], false) end
 end
 
 local partyLater = false -- a new log's rows bind without their party's icons, painted the frame after (Paint)
+
+-- The level pill's colour: one table a colour (a new one each bind would set it each bind).
+local pillColors = setmetatable({}, { __mode = "k" })
+local function PillColor(c)
+	local t = pillColors[c]
+	if not t then
+		t = { c[1], c[2], c[3], 1 }
+		pillColors[c] = t
+	end
+	return t
+end
 
 local function BindQuest(row, item)
 	local r = item.data
@@ -551,30 +612,47 @@ local function BindQuest(row, item)
 	-- The title: the level's pill (done: the tick in its place), the name after it (short of the chain's pill).
 	local done = r.complete and not r.failed
 	local pill = r.level ~= nil and not done
-	row.done:SetShown(done)
-	row.level:SetShown(pill)
+	Shown(row.done, done)
+	Shown(row.level, pill)
 	if pill then
-		row.level:SetText(tostring(r.level))
-		row.level:SetColor({ c[1], c[2], c[3], 1 }, "onAccent")
+		local level = tostring(r.level)
+		if row.level._str ~= level then
+			row.level._str = level
+			row.level:SetText(level)
+		end
+		local pc = PillColor(c)
+		if row.level._color ~= pc then
+			row.level._color = pc
+			row.level:SetColor(pc, "onAccent")
+		end
 	end
 	local step, total = Model.ChainStep(r.id)
-	row.chain:SetShown(step ~= nil)
-	if step then row.chain:SetText(step .. "/" .. total) end
-	row.text:ClearAllPoints()
-	local marker = done and row.done or pill and row.level:GetFrame()
-	if marker then
-		row.text:SetPoint("LEFT", marker, "RIGHT", 5, 0)
-	else
-		row.text:SetPoint("LEFT", row, "TOPLEFT", X0, TITLE_Y)
+	Shown(row.chain, step ~= nil)
+	local chain = step and (step .. "/" .. total)
+	if chain and row.chain._str ~= chain then
+		row.chain._str = chain
+		row.chain:SetText(chain)
 	end
-	if step then
-		row.text:SetPoint("RIGHT", row.chain:GetFrame(), "LEFT", -6, 0)
-	else
-		row.text:SetPoint("RIGHT", row, "TOPRIGHT", -PAD, TITLE_Y)
+	local marker = done and "done" or pill and "level" or "none"
+	if row.text._marker ~= marker or row.text._step ~= (step ~= nil) then
+		row.text._marker, row.text._step = marker, step ~= nil
+		row.text:ClearAllPoints()
+		if done then
+			row.text:SetPoint("LEFT", row.done, "RIGHT", 5, 0)
+		elseif pill then
+			row.text:SetPoint("LEFT", row.level:GetFrame(), "RIGHT", 5, 0)
+		else
+			row.text:SetPoint("LEFT", row, "TOPLEFT", X0, TITLE_Y)
+		end
+		if step then
+			row.text:SetPoint("RIGHT", row.chain:GetFrame(), "LEFT", -6, 0)
+		else
+			row.text:SetPoint("RIGHT", row, "TOPRIGHT", -PAD, TITLE_Y)
+		end
 	end
-	row.text:SetText(r.failed and (r.title .. " (Failed)") or r.title)
-	row.text:SetTextColor(c[1], c[2], c[3])
-	row.check:SetChecked(r.watched, true)
+	Text(row.text, r.failed and (r.title .. " (Failed)") or r.title)
+	Color(row.text, c)
+	row.check:SetChecked(r.watched, true) -- (it compares itself)
 	-- The objectives.
 	local y = INSET + TOP_H
 	for k, o in ipairs(r.objectives) do
@@ -582,8 +660,8 @@ local function BindQuest(row, item)
 		y = y + OBJ_H
 	end
 	for k = #r.objectives + 1, #row.lines do
-		row.lines[k]:Hide()
-		if row.bars[k] then row.bars[k]:Hide() end
+		Shown(row.lines[k], false)
+		if row.bars[k] then Shown(row.bars[k], false) end
 	end
 	-- The foot.
 	row.footY = y
@@ -591,10 +669,10 @@ local function BindQuest(row, item)
 	if HasRewards(r.rewards) then
 		used = Rewards(row, r, y)
 	elseif row.xp then
-		row.xp:Hide()
-		row.money:Hide()
+		Shown(row.xp, false)
+		Shown(row.money, false)
 	end
-	for k = used + 1, #row.rewards do row.rewards[k]:Hide() end
+	for k = used + 1, #row.rewards do Shown(row.rewards[k], false) end
 	row.party = nil
 	if not partyLater then Members(row, r) end
 end
