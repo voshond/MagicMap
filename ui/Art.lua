@@ -72,7 +72,7 @@ local Art = {
 		"Interface\\Buttons\\UI-PlusButton-Hilight",
 		"Interface\\Common\\UI-TooltipDivider-Transparent",      -- ui/Popup.lua: the popup's divider
 	},
-	fonts = { "Fonts\\FRIZQT__.TTF", "Fonts\\MORPHEUS.TTF" }, -- ui/Labels.lua: GameFontNormal's (enUS), and the zones' Morpheus
+	fonts = { UI.Kit.FONTS.regular, UI.Kit.FONTS.medium, UI.Kit.FONTS.bold }, -- ui/Labels.lua, ui/Title.lua: FramesUI's faces
 }
 UI.Art = Art
 
