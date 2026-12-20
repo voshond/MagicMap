@@ -41,7 +41,8 @@ local OUTDOOR_WIDEST = 466 + 2 / 3 -- yd across the Minimap's view at zoom 0 out
 local NONE = {}
 
 local copies, hooks = {}, {} -- { lib, tag (the renamed part: "Questie") }; lib -> { [method] = the function hooked }
-local hosted, seen = {}, {} -- icon -> { home, points, shown, level, fixed, socket, inst, col, row, key (its addon's), enter, lib (Entered's) }
+local hosted, seen = {}, {} -- icon -> { home, points, shown, level, fixed, scale, socket, inst, col, row, key (its addon's), enter,
+-- lib (Entered's) }
 local on, turnIns, offers = {}, {}, {} -- the pass's addon layers on: "addon:<key>" -> true; quests whose turn-in
 -- we show; quests to pick up we show
 local socket, inst, zoom -- where they're hosted: the holder on the socket's frame, instance and zoom
@@ -255,9 +256,10 @@ end)
 
 local function Claim(icon, level, copy, ref)
 	local rec = { home = icon:GetParent(), points = {}, shown = icon:IsShown(), level = icon:GetFrameLevel(),
-		fixed = icon:HasFixedFrameLevel(), socket = socket, inst = inst, key = Key(copy, ref) }
+		fixed = icon:HasFixedFrameLevel(), scale = icon:GetScale(), socket = socket, inst = inst, key = Key(copy, ref) }
 	for i = 1, icon:GetNumPoints() do rec.points[i] = { icon:GetPoint(i) } end
 	icon:SetParent(socket)
+	icon:SetScale(1) -- (Questie's 12.21 scales the icons it places by Blizzard's canvas: our offsets are at 1)
 	SetLevel(icon, level, rec.fixed)
 	icon:ClearAllPoints()
 	icon:Show() -- as the library does when it places one
@@ -278,6 +280,7 @@ local function Restore(icon, rec)
 		icon:SetParent(rec.home)
 		icon:ClearAllPoints()
 		for _, p in ipairs(rec.points) do icon:SetPoint(unpack(p)) end
+		icon:SetScale(rec.scale)
 		icon:SetShown(rec.shown)
 	end
 	SetLevel(icon, rec.level, rec.fixed)
@@ -293,6 +296,19 @@ end
 
 local function Place(icon, rec)
 	icon:SetPoint("CENTER", socket, "TOPLEFT", rec.col * zoom, -rec.row * zoom)
+end
+
+-- A hosted icon its library moved without taking it back: Questie's 12.21 places every icon that falls on Blizzard's
+-- world map (its current map, wherever that is) on its own layer, and lays them out again as that map changes, so one
+-- of ours gets its scale and its anchor there while its parent stays our holder. Left so, it showed off our map
+-- (missing, mostly in the zone you're in). Its scale set back here; true if it must be placed again.
+local function Moved(icon)
+	local scaled = icon:GetScale() ~= 1
+	if scaled then icon:SetScale(1) end
+	local _, to = icon:GetPoint(1)
+	if to == socket and not scaled then return false end
+	icon:ClearAllPoints()
+	return true
 end
 
 -- A socket frame's holder: a frame of ours over all of it (the pins sit within it: the client takes no mouse for one far
@@ -405,7 +421,7 @@ local function Sync()
 							rec = rec or Claim(icon, at, copy, ref)
 							if icon:GetFrameLevel() ~= at then SetLevel(icon, at, rec.fixed) end -- (the window raised)
 							local col, row = Atlas.WorldToTile(data.y, data.x) -- (HBD's x is west, y north)
-							if col ~= rec.col or row ~= rec.row then
+							if col ~= rec.col or row ~= rec.row or Moved(icon) then
 								rec.col, rec.row = col, row
 								Place(icon, rec)
 							end
@@ -667,10 +683,14 @@ Game.Slash("worldpins", "other addons' world pins: borrowed, shown, and what cou
 	local view = socket:GetParent() and socket:GetParent():GetParent()
 	local vl, vb, vw, vh
 	if view then vl, vb, vw, vh = view:GetRect() end
-	local n, mine, shown, inside, samples = 0, 0, 0, 0, {}
+	local n, mine, shown, inside, samples, off, scaled = 0, 0, 0, 0, {}, 0, 0
 	for icon in pairs(hosted) do
 		n = n + 1
-		if icon:GetParent() == socket then mine = mine + 1 end
+		if icon:GetParent() == socket then
+			mine = mine + 1
+			if select(2, icon:GetPoint(1)) ~= socket then off = off + 1 end
+			if icon:GetScale() ~= 1 then scaled = scaled + 1 end
+		end
 		if icon:IsVisible() then
 			shown = shown + 1
 			local l, b = icon:GetCenter()
@@ -682,6 +702,9 @@ Game.Slash("worldpins", "other addons' world pins: borrowed, shown, and what cou
 	end
 	Game.Print(("worldpins: %d borrowed, %d still on our holder, %d shown, %d of those within the map's view"):format(n, mine,
 		shown, inside))
+	-- (each a pass's fix away: Moved, above; many that stay mean the library moves them faster than we place them)
+	Game.Print(("worldpins: of those on our holder, %d anchored elsewhere, %d scaled (their library's layout)"):format(off,
+		scaled))
 	for _, icon in ipairs(samples) do
 		Game.Print(("  pin %s alpha %.2f/%.2f"):format(Describe(icon), icon:GetAlpha(), icon:GetEffectiveAlpha()))
 	end
@@ -693,6 +716,13 @@ Game.Slash("worldpins", "other addons' world pins: borrowed, shown, and what cou
 		end
 		Game.Print(("worldpins: %s's library: %d world pins, %d on this map"):format(copy.tag ~= "" and copy.tag or "shared",
 			total, here))
+		local placedOn = rawget(copy.lib, "EnumerateWorldMapIcons") -- (Questie's 12.21: the icons on Blizzard's map)
+		if placedOn then
+			local p = 0
+			for _ in placedOn() do p = p + 1 end
+			Game.Print(("worldpins: %s places %d on Blizzard's world map (map %s)"):format(copy.tag, p,
+				tostring(WorldMapFrame:GetMapID())))
+		end
 	end
 end)
 

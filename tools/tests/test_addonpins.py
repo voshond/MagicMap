@@ -35,6 +35,41 @@ def test_questie_current_zone():
     assert not errors(sim, ns)
 
 
+def test_questie_layout_moves_borrowed_icon():
+    """Questie 12.21 lays out the icons on Blizzard's current map: scaled by its canvas, anchored to its layer, while
+    the parent stays our holder. The next pass sets it back on our map at scale 1; given back, its scale is its own."""
+    lua, sim, ns = questie()
+    lua.execute("""
+        function where()
+            local x, y = icon:GetCenter()
+            local _, to = icon:GetPoint(1)
+            return x, y, icon:GetScale(), to == icon:GetParent()
+        end
+        scaled = Sim.QuestieIcon({Type = "objective", Id = 345})
+        Sim.questiePins:AddWorldMapIconMap(Questie, scaled, 1429, 0.31, 0.55, -1) -- (placed on Blizzard's map: scaled)
+    """)
+    x, y, scale, ours = lua.globals().where()
+    assert scale == 1 and ours
+    lua.execute("""
+        WorldMapFrame.mapID = 1429 -- (its map on the icon's zone: Questie lays it out there)
+        Sim.questiePins.worldmapProvider.forceUpdate = true
+        Sim.questiePins.worldmapProvider:RefreshAllData()
+    """)
+    sim.Run(1.2)
+    assert lua.eval("icon:GetScale() == 1 and select(2, icon:GetPoint(1)) == icon:GetParent()")
+    lua.execute("Sim.questiePins.Layout()")
+    sim.Run(1.2)
+    assert not errors(sim, ns), errors(sim, ns)
+    nx, ny, nscale, nours = lua.globals().where()
+    assert nscale == 1 and nours
+    assert abs(nx - x) < 0.01 and abs(ny - y) < 0.01
+    assert lua.eval("icon:IsVisible() and scaled:IsVisible() and scaled:GetScale() == 1")
+    sim.Slash("/mm toggle")
+    sim.Run(1)
+    assert lua.eval("scaled:GetScale()") == 1.6  # (the library's own placement, given back)
+    assert not errors(sim, ns), errors(sim, ns)
+
+
 def test_questie_patrol():
     lua, sim, ns = questie()
     lua.execute(r"""
