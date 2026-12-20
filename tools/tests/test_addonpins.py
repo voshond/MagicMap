@@ -139,3 +139,52 @@ def test_questie_patrol():
     sim.Run(1)
     assert lua.eval("overlay:GetParent() == Minimap")
     assert not errors(sim, ns), errors(sim, ns)
+
+
+def test_questie_patrol_hover():
+    """The cursor over a drawn patrol hovers its NPC through Questie's WaypointHover, as on Blizzard's map; off it, or
+    over anything but the map, the hover ends."""
+    lua, sim, ns = questie()
+    lua.execute(r"""
+        Questie.db = {profile = {waypointWidth = 3}}
+        path = {owner = icon, route = "npc", instanceId = 0, worldBounds = {-900, -9500, 900, -9400},
+            world = {{x = 0, y = -9500}, {x = 900, y = -9400}}}
+        QuestieLoader._modules.QuestieWaypoints = {paths = {[path] = true},
+            WorldMapAlpha = function() return 1 end, MinimapAlpha = function() return 1 end,
+            Color = function() return {1, 0, 0, 1} end, IsHighlighted = function() return false end}
+        calls = {}
+        QuestieLoader._modules.WaypointHover = {Radius = function() return 3 / 2 + 1 end,
+            Set = function(on, p, owner) calls[#calls + 1] = {on = on, path = p, owner = owner} end}
+        -- The screen point a fraction t along the drawn line, and off it by `off` px.
+        function along(s, t, off)
+            for _, f in ipairs({s:GetChildren()}) do
+                for _, l in ipairs({f:GetRegions()}) do
+                    if l:GetObjectType() == "Line" and l:IsVisible() then
+                        local _, _, ax, ay = l:GetStartPoint()
+                        local _, _, bx, by = l:GetEndPoint()
+                        local k = s:GetEffectiveScale()
+                        return (s:GetLeft() + ax + t * (bx - ax)) * k, (s:GetTop() + ay + t * (by - ay) + off) * k
+                    end
+                end
+            end
+        end
+    """)
+    sim.Run(1.2)
+    assert not errors(sim, ns), errors(sim, ns)
+    g = lua.globals()
+    socket = ns.UI.Sockets.minimap.frame
+    x, y = g.along(socket, 0.02, 0)
+    g.Sim.cursorX, g.Sim.cursorY = x, y
+    sim.Run(0.2)
+    assert lua.eval("#calls == 1 and calls[1].on == 'map' and calls[1].path == path and calls[1].owner == icon")
+    x, y = g.along(socket, 0.02, 40)
+    g.Sim.cursorX, g.Sim.cursorY = x, y
+    sim.Run(0.2)
+    assert lua.eval("#calls == 2 and calls[2].path == nil")
+    x, y = g.along(socket, 0.02, 0)
+    g.Sim.cursorX, g.Sim.cursorY = x, y
+    sim.Run(0.2)
+    ns.UI.Feel.Set("addonpins.Questie", False)
+    sim.Run(0.3)
+    assert lua.eval("#calls == 4 and calls[4].path == nil")
+    assert not errors(sim, ns), errors(sim, ns)

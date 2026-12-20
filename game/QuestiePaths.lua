@@ -8,6 +8,7 @@ local layer, refresh, big, inst, zoom
 local nextScan
 local REFRESH = 0.1 -- Questie can change visibility and highlighting without moving an icon
 local PAD = 64 -- pixels beyond the viewport to keep while panning between refreshes
+local HOVER_EVERY = 0.05 -- s between hover tests while the cursor moves
 
 local function Recycle(entry)
 	for _, line in ipairs(entry.lines) do
@@ -77,6 +78,61 @@ local function Collect(api, s, opacity, only, untracked)
 	end
 end
 
+-- Hovering a patrol is hovering its NPC, as on Blizzard's map: Questie's WaypointHover opens the NPC's icon's tooltip
+-- (a hosted icon's OnEnter: ours round its own, game/AddonPins.lua) and highlights its paths. Its map tests the cursor
+-- itself and hands the path over; so do we, on ours: the nearest drawn segment within its reach (WaypointHover.Radius,
+-- in the units of the lines' width: px here). Tested only when the cursor moves, and only while our map has the mouse.
+local hovered, cursorX, cursorY, hoverAt -- the path we handed Questie; the cursor at the last test, and when
+local function Hover(hover, path)
+	if path == hovered then return end
+	hovered = path
+	hover.Set("map", path, path and path.owner)
+end
+
+-- Distance squared from (px, py) to the segment (ax, ay)-(bx, by).
+local function Away(px, py, ax, ay, bx, by)
+	local dx, dy = bx - ax, by - ay
+	local len = dx * dx + dy * dy
+	local t = 0
+	if len > 0 then t = math.max(0, math.min(1, ((px - ax) * dx + (py - ay) * dy) / len)) end -- /: never 0 (len > 0)
+	local x, y = ax + t * dx - px, ay + t * dy - py
+	return x * x + y * y
+end
+
+local function Nearest(s, x, y, reach)
+	local z, best, bestD = s.zoom, nil, reach * reach
+	for _, entry in pairs(routes) do
+		if entry.rank and entry.path then
+			local ax, ay
+			for i, point in ipairs(entry.path.world) do
+				local col, row = Atlas.WorldToTile(point.y, point.x)
+				local bx, by = col * z, -row * z
+				if i > 1 then
+					local d = Away(x, y, ax, ay, bx, by)
+					if d <= bestD then best, bestD = entry.path, d end
+				end
+				ax, ay = bx, by
+			end
+		end
+	end
+	return best
+end
+
+local function Pointer(hover, s)
+	local cx, cy = GetCursorPosition()
+	local now = GetTime()
+	if cx == cursorX and cy == cursorY or hoverAt and now - hoverAt < HOVER_EVERY then return end
+	cursorX, cursorY, hoverAt = cx, cy, now
+	local f = s.frame
+	local map = f:GetParent()
+	local focus = GetMouseFoci and GetMouseFoci()[1]
+	if focus ~= map then return Hover(hover, nil) end -- (an icon of Questie's hovers itself; anything else: none)
+	local scale = f:GetEffectiveScale()
+	local left, top = f:GetLeft(), f:GetTop()
+	if not (left and top) then return Hover(hover, nil) end
+	Hover(hover, Nearest(s, cx / scale - left, cy / scale - top, hover.Radius())) -- /: never 0 (an effective scale is > 0)
+end
+
 local function Style(api, entry, width)
 	if entry.path ~= entry.best then
 		Recycle(entry)
@@ -101,14 +157,17 @@ function Game.QuestiePaths(view, untracked)
 	local s = view.sockets.minimap
 	local large = view.window.big
 	local opacity = api and (large and api.WorldMapAlpha or api.MinimapAlpha)
+	local hover = type(modules) == "table" and rawget(modules, "WaypointHover")
 	if not (s and view.layers["addon:Questie"] and opacity and api.paths and api.Color and api.IsHighlighted
 		and not WorldMapFrame:IsShown()) then
+		if hovered and hover then Hover(hover, nil) end
 		if refresh then
 			for route, entry in pairs(routes) do Release(route, entry) end
 			refresh = nil
 		end
 		return
 	end
+	if hover and hover.Set and hover.Radius then Pointer(hover, s) end
 	local now = GetTime()
 	local update = not refresh or now >= refresh or big ~= large or inst ~= s.inst
 	if update then
