@@ -213,10 +213,24 @@ function Chrome.OnInsets(fn)
 	fn(Chrome.border.insets)
 end
 
+-- FramesUI's insets: where its split's panes start (SplitPanel.Edges). Its texels are whole pixels at the scale the
+-- window has now, so they're measured again on each layout: kept from the load, the panes started a few pixels in
+-- from the box's top and left lines once the client's scale settled. Changed in place (ui/QuestLog.lua keeps the
+-- table); true if they changed.
+local function Measure()
+	local lead, trail = split:Edges()
+	local i = borders.framesui.insets
+	Chrome.RAIL = select(2, split.box:GetMetrics()) -- the rail's line between the panes (a texel), as the map loses it
+	if i[1] == lead and i[3] == trail then return false end
+	i[1], i[2], i[3], i[4] = lead, lead, trail, trail
+	return true
+end
+
 -- The split inside the border shown (FramesUI's: out to its walls, so its panes start at the insets), laid out again as
 -- the window's size changes; the view fills the map's pane.
 Chrome.side = 0
 local function PlaceSplit()
+	local moved = Measure() and Chrome.border == borders.framesui
 	local inset = borders.framesui.box:GetInset()
 	framedFill:ClearAllPoints()
 	framedFill:SetPoint("TOPLEFT", inset, -inset)
@@ -228,6 +242,9 @@ local function PlaceSplit()
 	f:SetPoint("TOPLEFT", insets[1] - lead, -(insets[2] - lead))
 	f:SetPoint("BOTTOMRIGHT", -(insets[3] - trail), insets[4] - trail)
 	split:Layout()
+	if moved then
+		for _, fn in ipairs(placed) do fn(Chrome.border.insets) end
+	end
 end
 local function PlaceView()
 	PlaceSplit()
@@ -238,11 +255,8 @@ frame:HookScript("OnSizeChanged", Runtime.Wrap("map: layout", PlaceSplit))
 
 -- Settings > General > Map window > Border: "framesui" (the window's own), "metal" (the client's frame) or "tooltip";
 -- the view and all placed by it follow. FramesUI's insets are where its split's panes start.
-borders.framesui.insets = (function()
-	local lead, trail = split:Edges()
-	return { lead, lead, trail, trail }
-end)()
-Chrome.RAIL = select(2, split.box:GetMetrics()) -- the rail's line between the panes (a texel), as the map loses it
+borders.framesui.insets = {}
+Measure()
 function Chrome.SetBorder(style)
 	local shown = borders[style] or borders.framesui
 	for _, b in pairs(borders) do b:SetShown(b == shown) end
