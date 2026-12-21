@@ -172,6 +172,7 @@ Libs\FramesUI\Components\Checkbox.lua
 Libs\FramesUI\Components\Icon.lua
 Libs\FramesUI\Components\ScrollArea.lua
 Libs\FramesUI\Components\Input.lua
+Libs\FramesUI\Components\ItemSearch.lua
 Libs\FramesUI\Components\Select.lua
 Libs\FramesUI\Components\SegmentButton.lua
 Libs\FramesUI\Components\Handle.lua
@@ -192,6 +193,8 @@ Libs\FramesUI\Components\VirtualList.lua
 Libs\FramesUI\Components\Rows.lua
 Libs\FramesUI\Components\ContextMenu.lua
 Libs\FramesUI\Components\Diagram.lua
+Libs\FramesUI\Components\ActionSlot.lua
+Libs\FramesUI\Components\Table.lua
 Libs\FramesUI\Core\Finish.lua
 
 # UI
