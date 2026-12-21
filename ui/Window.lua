@@ -67,8 +67,10 @@ frame:SetScript("OnDragStop", Runtime.Wrap("map: moved", function()
 end))
 Window.Moved = Moved
 
--- The view: the map, inside the border (placed by ui/Chrome.lua). Clips the layers to it.
+-- The view: the map, inside the border (placed by ui/Chrome.lua in its split's map pane, made on the window's first
+-- show; till then the whole frame). Clips the layers to it.
 local view = CreateFrame("Frame", nil, frame)
+view:SetAllPoints()
 view:SetClipsChildren(true)
 view:EnableMouse(true)
 view:EnableMouseWheel(true)
