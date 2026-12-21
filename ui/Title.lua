@@ -138,6 +138,7 @@ frame:HookScript("OnSizeChanged", Runtime.Wrap("map: title fit", Fit))
 -- update: a string and its join each, 20 times a second). A form for each list and set of pieces there, made once.
 local COORDS = "%.1f, %.1f" -- a tenth of a percent
 local CLOCK = "%s%d:%02d%s" -- the day or night picture (and its room), hour, minute, AM or PM
+local LAB = " |cff9fc8ffvia PathLab|r" -- after the target while the way's PathLab's
 local FMT = { zone = "%s", subzone = "%s", coords = COORDS, target = "|cffffd27f%s|r%s",
 	distance = "%d yd", time = CLOCK, server = CLOCK, facts = "%s" }
 local N = { zone = 1, subzone = 1, coords = 2, target = 2, distance = 1, time = 4, server = 4, facts = 1 }
@@ -229,7 +230,7 @@ local function Put(p, n)
 	if p == "coords" then
 		cur[n + 1], cur[n + 2] = v.nx / 10, v.ny / 10
 	elseif p == "target" then
-		cur[n + 1], cur[n + 2] = v.tt, v.here and " here" or ""
+		cur[n + 1], cur[n + 2] = v.tt, v.here and " here" or v.lab and LAB or ""
 	elseif p == "time" then
 		Clock(cur, n, v.clock.h, v.clock.m, v.clock.military, v.clock.day)
 	elseif p == "server" then
@@ -366,17 +367,19 @@ local function Update()
 		tt, yd = UI.You.Target()
 		if not has.distance then yd = yd and true end -- (no yards shown: none to redraw for)
 	end
+	local route = tt and Model.Route()
+	local lab = route and route.pathlab == true or false -- (the way's PathLab's: model/Route.lua)
 	local clock = (has.time or has.server) and Model.clock or nil
 	local l = last
 	if not debug and not l.debug and l.inst == inst and l.big == big and l.hovering == hovering and l.a == a
-		and l.b == b and l.uiMap == you.uiMap and l.subzone == you.subzone and l.tt == tt and l.yd == yd
+		and l.b == b and l.uiMap == you.uiMap and l.subzone == you.subzone and l.tt == tt and l.yd == yd and l.lab == lab
 		and l.zone == Camera.zone and l.list == list and l.clock == clock and l.rev == Feel.rev
 		and l.legacy == Model.legacy and l.skills == Model.skills then return end
 	l.inst, l.big, l.hovering, l.a, l.b, l.uiMap, l.subzone, l.tt, l.yd, l.zone, l.debug = inst, big, hovering, a, b,
 		you.uiMap, you.subzone, tt, yd, Camera.zone, debug
-	l.list, l.clock, l.rev, l.legacy, l.skills = list, clock, Feel.rev, Model.legacy, Model.skills
+	l.list, l.clock, l.rev, l.legacy, l.skills, l.lab = list, clock, Feel.rev, Model.legacy, Model.skills, lab
 	v.debug = debug and Debug(inst, hovering) or nil
-	v.tt, v.here, v.yd, v.clock = tt, tt and not yd, type(yd) == "number" and yd or nil, clock
+	v.tt, v.here, v.yd, v.clock, v.lab = tt, tt and not yd, type(yd) == "number" and yd or nil, clock, lab
 	v.subzone, v.hint = nil, nil
 	local x, y, zoneMap -- (zoneMap: the zone the title names, its uiMap: its fishing and explored)
 	if hovering and not here then

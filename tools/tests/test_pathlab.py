@@ -56,12 +56,14 @@ def test_pathlab_route():
     route = ns.Model.Route()
     mc, mr = ns.Atlas.WorldToTile(mid[0], mid[1])
     pts = list(route.values()) if route else []
-    assert route and route.partial and any(abs(p.col - mc) < 1e-6 and abs(p.row - mr) < 1e-6 for p in pts), pts
+    assert route and route.partial and route.pathlab
+    assert any(abs(p.col - mc) < 1e-6 and abs(p.row - mr) < 1e-6 for p in pts), pts
 
     # MagicMap's own again: PathLab's goal cleared, ours found.
     ns.UI.Feel.Set("route.engine", "magicmap")
     c.run(3)
     assert [v[1] for v in g.calls.values()] == ["set", "clear"]
     route = ns.Model.Route()
-    assert route and not any(abs(p.col - mc) < 1e-6 and abs(p.row - mr) < 1e-6 for p in route.values())
+    assert route and not route.pathlab
+    assert not any(abs(p.col - mc) < 1e-6 and abs(p.row - mr) < 1e-6 for p in route.values())
     assert not c.errors(), c.errors()

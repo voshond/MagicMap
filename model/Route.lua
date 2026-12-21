@@ -18,7 +18,7 @@
 -- target only, where the walk grid has nowhere to stand (no data) or no way was found; partial: no
 -- way all the way, it ends where it got nearest, then straight on. The same table while the way is
 -- the same: its first point is Model.you (moved in place), its last the target's pos. Same
--- instance only: yours and the target's.
+-- instance only: yours and the target's. pathlab: true while the way is PathLab's (below; ui/Title.lua says so).
 -- PathLab (an addon: obs.pathlab, game/parts/Pathlab.lua, while its goal is ours): its route is the way while it
 -- has one to this target, its walking legs on your instance up to its first ride (a flight, a boat: partial, straight
 -- on from there); no search of ours meanwhile. Ours while it plans, finds no way on foot or isn't there.
@@ -221,7 +221,7 @@ Model.Part(function(obs)
 		local from = Ahead(inst, pts, i, pc, pr) or i + 1
 		if out and cut.pts == pts and cut.from == from and cut.dest == dest and not cut.join then return end
 		cut.pts, cut.from, cut.dest, cut.join = pts, from, dest, nil
-		out = { you, partial = route.partial }
+		out = { you, partial = route.partial, pathlab = route.lab }
 		for j = from, #pts - 1 do out[#out + 1] = pts[j] end
 		out[#out + 1] = dest
 		return
@@ -249,7 +249,7 @@ Model.Part(function(obs)
 	end
 	join = jc and { inst = inst, col = jc, row = jr } or nil
 	cut.pts, cut.from, cut.dest, cut.join = pts, j, dest, join
-	out = { you, join, partial = route.partial }
+	out = { you, join, partial = route.partial, pathlab = route.lab }
 	for k = j + 1, n - 1 do out[#out + 1] = pts[k] end
 	out[#out + 1] = dest
 end)
