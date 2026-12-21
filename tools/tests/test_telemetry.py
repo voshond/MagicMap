@@ -173,7 +173,9 @@ def test_telemetry_sim(tmp_path, capsys):
     # files (gitignored), D3's diet holds it (25-28 MB; 43.5 before it).
     if os.path.exists(os.path.join(os.path.dirname(__file__), "..", "..", "Data", "Npcs.lua")):
         assert s.boot.loadKB < 36 * 1024, s.boot.loadKB
-    assert p.graceTop.map.top.startswith("map: ")  # opened during login's grace: the first open's frames are map's
+    # Opened during login's grace: the first open's frames are map's, their slowest call the one that opened the window
+    # (here /mm toggle), which builds it (ui/Window.lua's OnBuild: FramesUI's widgets load then).
+    assert p.graceTop.map.top.startswith("map: ") or p.graceTop.map.top == "/mm toggle"
     assert [(e.k, e.d if isinstance(e.d, str) else e.d.fn) for e in s.kept.values()] == [
         ("taint", "Minimap:Hide()"), ("taint", "Minimap:Hide()"), ("art", "redbutton-expand-c60")]
     assert [m.note for m in tel.marks.values() if m.kind == "taint"] == ["blocked Minimap:Hide()"]  # the first only

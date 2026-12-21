@@ -39,6 +39,22 @@ frame:SetScript("OnShow", Runtime.Wrap("map: shown", function()
 	if not opened then opened = true; Runtime.Grace("map", 2) end
 	Runtime.Trace("map", "shown")
 end))
+
+-- The window's widgets are made on its first show, not at load: FramesUI's are the load-on-demand FramesUI_Widgets
+-- (ui/Kit.lua), so a login with the map hidden loads none. Window.OnBuild(fn): fn then, in load order (at once if the
+-- window is built). What runs before it (a setting's apply, a resize) keeps its state for the build to apply.
+local builds = {}
+function Window.OnBuild(fn)
+	fn = Runtime.Wrap("map: build", fn, false)
+	if builds then builds[#builds + 1] = fn else fn() end
+end
+local function Build()
+	if not builds then return end
+	local list = builds
+	builds = nil
+	for _, fn in ipairs(list) do fn() end
+end
+frame:HookScript("OnShow", Runtime.Wrap("map: build", Build, false)) -- (in the first open's grace, above)
 Runtime.SetState("closed") -- frames by map state (docs/runtime.md); the draw step sets the shown ones
 
 -- Its place, kept (ui/BigMap.lua: only the small window's).
@@ -51,8 +67,10 @@ frame:SetScript("OnDragStop", Runtime.Wrap("map: moved", function()
 end))
 Window.Moved = Moved
 
--- The view: the map, inside the border (placed by ui/Chrome.lua). Clips the layers to it.
+-- The view: the map, inside the border (placed by ui/Chrome.lua in its split's map pane, made on the window's first
+-- show; till then the whole frame). Clips the layers to it.
 local view = CreateFrame("Frame", nil, frame)
+view:SetAllPoints()
 view:SetClipsChildren(true)
 view:EnableMouse(true)
 view:EnableMouseWheel(true)

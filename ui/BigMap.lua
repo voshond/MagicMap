@@ -225,11 +225,13 @@ frame:HookScript("OnSizeChanged", Runtime.Wrap("map: resize keeps yards", functi
 end))
 
 -- A grow raises the window's tree (SetFrameStrata, Raise: its thousands of regions, ~2-3 ms in the
--- client), once a press: the press's calls get the frame's budget.
-Controls.mode:SetScript("OnClick", Runtime.Wrap("map: mode", BigMap.Toggle, Runtime.FRAME_MS))
-Controls.Tip(Controls.mode, function()
-	if not BigMap.big then return "Big map (M)" end
-	return UI.Replace.Get("minimap") and "Minimap (M)" or "Close (M)"
+-- client), once a press: the press's calls get the frame's budget. (The button's made on the window's first show.)
+Window.OnBuild(function()
+	Controls.mode:SetScript("OnClick", Runtime.Wrap("map: mode", BigMap.Toggle, Runtime.FRAME_MS))
+	Controls.Tip(Controls.mode, function()
+		if not BigMap.big then return "Big map (M)" end
+		return UI.Replace.Get("minimap") and "Minimap (M)" or "Close (M)"
+	end)
 end)
 
 -- M, L, Escape and the rim button, as Game caught them (Model hands them on the same frame); the

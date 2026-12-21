@@ -37,6 +37,24 @@ function Helpers.TestLook()
 	return saved
 end
 
+-- FramesUI's two addons (scripts/fetch-framesui.sh into .framesui/), as the client has them beside MagicMap: the core
+-- loaded before it (its ## Dependencies), the widgets when a context makes its first one (C_AddOns.LoadAddOn: load on
+-- demand, once).
+local FRAMESUI = "./.framesui/"
+local function LoadFramesUI()
+	local load = C_AddOns.LoadAddOn
+	C_AddOns.LoadAddOn = function(name)
+		if name ~= "FramesUI_Widgets" then return load(name) end
+		if not Mock.loadedAddons[name] then
+			Loader.LoadToc(FRAMESUI .. "FramesUI_Widgets/FramesUI_Widgets.toc", name)
+			Mock.FireEvent("ADDON_LOADED", name)
+		end
+		return true
+	end
+	Loader.LoadToc(FRAMESUI .. "FramesUI/FramesUI.toc", "FramesUI")
+	Mock.FireEvent("ADDON_LOADED", "FramesUI")
+end
+
 Mock.Extend("MagicMap", {
 	globals = { "MagicMap2DB", "MagicMap_OnAddonCompartmentClick" },
 })
@@ -59,6 +77,7 @@ function Helpers.LoadAddon(options)
 	State.SetFacing(0)
 	local saved = options.saved or Helpers.TestLook()
 	_G.MagicMap2DB = saved
+	LoadFramesUI()
 	local ns = Loader.LoadToc("./MagicMap.toc", "MagicMap")
 	Helpers.ns = ns -- the last client's, for scripts that only get a frame back (the render CLI's scenarios)
 	if options.before then options.before(ns) end

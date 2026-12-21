@@ -33,11 +33,12 @@ terms. MagicMap is not affiliated with OneMoreQuest.
 
 ## FramesUI
 
-`Libs/FramesUI/` (the quest log's widgets) is **FramesUI-1.0** by voshond (https://github.com/voshond/frames-ui-lib),
-fetched at the commit `.framesui-version` names by `scripts/fetch-framesui.sh` and shipped in the release zip. It
-bundles LibStub (public domain), Polymorph (MIT, `Libs/FramesUI/Libs/Polymorph/LICENSE`), the Roboto Condensed fonts
-(SIL Open Font License 1.1, `Libs/FramesUI/Fonts/RobotoCondensed-OFL.txt`) and icons drawn from Material Symbols
-(Apache License 2.0, `Libs/FramesUI/Art/MaterialSymbols-LICENSE.txt`), each under its own licence.
+The map window's frame, buttons and quest log are drawn with **FramesUI-1.0** by voshond
+(https://github.com/voshond/frames-ui-lib). MagicMap doesn't include it: it depends on the FramesUI addon
+(`FramesUI` and `FramesUI_Widgets`), installed beside it. For the tests and a development install,
+`scripts/fetch-framesui.sh` fetches the release `.framesui-version` names into `.framesui/` (git-ignored). FramesUI
+bundles LibStub (public domain), Polymorph (MIT), the Roboto Condensed fonts (SIL Open Font License 1.1) and Lucide's
+icons (ISC), each under its own licence (in FramesUI's folders).
 
 ## Boat, zeppelin and tram routes, zone facts
 

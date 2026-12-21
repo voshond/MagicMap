@@ -21,7 +21,6 @@ local QuestLog, Window, Kit = UI.QuestLog, UI.Window, UI.Kit
 local Command = ns.Game.Command
 local PartyQuest = UI.PartyQuest
 
-local page = QuestLog.pages.quests
 local PAD, Font = QuestLog.PAD, QuestLog.Font
 local BAND = 32 -- the Back button's band
 local BAR = 36 -- the buttons' bar
@@ -48,28 +47,8 @@ local STATE_COLOR = { done = { DONE_GREY, DONE_GREY, DONE_GREY }, log = WHITE, o
 local QuestDetails = { STATE_MARK = STATE_MARK, STATE_COLOR = STATE_COLOR }
 UI.QuestDetails = QuestDetails
 
-local details = CreateFrame("Frame", nil, page)
-details:SetAllPoints()
-details:Hide()
-QuestDetails.frame = details
-
-local back = Kit:IconButton(details, { symbol = "chevron_left", variant = "ghost", size = "sm",
-	tooltip = "Back to the quest log",
-	onClick = Runtime.Wrap("map: quest details back", function() QuestDetails.Close() end, Runtime.FRAME_MS) })
-back:SetPoint("TOPLEFT", PAD - 2, -4)
-QuestDetails.back = back:GetFrame()
-
-local band = Font(details:CreateFontString(nil, "OVERLAY"), "label")
-band:SetJustifyH("LEFT")
-band:SetWordWrap(false)
-band:SetPoint("LEFT", back:GetFrame(), "RIGHT", 6, 0)
-band:SetPoint("RIGHT", details, "TOPRIGHT", -PAD, 0)
-QuestDetails.band = band
-
-local view = Kit:ScrollArea(details, { width = 300, height = 200 })
-view:SetPoint("TOPLEFT", details, "TOPLEFT", 0, -BAND)
-local body = view:GetContent()
-QuestDetails.scroll, QuestDetails.body = view, body
+-- On the quest log's Quests page, made with it on the window's first show (Build, below).
+local details, band, view, body, abandon, share, track, chain
 
 ---------------------------------------------------------------------------
 -- The bar: what you can do with the quest
@@ -90,17 +69,7 @@ local function Action(label, fn)
 	return b
 end
 local Relayout -- (below: the details laid out again at the pane's new width)
-QuestLog.OnSize(function(w, h)
-	view:SetSize(w, math.max(1, h - BAND - BAR))
-	local textW = math.max(1, w - 2 * PAD - BAR_ROOM)
-	if textW ~= TEXT_W then
-		TEXT_W = textW
-		if Relayout then Relayout() end
-	end
-end)
-local abandon = Action("Abandon", function(d) Command({ kind = "questabandon", quest = d.id }) end)
-local share = Action("Share", function(d) Command({ kind = "questshare", quest = d.id }) end)
--- Track or Untrack; a preview's: Path to its first giver.
+-- Track or Untrack's; a preview's: Path to its first giver.
 local function PathToGiver(d)
 	for _, e in ipairs(UI.QuestPreview.List()) do
 		if e.look == "giver" then
@@ -109,12 +78,48 @@ local function PathToGiver(d)
 		end
 	end
 end
-local track = Action("Untrack", function(d)
-	if d.preview then return PathToGiver(d) end
-	Command({ kind = "questwatch", quest = d.id, on = not d.watched })
+
+Window.OnBuild(function()
+	details = CreateFrame("Frame", nil, QuestLog.pages.quests)
+	details:SetAllPoints()
+	details:Hide()
+	QuestDetails.frame = details
+
+	local back = Kit:IconButton(details, { symbol = "chevron_left", variant = "ghost", size = "sm",
+		tooltip = "Back to the quest log",
+		onClick = Runtime.Wrap("map: quest details back", function() QuestDetails.Close() end, Runtime.FRAME_MS) })
+	back:SetPoint("TOPLEFT", PAD - 2, -4)
+	QuestDetails.back = back:GetFrame()
+
+	band = Font(details:CreateFontString(nil, "OVERLAY"), "label")
+	band:SetJustifyH("LEFT")
+	band:SetWordWrap(false)
+	band:SetPoint("LEFT", back:GetFrame(), "RIGHT", 6, 0)
+	band:SetPoint("RIGHT", details, "TOPRIGHT", -PAD, 0)
+	QuestDetails.band = band
+
+	view = Kit:ScrollArea(details, { width = 300, height = 200 })
+	view:SetPoint("TOPLEFT", details, "TOPLEFT", 0, -BAND)
+	body = view:GetContent()
+	QuestDetails.scroll, QuestDetails.body = view, body
+
+	QuestLog.OnSize(function(w, h)
+		view:SetSize(w, math.max(1, h - BAND - BAR))
+		local textW = math.max(1, w - 2 * PAD - BAR_ROOM)
+		if textW ~= TEXT_W then
+			TEXT_W = textW
+			if Relayout then Relayout() end
+		end
+	end)
+	abandon = Action("Abandon", function(d) Command({ kind = "questabandon", quest = d.id }) end)
+	share = Action("Share", function(d) Command({ kind = "questshare", quest = d.id }) end)
+	track = Action("Untrack", function(d)
+		if d.preview then return PathToGiver(d) end
+		Command({ kind = "questwatch", quest = d.id, on = not d.watched })
+	end)
+	chain = Action("Chain", function(d) QuestLog.ShowChain(d.id) end)
+	QuestDetails.abandon, QuestDetails.share, QuestDetails.track, QuestDetails.chain = abandon, share, track, chain
 end)
-local chain = Action("Chain", function(d) QuestLog.ShowChain(d.id) end)
-QuestDetails.abandon, QuestDetails.share, QuestDetails.track, QuestDetails.chain = abandon, share, track, chain
 
 ---------------------------------------------------------------------------
 -- The scroll's contents: texts, chain quests and rewards, made as needed, reused
@@ -376,7 +381,9 @@ end
 -- The quest whose details are open (or asked for), nil: the list.
 function QuestDetails.Opened() return opened end
 
-QuestLog.panel:HookScript("OnHide", Runtime.Wrap("map: quest details hidden", QuestDetails.Close))
+Window.OnBuild(function()
+	QuestLog.panel:HookScript("OnHide", Runtime.Wrap("map: quest details hidden", QuestDetails.Close))
+end)
 
 Runtime.Step("ui", "map: quest details", function()
 	if not opened then return end

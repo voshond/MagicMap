@@ -166,28 +166,15 @@ indicators:SetPoint("TOPRIGHT", view, "TOPRIGHT", -3, -3)
 Chrome.indicators = indicators
 
 -- The window's layout: the map's pane and the quest log's, split by a rail (FramesUI's SplitPanel, no box of its own:
--- its rail tees into the window's border). The quest log's pane starts hidden (Chrome.SetSide); its width is saved
--- (UI.saved.questlogWidth) after a drag.
+-- its rail tees into the window's border), made on the window's first show (below). The quest log's pane starts hidden
+-- (Chrome.SetSide); its width is saved (UI.saved.questlogWidth) after a drag.
 local QUESTLOG_W, QUESTLOG_MIN, QUESTLOG_MAX = 300, 240, 520
-local split = Kit:SplitPanel(frame, { border = false, padding = 0,
-	panes = { { key = "map", min = 200, padding = 0 }, { key = "questlog", size = QUESTLOG_W, min = QUESTLOG_MIN,
-		max = QUESTLOG_MAX, padding = 0 } },
-	onResize = Runtime.Wrap("map: split", function(_, sizes)
-		if sizes.questlog then
-			UI.saved.questlogWidth = sizes.questlog
-			Chrome.side = sizes.questlog
-			for _, fn in ipairs(Chrome.sided or {}) do fn(sizes.questlog) end
-		end
-	end) })
-split:GetFrame():SetFrameLevel(base + 2) -- (over the view, under the layers on it: the rail alone takes the mouse)
-split:SetPaneShown("questlog", false)
-Chrome.split = split
-Chrome.mapPane, Chrome.questPane = split:GetPane("map"), split:GetPane("questlog")
+local split
 Chrome.QUESTLOG_W = QUESTLOG_W
 
 -- Everything of the template but its border's art goes; the map stops where that art begins.
 local KEEP = { [view] = true, [band] = true, [grip] = true, [borders.metal] = true, [borders.tooltip] = true,
-	[borders.framesui] = true, [controls] = true, [overlay] = true, [split:GetFrame()] = true }
+	[borders.framesui] = true, [controls] = true, [overlay] = true }
 for _, r in ipairs({ frame:GetRegions() }) do r:Hide() end
 for _, c in ipairs({ frame:GetChildren() }) do
 	if not KEEP[c] then c:Hide() end
@@ -230,6 +217,7 @@ end
 -- the window's size changes; the view fills the map's pane.
 Chrome.side = 0
 local function PlaceSplit()
+	if not split then return end -- (placed once made: a resize before the window's first show)
 	local moved = Measure() and Chrome.border == borders.framesui
 	local inset = borders.framesui.box:GetInset()
 	framedFill:ClearAllPoints()
@@ -255,14 +243,14 @@ frame:HookScript("OnSizeChanged", Runtime.Wrap("map: layout", PlaceSplit))
 
 -- Settings > General > Map window > Border: "framesui" (the window's own), "metal" (the client's frame) or "tooltip";
 -- the view and all placed by it follow. FramesUI's insets are where its split's panes start.
-borders.framesui.insets = {}
-Measure()
+borders.framesui.insets = {} -- (measured once the split is made)
 function Chrome.SetBorder(style)
 	local shown = borders[style] or borders.framesui
 	for _, b in pairs(borders) do b:SetShown(b == shown) end
 	backing:SetShown(shown == borders.tooltip)
 	framedFill:SetShown(shown == borders.framesui)
 	Chrome.border = shown
+	if not split then return end -- (placed once made)
 	PlaceView()
 	for _, fn in ipairs(placed) do fn(shown.insets) end
 end
@@ -285,3 +273,24 @@ function Chrome.OnSide(fn)
 	Chrome.sided[#Chrome.sided + 1] = fn
 end
 Chrome.SetBorder("framesui")
+
+-- The split, made with the window's other widgets on its first show (ui/Window.lua), its insets measured and the view
+-- placed in its map's pane by the border shown.
+Window.OnBuild(function()
+	split = Kit:SplitPanel(frame, { border = false, padding = 0,
+		panes = { { key = "map", min = 200, padding = 0 }, { key = "questlog", size = QUESTLOG_W, min = QUESTLOG_MIN,
+			max = QUESTLOG_MAX, padding = 0 } },
+		onResize = Runtime.Wrap("map: split", function(_, sizes)
+			if sizes.questlog then
+				UI.saved.questlogWidth = sizes.questlog
+				Chrome.side = sizes.questlog
+				for _, fn in ipairs(Chrome.sided or {}) do fn(sizes.questlog) end
+			end
+		end) })
+	split:GetFrame():SetFrameLevel(base + 2) -- (over the view, under the layers on it: the rail alone takes the mouse)
+	split:SetPaneShown("questlog", false)
+	Chrome.split = split
+	Chrome.mapPane, Chrome.questPane = split:GetPane("map"), split:GetPane("questlog")
+	Measure()
+	PlaceView()
+end)

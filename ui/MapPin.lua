@@ -17,14 +17,9 @@ local TIP_HELP = "Click the map to place a waypoint (or Ctrl-click any time)"
 local MapPin = { armed = false }
 UI.MapPin = MapPin
 
--- A map button (ui/Controls.lua), selected while armed.
-local button = UI.Controls.Button(Chrome.overlay, "map_pin_plus", SIZE)
-button:SetPoint("CENTER", Chrome.overlay, "TOPRIGHT", -(UI.Controls.COLUMN + (TOGGLE + SIZE) / 2 + GAP), -2 - TOGGLE / 2) -- (the toggle's line)
-button:Hide()
-MapPin.button = button
-
+-- A map button (ui/Controls.lua), selected while armed, made on the window's first show (its only presses come after).
+local button
 local function Look() button.widget:SetSelected(MapPin.armed) end
-Look()
 
 local function Arm(on)
 	if MapPin.armed == on then return end
@@ -32,8 +27,15 @@ local function Arm(on)
 	Look()
 end
 
-button:SetScript("OnClick", Runtime.Wrap("map: map pin toggle", function() Arm(not MapPin.armed) end, Runtime.FRAME_MS))
-UI.Controls.Tip(button, function() return TIP, TIP_HELP end)
+Window.OnBuild(function()
+	button = UI.Controls.Button(Chrome.overlay, "map_pin_plus", SIZE)
+	button:SetPoint("CENTER", Chrome.overlay, "TOPRIGHT", -(UI.Controls.COLUMN + (TOGGLE + SIZE) / 2 + GAP), -2 - TOGGLE / 2) -- (the toggle's line)
+	button:Hide()
+	MapPin.button = button
+	Look()
+	button:SetScript("OnClick", Runtime.Wrap("map: map pin toggle", function() Arm(not MapPin.armed) end, Runtime.FRAME_MS))
+	UI.Controls.Tip(button, function() return TIP, TIP_HELP end)
+end)
 
 -- A press on the map (ui/Window.lua): true if taken.
 function MapPin.Press(mouseButton)

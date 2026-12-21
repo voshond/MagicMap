@@ -53,7 +53,10 @@ A minimap that zooms out to the whole continent. Free, for WoW Forever.
    or install from [CurseForge](https://www.curseforge.com/wow/addons/magic-map).
 2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns/`. Updating from 1.x? Delete the old
    `MagicMap` folder first.
-3. Restart the game, then click the minimap button. It asks what to replace: the minimap, the world map,
+3. MagicMap needs the FramesUI addon (v1.53.0 or later) from its
+   [latest release](https://github.com/voshond/frames-ui-lib/releases/latest): put its `FramesUI` and
+   `FramesUI_Widgets` folders in the same `AddOns` folder. Other addons that use FramesUI share this copy.
+4. Restart the game, then click the minimap button. It asks what to replace: the minimap, the world map,
    both or neither.
 
 ## Controls

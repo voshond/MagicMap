@@ -157,10 +157,10 @@ def test_replace_quest_log():
     is stashed unseen under ours instead; our own call for the client's log (Game.ToggleQuestLog) is left alone."""
     L, sim, ns = boot()
     G, UI, big = L.globals(), ns.UI, ns.UI.BigMap
-    panel = UI.QuestLog.panel
     shown = lambda: G.WorldMapFrame.IsShown(G.WorldMapFrame)  # noqa: E731
     sim.Slash("/mm toggle")
     sim.Run(1)
+    panel = UI.QuestLog.panel  # (made on the window's first show)
     assert not UI.Replace.Get("questlog") and not UI.View().replace.questlog  # off until switched on
     UI.Replace.Set("questlog", True)
     UI.Feel.Set("questlog.sidebar", False)
@@ -215,13 +215,14 @@ def test_replace_quest_log_without_minimap():
     """Replace quest log on, the minimap not replaced: L shows our window, big, its quest log out; L hides it."""
     L, sim, ns = boot()
     G, UI, big = L.globals(), ns.UI, ns.UI.BigMap
-    win, panel = UI.Window.frame, UI.QuestLog.panel
+    win = UI.Window.frame
     UI.Replace.Set("minimap", False)
     UI.Replace.Set("questlog", True)
     sim.Run(1)
     assert not win.IsShown(win)
     sim.Press("L")
     sim.Run(0.5)
+    panel = UI.QuestLog.panel  # (made as L showed the window: its first show)
     assert win.IsShown(win) and big.big and panel.IsShown(panel) and not G.WorldMapFrame.IsShown(G.WorldMapFrame)
     sim.Press("L")
     sim.Run(0.5)

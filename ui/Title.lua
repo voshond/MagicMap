@@ -114,14 +114,20 @@ local function Fit()
 	local tw = math.min(title:GetUnboundedStringWidth(), room)
 	title:SetWidth(tw)
 	subtitle:SetWidth(math.max(1, math.min(subtitle:GetUnboundedStringWidth(), room - tw - 6)))
-	local mode = Controls.mode
-	mode:ClearAllPoints()
-	if screenTop - top >= TOP_ROOM then
+	local above = screenTop - top >= TOP_ROOM
+	if above then
 		title:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 2, 4)
-		mode:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -2, 3)
 	else
 		title:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 2, -4)
-		mode:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", -2, -3)
+	end
+	local mode = Controls.mode -- (made on the window's first show: ui/Controls.lua; placed then, below)
+	if mode then
+		mode:ClearAllPoints()
+		if above then
+			mode:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -2, 3)
+		else
+			mode:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", -2, -3)
+		end
 	end
 	-- Share the title's baseline, nudged for the smaller descender.
 	subtitle:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 6, 1)
@@ -132,6 +138,7 @@ local function Fit()
 end
 Title.Fit = Fit
 frame:HookScript("OnSizeChanged", Runtime.Wrap("map: title fit", Fit))
+Window.OnBuild(Fit)
 
 -- The pieces (the settings' lists' options), each with its format and how many values it takes. They go through
 -- SetFormattedText: the client formats numbers without a Lua string (hovering the big map, coordinates change every

@@ -66,44 +66,49 @@ local function SetOn(b, on)
 end
 Controls.Button, Controls.SetSymbol = MapButton, SetSymbol
 
--- The band's: placed by the title (ui/Title.lua: above the map, or below at the screen's top).
-local mode = MapButton(Chrome.band, "maximize_2", HEADER_ICON)
-local gear = MapButton(Chrome.band, "settings", HEADER_ICON)
-gear:SetPoint("RIGHT", mode, "LEFT", -4, 0)
--- The AddOns button, left of the gear: the minimap's buttons the takeover hides (ui/Menus.lua's AddOns). Shown only
--- while you point at the map (Reveal), whatever Buttons at rest.
-local addons = MapButton(Chrome.band, "puzzle", HEADER_ICON)
-addons:SetPoint("RIGHT", gear, "LEFT", -4, 0)
-Controls.mode, Controls.gear, Controls.addons = mode, gear, addons
-
--- The zoom buttons, bottom right, a column of ZOOM px squares 2 px apart: - at the bottom, + over it.
+-- The buttons, made on the window's first show (ui/Window.lua's OnBuild: they're FramesUI widgets).
+local mode, gear, addons, zoomOut, zoomIn, zoomReset, zoomPin
 local ZOOM, ZOOM_GAP, ZOOM_Y = 20, 2, 6 -- px; ZOOM_Y: the -'s lift over the pill's bottom line (clear of the grip)
-local zoomOut = MapButton(Chrome.controls, "minus", ZOOM)
 -- The quest pill's gap from the window's left and bottom borders is one: the border's insets differ, so its
 -- bottom offset makes up the difference (bottomY), and the zoom buttons drop by as much. Set from the border shown
 -- (Chrome.OnInsets, below the pill's Place).
 local function BottomY(insets) return math.max(2, PAD + insets[1] - insets[4]) end
-local bottomY = BottomY(Chrome.border.insets)
-zoomOut:SetPoint("BOTTOMRIGHT", -PAD, bottomY + ZOOM_Y)
-local zoomIn = MapButton(Chrome.controls, "plus", ZOOM)
-zoomIn:SetPoint("BOTTOM", zoomOut, "TOP", 0, ZOOM_GAP)
-Controls.zoomIn, Controls.zoomOut = zoomIn, zoomOut
+local bottomY = 0
+Window.OnBuild(function()
+	-- The band's: placed by the title (ui/Title.lua: above the map, or below at the screen's top).
+	mode = MapButton(Chrome.band, "maximize_2", HEADER_ICON)
+	gear = MapButton(Chrome.band, "settings", HEADER_ICON)
+	gear:SetPoint("RIGHT", mode, "LEFT", -4, 0)
+	-- The AddOns button, left of the gear: the minimap's buttons the takeover hides (ui/Menus.lua's AddOns). Shown only
+	-- while you point at the map (Reveal), whatever Buttons at rest.
+	addons = MapButton(Chrome.band, "puzzle", HEADER_ICON)
+	addons:SetPoint("RIGHT", gear, "LEFT", -4, 0)
+	Controls.mode, Controls.gear, Controls.addons = mode, gear, addons
 
--- Reset: above the +, shown only while the map is off its default: not following you, or the zoom isn't the default
--- (UI.DefaultZoom(), ui/View.lua); a click flies back to you at that zoom (Motion.Reset).
-local zoomReset = MapButton(Chrome.controls, "navigation", ZOOM)
-zoomReset:SetPoint("BOTTOM", zoomIn, "TOP", 0, ZOOM_GAP)
-SetOn(zoomReset, false)
-Controls.zoomReset = zoomReset
+	-- The zoom buttons, bottom right, a column of ZOOM px squares 2 px apart: - at the bottom, + over it.
+	bottomY = BottomY(Chrome.border.insets)
+	zoomOut = MapButton(Chrome.controls, "minus", ZOOM)
+	zoomOut:SetPoint("BOTTOMRIGHT", -PAD, bottomY + ZOOM_Y)
+	zoomIn = MapButton(Chrome.controls, "plus", ZOOM)
+	zoomIn:SetPoint("BOTTOM", zoomOut, "TOP", 0, ZOOM_GAP)
+	Controls.zoomIn, Controls.zoomOut = zoomIn, zoomOut
 
--- Pin: above the reset, on the small map while it would go back by itself (Return to default on: Motion's idle return)
--- and is off its default, or is pinned. A click holds this view till it's clicked again (Motion.Pin; till a reload, a
--- reset, Track or Path to). Selected while pinned.
-local zoomPin = MapButton(Chrome.controls, "pin", ZOOM)
-zoomPin:SetPoint("BOTTOM", zoomReset, "TOP", 0, ZOOM_GAP)
-function zoomPin.Lit(on) zoomPin.widget:SetSelected(on) end
-SetOn(zoomPin, false)
-Controls.zoomPin = zoomPin
+	-- Reset: above the +, shown only while the map is off its default: not following you, or the zoom isn't the
+	-- default (UI.DefaultZoom(), ui/View.lua); a click flies back to you at that zoom (Motion.Reset).
+	zoomReset = MapButton(Chrome.controls, "navigation", ZOOM)
+	zoomReset:SetPoint("BOTTOM", zoomIn, "TOP", 0, ZOOM_GAP)
+	SetOn(zoomReset, false)
+	Controls.zoomReset = zoomReset
+
+	-- Pin: above the reset, on the small map while it would go back by itself (Return to default on: Motion's idle
+	-- return) and is off its default, or is pinned. A click holds this view till it's clicked again (Motion.Pin; till a
+	-- reload, a reset, Track or Path to). Selected while pinned.
+	zoomPin = MapButton(Chrome.controls, "pin", ZOOM)
+	zoomPin:SetPoint("BOTTOM", zoomReset, "TOP", 0, ZOOM_GAP)
+	function zoomPin.Lit(on) zoomPin.widget:SetSelected(on) end
+	SetOn(zoomPin, false)
+	Controls.zoomPin = zoomPin
+end)
 
 ---------------------------------------------------------------------------
 -- The quest pill (bottom left): the one pill for what you go to. With a target on this map (Model.Target: your
@@ -144,8 +149,7 @@ local BAR_COLORS = {
 -- On Chrome.overlay, not under the controls: the line shows at full alpha while it shows a target,
 -- and fades with the controls otherwise (the step below).
 local overlay = Chrome.overlay
-local line = CreateFrame("Frame", nil, overlay)
-line:SetPoint("BOTTOMLEFT", PAD, bottomY)
+local line = CreateFrame("Frame", nil, overlay) -- (placed by Place, once the border's insets are known)
 line:SetHeight(LOOK.height)
 line:Hide()
 local tracked = false -- the line shows a target (or the followed quest)
@@ -160,27 +164,36 @@ local icon = line:CreateTexture(nil, "ARTWORK")
 if questAtlas then icon:SetAtlas(questAtlas) else icon:Hide() end
 local iconKind = "quest"
 -- The pill's art: FramesUI's ProgressBar (ui/Kit.lua: the Slider's track, the fill inside it at its share), as wide
--- as the pill, under its icon, texts and x. The fill's colour and opacity (Bar colour, Bar opacity); the track's
--- darkness (Backing) as the bar's alpha, full at PILL_A and up.
+-- as the pill, under its icon, texts and x, made on the window's first show. The fill's colour and opacity (Bar colour,
+-- Bar opacity); the track's darkness (Backing) as the bar's alpha, full at PILL_A and up. Set before it's made, they
+-- wait for it (pillA, BAR).
 local PILL_A = 0.35 -- the backing's default ("pills.alpha" sets it live: SetPillAlpha)
-local bar = Kit:ProgressBar(line, { width = 100, value = 0, max = 1, thin = false })
-bar:SetPoint("LEFT", line, "LEFT", 0, 0)
-local barFrame = bar:GetFrame()
-barFrame:SetFrameLevel(line:GetFrameLevel()) -- (under the icon and texts: regions on the line, drawn over a child's)
-local fillM = bar.fill
-local function SetPillAlpha(a) barFrame:SetAlpha(math.min(1, a / PILL_A)) end -- /: never 0 (PILL_A is a constant)
-SetPillAlpha(PILL_A)
+local bar, barFrame
+local pillA = PILL_A
+local function SetPillAlpha(a)
+	pillA = a
+	if barFrame then barFrame:SetAlpha(math.min(1, a / PILL_A)) end -- /: never 0 (PILL_A is a constant)
+end
 -- The fill's colour (a preset's name or "#rrggbb") and its opacity.
 local function SetBarColor(v)
 	local _, c = UI.Feel.RGB(BAR_COLORS, v, BAR_COLORS[1][1])
 	BAR[1], BAR[2], BAR[3] = c[1], c[2], c[3]
-	bar:SetColor({ BAR[1], BAR[2], BAR[3], BAR[4] })
+	if bar then bar:SetColor({ BAR[1], BAR[2], BAR[3], BAR[4] }) end
 end
 local function SetBarAlpha(v)
 	BAR[4] = v
 	SetBarColor(UI.Feel.Get("pills.barColor"))
 end
 SetBarColor(BAR_COLORS[1][1])
+Window.OnBuild(function()
+	bar = Kit:ProgressBar(line, { width = 100, value = 0, max = 1, thin = false })
+	bar:SetPoint("LEFT", line, "LEFT", 0, 0)
+	barFrame = bar:GetFrame()
+	barFrame:SetFrameLevel(line:GetFrameLevel()) -- (under the icon and texts: regions on the line, drawn over a child's)
+	Controls.questFill = bar.fill
+	SetPillAlpha(pillA)
+	bar:SetColor({ BAR[1], BAR[2], BAR[3], BAR[4] })
+end)
 -- The fill at frac of the pill (nil: none); the bar as wide as the pill (w).
 local function Fill(frac, w)
 	if w and bar:GetWidth() ~= w then bar:SetWidth(w) end
@@ -214,7 +227,7 @@ local lineText = line:CreateFontString(nil, "OVERLAY")
 lineText:SetTextColor(0.95, 0.9, 0.8)
 local restText = line:CreateFontString(nil, "OVERLAY")
 restText:SetTextColor(0.72, 0.67, 0.58)
-Controls.questLine, Controls.questFill = line, fillM
+Controls.questLine = line
 
 -- LOOK applied: the height, the icon, the text, the x and the frame (the width: Show's, next look).
 local function Layout()
@@ -423,6 +436,7 @@ end))
 -- What the line last said (and the map's width: its cap), so it's fitted again only on a change; the fill each look.
 local lastSaid, lastW, lastKind, lastFrac, lastFillW
 local function Look()
+	if not bar then return end -- (the pill looks once the window's built: its step)
 	local speed = Model.you.speed
 	if speed and speed > 0 then pace = speed end
 	local pieces, at = Words(Model.Known("quests"))
@@ -449,16 +463,19 @@ end
 -- The zoom buttons' centre line, px in from the map's right edge: what lines up on it, the quest log's toggle
 -- (ui/QuestLog.lua).
 Controls.COLUMN = PAD + ZOOM / 2
-Chrome.OnInsets(function(insets)
-	bottomY = BottomY(insets)
-	zoomOut:ClearAllPoints()
-	zoomOut:SetPoint("BOTTOMRIGHT", -PAD, bottomY + ZOOM_Y)
-	Place()
+Window.OnBuild(function()
+	Chrome.OnInsets(function(insets)
+		bottomY = BottomY(insets)
+		zoomOut:ClearAllPoints()
+		zoomOut:SetPoint("BOTTOMRIGHT", -PAD, bottomY + ZOOM_Y)
+		Place()
+	end)
 end)
 
 -- The buttons' and the pill's alphas from the hover's fade: the buttons from Buttons at rest (away) to 1 (over).
 local rest = 0
 local function Reveal()
+	if not gear then return end -- (revealed as the window's built: below)
 	local a = rest + (1 - rest) * hover
 	Chrome.controls:SetAlpha(a)
 	gear:SetAlpha(a)
@@ -518,21 +535,23 @@ local function ResetLook()
 	end
 end
 
-zoomReset:SetScript("OnClick", Runtime.Wrap("map: zoom reset", function() UI.Motion.Reset() end))
-zoomPin:SetScript("OnClick", Runtime.Wrap("map: zoom pin", function() UI.Motion.Pin(not UI.Motion.pinned) end))
-
--- The buttons zoom held on you while following, else on the view's centre.
-zoomIn:SetScript("OnClick", Runtime.Wrap("map: zoom in", function() UI.Motion.ZoomStep(1) end))
-zoomOut:SetScript("OnClick", Runtime.Wrap("map: zoom out", function() UI.Motion.ZoomStep(-1) end))
--- (The gear's click builds the client's own menu, MenuUtil: ~3 ms in the client, once a click, the frame's
--- budget.)
-gear:SetScript("OnClick", Runtime.Wrap("map: gear", function(self) Menus.Gear(self) end, Runtime.FRAME_MS))
-addons:SetScript("OnClick", Runtime.Wrap("map: addons", function(self) Menus.AddOns(self) end, Runtime.FRAME_MS))
--- The Minimap's buttons are looked for as the pointer reaches the button (and at its press): the menu a click
--- opens, a frame or more later, lists what's there now (Game looks only when asked: Model.buttons has one reader).
 local Scan = Runtime.Wrap("map: addons scan", function() ns.Game.Command({ kind = "buttons" }) end)
-addons:HookScript("OnEnter", Scan)
-addons:HookScript("OnMouseDown", Scan)
+Window.OnBuild(function()
+	zoomReset:SetScript("OnClick", Runtime.Wrap("map: zoom reset", function() UI.Motion.Reset() end))
+	zoomPin:SetScript("OnClick", Runtime.Wrap("map: zoom pin", function() UI.Motion.Pin(not UI.Motion.pinned) end))
+
+	-- The buttons zoom held on you while following, else on the view's centre.
+	zoomIn:SetScript("OnClick", Runtime.Wrap("map: zoom in", function() UI.Motion.ZoomStep(1) end))
+	zoomOut:SetScript("OnClick", Runtime.Wrap("map: zoom out", function() UI.Motion.ZoomStep(-1) end))
+	-- (The gear's click builds the client's own menu, MenuUtil: ~3 ms in the client, once a click, the frame's
+	-- budget.)
+	gear:SetScript("OnClick", Runtime.Wrap("map: gear", function(self) Menus.Gear(self) end, Runtime.FRAME_MS))
+	addons:SetScript("OnClick", Runtime.Wrap("map: addons", function(self) Menus.AddOns(self) end, Runtime.FRAME_MS))
+	-- The Minimap's buttons are looked for as the pointer reaches the button (and at its press): the menu a click
+	-- opens, a frame or more later, lists what's there now (Game looks only when asked: Model.buttons has one reader).
+	addons:HookScript("OnEnter", Scan)
+	addons:HookScript("OnMouseDown", Scan)
+end)
 
 -- Following you, or free: the slash command (and the Settings row: ui/Motion.lua). Back to you with a
 -- glide.
@@ -627,12 +646,15 @@ function Controls.Tip(button, fn)
 	button:HookScript("OnLeave", Hide)
 	button:HookScript("OnMouseDown", Hide)
 end
-Controls.Tip(zoomIn, function() return "Zoom in" end)
-Controls.Tip(zoomOut, function() return "Zoom out" end)
-Controls.Tip(zoomReset, function() return Camera.follow and "Reset zoom" or "Back to you" end)
-Controls.Tip(zoomPin, function() return UI.Motion.pinned and "Unpin this view" or "Pin this view" end)
-Controls.Tip(gear, function() return "Settings" end)
-Controls.Tip(addons, function() return "AddOns" end)
+Window.OnBuild(function()
+	Controls.Tip(zoomIn, function() return "Zoom in" end)
+	Controls.Tip(zoomOut, function() return "Zoom out" end)
+	Controls.Tip(zoomReset, function() return Camera.follow and "Reset zoom" or "Back to you" end)
+	Controls.Tip(zoomPin, function() return UI.Motion.pinned and "Unpin this view" or "Pin this view" end)
+	Controls.Tip(gear, function() return "Settings" end)
+	Controls.Tip(addons, function() return "AddOns" end)
+	Reveal() -- (Buttons at rest, as set before)
+end)
 close:SetScript("OnClick", Runtime.Wrap("map: pill close", function() UI.Track.Clear() end))
 Controls.Tip(close, function() return UI.Track.ClearLabel() end)
 

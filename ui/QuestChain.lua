@@ -14,7 +14,6 @@ local _, ns = ...
 local UI, Model, Runtime = ns.UI, ns.Model, ns.Runtime
 local QuestLog, QuestDetails, Window, Kit = UI.QuestLog, UI.QuestDetails, UI.Window, UI.Kit
 
-local page = QuestLog.pages.chain
 local PAD, Font = QuestLog.PAD, QuestLog.Font
 local CAPTION, LEGEND = 26, 24 -- the line over the diagram, and the one under it
 local NODE_W, NODE_H, SLOT_GAP, LEVEL_GAP = 132, 26, 14, 30
@@ -28,29 +27,34 @@ local STATE_ORDER = { "done", "log", "open", "later" }
 local QuestChain = {}
 UI.QuestChain = QuestChain
 
-local caption = Font(page:CreateFontString(nil, "OVERLAY"), "label")
-caption:SetJustifyH("LEFT")
-caption:SetWordWrap(false)
-caption:SetPoint("TOPLEFT", PAD, -6)
-caption:SetPoint("TOPRIGHT", -PAD, -6)
-QuestChain.caption = caption
+-- The quest log's Chain page and all on it, made with the quest log on the window's first show (below).
+local page, caption, none, diagram
+Window.OnBuild(function()
+	page = QuestLog.pages.chain
+	caption = Font(page:CreateFontString(nil, "OVERLAY"), "label")
+	caption:SetJustifyH("LEFT")
+	caption:SetWordWrap(false)
+	caption:SetPoint("TOPLEFT", PAD, -6)
+	caption:SetPoint("TOPRIGHT", -PAD, -6)
+	QuestChain.caption = caption
 
-local legendParts = {}
-for _, state in ipairs(STATE_ORDER) do
-	legendParts[#legendParts + 1] = QuestDetails.STATE_MARK[state] .. STATE_WORDS[state]
-end
-local legend = Font(page:CreateFontString(nil, "OVERLAY"), "small")
-legend:SetJustifyH("LEFT")
-legend:SetWordWrap(false)
-legend:SetPoint("BOTTOMLEFT", PAD, 6)
-legend:SetPoint("BOTTOMRIGHT", -PAD, 6)
-legend:SetText(table.concat(legendParts, "   "))
-QuestChain.legend = legend
+	local legendParts = {}
+	for _, state in ipairs(STATE_ORDER) do
+		legendParts[#legendParts + 1] = QuestDetails.STATE_MARK[state] .. STATE_WORDS[state]
+	end
+	local legend = Font(page:CreateFontString(nil, "OVERLAY"), "small")
+	legend:SetJustifyH("LEFT")
+	legend:SetWordWrap(false)
+	legend:SetPoint("BOTTOMLEFT", PAD, 6)
+	legend:SetPoint("BOTTOMRIGHT", -PAD, 6)
+	legend:SetText(table.concat(legendParts, "   "))
+	QuestChain.legend = legend
 
-local none = Font(page:CreateFontString(nil, "OVERLAY"), "muted")
-none:SetPoint("TOP", 0, -CAPTION - 20)
-none:SetText("No quest to show")
-none:Hide()
+	none = Font(page:CreateFontString(nil, "OVERLAY"), "muted")
+	none:SetPoint("TOP", 0, -CAPTION - 20)
+	none:SetText("No quest to show")
+	none:Hide()
+end)
 
 local asked -- the quest asked for (Show), nil: the details' or the followed one
 local laidId, laidChain -- the quest drawn, and the chains' rev it was drawn at (Model.chainRev)
@@ -172,11 +176,13 @@ local NodeLeft = Runtime.Wrap("map: quest chain left", function(_, _, f)
 	if GameTooltip:IsOwned(f) then GameTooltip:Hide() end
 end)
 
-local diagram = Kit:Diagram(page, { width = 300, height = 200, minZoom = 0.4, maxZoom = 1.5,
-	onNodeClick = NodeClicked, onNodeEnter = NodeEntered, onNodeLeave = NodeLeft })
-diagram:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -CAPTION)
-QuestLog.OnSize(function(w, h) diagram:SetSize(w, math.max(1, h - CAPTION - LEGEND)) end)
-QuestChain.diagram = diagram
+Window.OnBuild(function()
+	diagram = Kit:Diagram(page, { width = 300, height = 200, minZoom = 0.4, maxZoom = 1.5,
+		onNodeClick = NodeClicked, onNodeEnter = NodeEntered, onNodeLeave = NodeLeft })
+	diagram:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -CAPTION)
+	QuestLog.OnSize(function(w, h) diagram:SetSize(w, math.max(1, h - CAPTION - LEGEND)) end)
+	QuestChain.diagram = diagram
+end)
 
 -- The quest the tab shows: asked for, else the details', the followed one, the log's first.
 local function Current()

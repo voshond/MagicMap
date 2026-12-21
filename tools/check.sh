@@ -22,9 +22,9 @@ cd "$(dirname "$0")/.."
 .venv/bin/python tools/maplint.py --no-install --no-art -q --baseline tools/maplint-baseline.json
 # wow-ui-testing into .wut/ once, here: the passes' workers each running scripts/fetch-wut.sh on a cold .wut race on .wut.new.
 bash scripts/fetch-wut.sh >/dev/null
-# FramesUI into Libs/ (git-ignored): the TOC lists its files, the quest log is built with it.
+# FramesUI's two addons into .framesui/ (git-ignored): MagicMap depends on them, the sim loads them beside it.
 bash scripts/fetch-framesui.sh
-# Fails when Libs/FramesUI differs from the pin (another commit, an edited or added file).
+# Fails when .framesui differs from the pin (another commit, an edited or added file).
 bash scripts/fetch-framesui.sh --check
 if [ "${1:-}" = --quick ]; then
 	shift
