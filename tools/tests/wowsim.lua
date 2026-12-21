@@ -2639,10 +2639,14 @@ function ButtonFrameTemplate_HideButtonBar(f) end
 -- frame changed, while that frame is visible (HereBeDragons-Pins-2.0.lua:539). The shared copy holds GatherMate's pin (Sim.gatherPin);
 -- Questie's copy (its loader's module, not LibStub's) comes with Sim.LoadQuestie(), as if Questie loaded later; shaped
 -- as Questie 12.21's: its world pins and registry in locals, read through EnumerateRegisteredWorldMapIcons (pairs over
--- the live icon -> registration table) and EnumerateWorldMapIcons (the icons placed on Blizzard's map).
+-- the live icon -> registration table) and EnumerateWorldMapIcons (the icons placed on Blizzard's map). As 12.21's, it
+-- scales each icon it places by Blizzard's canvas (QUESTIE_SCALE: rarely 1 in the client), back to 1 as it lets one go,
+-- and Sim.questiePins.Layout() lays the placed ones out again (its _LayoutIcons: scaled and anchored to its layer anew,
+-- their parent left be, a borrowed one's too).
 ---------------------------------------------------------------------------
 
 HBD_PINS_WORLDMAP_SHOW_PARENT, HBD_PINS_WORLDMAP_SHOW_CONTINENT, HBD_PINS_WORLDMAP_SHOW_WORLD = 1, 2, 3
+local QUESTIE_SCALE = 1.6
 local copies = {}
 
 local function zoneToWorld(uiMapID, x, y)
@@ -2682,6 +2686,7 @@ function Sim.HBDPins(major)
 			pin.icon:Hide()
 			pin.icon:SetParent(UIParent)
 			pin.icon:ClearAllPoints()
+			if not major then pin.icon:SetScale(1) end
 			pin.icon = nil
 		end
 		pin:Hide()
@@ -2707,8 +2712,17 @@ function Sim.HBDPins(major)
 		used[pin], pin.icon = true, icon
 		icon:SetParent(pin)
 		icon:ClearAllPoints()
+		if not major then icon:SetScale(QUESTIE_SCALE) end
 		icon:SetPoint("CENTER", pin, "CENTER")
 		icon:Show()
+	end
+	if not major then
+		function pins.Layout()
+			for pin in pairs(used) do
+				pin.icon:SetScale(QUESTIE_SCALE)
+				pin.icon:SetPoint("CENTER", pin, "CENTER")
+			end
+		end
 	end
 	function provider:RefreshAllData()
 		if self.lastMap == WorldMapFrame.mapID and not self.forceUpdate then return end

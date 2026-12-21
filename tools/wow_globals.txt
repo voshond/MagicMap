@@ -67,7 +67,7 @@ MagicMapMinimapStandIn
 # The Minimap's buttons the takeover hides (game/MinimapButtons.lua: the gear's Minimap buttons)
 MinimapBackdrop AddonCompartmentFrame GameTimeFrame TimeManagerClockButton
 # Other addons (always checked for before use)
-FarmHud LibStub Questie QuestieLoader
+FarmHud LibStub PathlabAPI Questie QuestieLoader
 # The quest log (game/parts/QuestLog.lua, game/commands/quest*.lua: Blizzard_UIPanels_Game's QuestMapFrame)
 Constants GetNumQuestLogChoices GetNumQuestLogRewards GetQuestLogChoiceInfo GetQuestLogQuestText
 GetQuestLogRewardInfo GetQuestLogRewardMoney GetQuestLogRewardXP IsInGroup ITEM_QUALITY_COLORS

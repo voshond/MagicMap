@@ -60,18 +60,18 @@ def test_pill_and_recenter():
     # The reset: shown while not following; its click back to you.
     UI.Motion.SetZoom(UI.DefaultZoom())
     sim.Step()
-    assert UI.Camera.follow and not recenter.IsShown(recenter)
+    assert UI.Camera.follow and not recenter.on
     UI.Motion.SetFollow(False)
     sim.Step()
-    assert recenter.IsShown(recenter)
+    assert recenter.on
     sim.Click(recenter)
     sim.Run(1)
-    assert UI.Camera.follow and not recenter.IsShown(recenter)
+    assert UI.Camera.follow and not recenter.on
 
     # The mode button points the way it goes.
     mode = ctl.mode
-    assert mode.GetNormalTexture(mode).GetAtlas(mode.GetNormalTexture(mode)) == "redbutton-expand"
+    assert mode.symbol == "maximize_2"
     UI.BigMap.Toggle()
     sim.Run(0.5)
-    assert mode.GetNormalTexture(mode).GetAtlas(mode.GetNormalTexture(mode)) == "redbutton-condense"
+    assert mode.symbol == ("minimize_2" if UI.Replace.Get("minimap") else "x")
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))

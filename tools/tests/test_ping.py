@@ -225,9 +225,9 @@ def test_map_pin():
 
     # Armed by its click, lit; again: disarmed.
     sim.Click(button)
-    assert pin.armed and S[button].lit
+    assert pin.armed and button.widget.IsSelected(button.widget)
     sim.Click(button)
-    assert not pin.armed and not S[button].lit
+    assert not pin.armed and not button.widget.IsSelected(button.widget)
 
     # Armed: a left press puts the waypoint at the cursor, no pan, disarmed.
     sim.Click(button)

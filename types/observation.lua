@@ -36,6 +36,8 @@
 ---@field corpse? MM.Pos|false       on change: false = no corpse known
 ---@field waypoint? MM.Pos|false     on change: the user waypoint (C_Map); false = none Model can place: none, or on a map Atlas hasn't (ADR 0001's LOCKED clarification, M3)
 ---@field waypointSet? boolean        with waypoint: a user waypoint is set, wherever it is (C_Map.GetUserWaypoint() ~= nil)
+---@field pathlab? MM.ObsPathlab|false  on change: the PathLab addon's route while its goal is ours (View.pathlab:
+---                                  game/parts/Pathlab.lua); false: PathLab not loaded, or its goal isn't ours
 ---@field ping? MM.ObsPing           on change: the latest MINIMAP_PING, yours or a group member's, nil until one (game/parts/Ping.lua)
 ---@field vignettes? MM.ObsVignette[] on change: what the game shows near you now
 ---@field offers? MM.ObsOffer[]      on change: quests to pick up on the maps Game asked about
@@ -322,3 +324,16 @@ function Oracles.Inside(quest, col, row) end
 ---@field map? MM.UiMapID           its zone's map (GetQuestUiMapID); nil: none given
 ---@field objectives? { text: string, finished: boolean, have?: integer, need?: integer, type?: string }[]  what it still needs (numFulfilled of numRequired); done: the one completion line
 ---@field rewards? MM.ObsQuestRewards  what it gives (the same table while unchanged)
+
+---The PathLab addon's goal and route (its PathlabAPI's GetGoal and GetRoute), in tile space.
+---@class MM.ObsPathlab
+---@field id integer              its goal's id
+---@field state "planning"|"route"|"noway"|"arrived"
+---@field goal MM.Pos             where its goal is
+---@field legs MM.ObsPathlabLeg[] from you on: walking, then rides (a flight, a boat) and what's after
+
+---@class MM.ObsPathlabLeg
+---@field inst MM.Inst
+---@field kind "walk"|"ride"
+---@field later boolean           after a ride
+---@field pts MM.Pos[]

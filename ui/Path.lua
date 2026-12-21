@@ -372,6 +372,26 @@ local function Again(search)
 	drawn[1], had.route, had.n = nil, nil, -1
 	if Model.Reroute then Model.Reroute(search) end
 end
+-- Settings > Tracking > Route > Find the way with: PathLab (an addon, when it's loaded: Game hands it the target,
+-- View.pathlab, and its route is the way: model/Route.lua; ours while it has none), or MagicMap's own alone.
+local engine = "pathlab"
+UI.Feel.Add("route", "Engine", {
+	{ key = "route.engine", kind = "select", label = "Find the way with",
+		options = { { "PathLab", "pathlab" }, { "MagicMap", "magicmap" } }, default = engine,
+		apply = function(v) engine = v; Again(true) end,
+		tip = "PathLab: the PathLab addon finds the way (on foot through caves and up slopes, onto flight paths and boats), "
+			.. "MagicMap's own while it has none. Needs PathLab installed; without it, MagicMap's own. MagicMap: always its own." },
+})
+-- The goal for PathLab (View.pathlab): the target while its line shows (Track.Line); false: none, or MagicMap's own.
+local labGoal = {}
+function Path.PathlabGoal()
+	local t = engine == "pathlab" and Model.Target()
+	if not (t and t.pos and not t.inside and UI.Track.Line(t)) then return false end
+	labGoal.inst, labGoal.col, labGoal.row = t.pos.inst, t.pos.col, t.pos.row
+	labGoal.title = UI.Track.Name() or t.title -- (what you picked: a Path to is a waypoint, titled so)
+	return labGoal
+end
+
 UI.Feel.Add("route", "By you", {
 	{ key = "route.gap", kind = "slider", label = "Gap at you", min = 0, max = 40, step = 2, fmt = "%d px",
 		default = CLEAR_YOU, apply = function(v) CLEAR_YOU = v; Again() end,

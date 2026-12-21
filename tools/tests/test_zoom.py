@@ -226,10 +226,10 @@ def test_zoom_reset():
     c, ctl = ns.UI.Camera, ns.UI.Controls
     sim.Click(ctl.zoomIn)
     sim.Run(0.1)
-    assert ctl.zoomReset.IsShown(ctl.zoomReset)
+    assert ctl.zoomReset.on
     sim.Click(ctl.zoomReset)
     sim.Run(2)
-    assert abs(c.cam.zoom - ns.UI.DefaultZoom()) <= 1 and not ctl.zoomReset.IsShown(ctl.zoomReset)
+    assert abs(c.cam.zoom - ns.UI.DefaultZoom()) <= 1 and not ctl.zoomReset.on
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
 
 
@@ -297,7 +297,7 @@ def test_big_map_reset():
         seen = set()
         for _ in range(frames):
             sim.Step()
-            seen.add(bool(ctl.zoomReset.IsShown(ctl.zoomReset)))
+            seen.add(bool(ctl.zoomReset.on))
         return seen
 
     UI.BigMap.Toggle()
@@ -330,7 +330,7 @@ def test_instance_zoom():
         seen = set()
         for _ in range(frames):
             sim.Step()
-            seen.add((cam.zoom, blizzard(), bool(ctl.zoomReset.IsShown(ctl.zoomReset))))
+            seen.add((cam.zoom, blizzard(), bool(ctl.zoomReset.on)))
         return seen
 
     def wheel(ticks):
@@ -348,7 +348,7 @@ def test_instance_zoom():
     assert wheel(6) == [min(5, default + i) for i in range(1, 7)]
     assert wheel(-7) == [max(0, 4 - i) for i in range(7)]
     assert wheel(1) == [1]  # (off the default: the fork's is the widest, 0)
-    assert ctl.zoomReset.IsShown(ctl.zoomReset) and cam.zoom == zoom
+    assert ctl.zoomReset.on and cam.zoom == zoom
     sim.cursorX, sim.cursorY = 5, 5
     sim.Run(4)  # left alone, the cursor off it: the default's again
     assert watch(1) == {(zoom, default, False)}
@@ -366,5 +366,5 @@ def test_instance_zoom():
     sim.restricted, sim.indoors, sim.player.inst = False, False, 0  # out: the map as you left it
     sim.FireEvent("PLAYER_ENTERING_WORLD", False, False)
     assert {z for z, _, _ in watch(240)} == {zoom} and blizzard() == default
-    assert not ctl.zoomReset.IsShown(ctl.zoomReset)
+    assert not ctl.zoomReset.on
     assert not errors(sim, ns), errors(sim, ns)

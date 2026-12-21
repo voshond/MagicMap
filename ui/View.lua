@@ -240,6 +240,7 @@ Runtime.Step("ui", "ui: view", function()
 	if floors ~= view.floors then view.floors, view.frame = floors, Runtime.frames end
 	view.trackedOnly = (UI.TrackedOnly())
 	view.pathing = UI.Path and UI.Path.pathed or false -- (Path to's line laid out this frame or the last; Track's leaves the blips)
+	view.pathlab = UI.Path.PathlabGoal() -- (the goal PathLab finds the way to: game/Pathlab.lua)
 	local mz = UI.Motion.InstanceZoom() - 1 -- (Blizzard's Minimap's zoom in an instance: from 0)
 	if mz ~= view.minimapZoom then view.minimapZoom, view.frame = mz, Runtime.frames end
 	view.keep = UI.Resources.Keep() -- (the tracker Game keeps on: ui/Resources.lua, game/Keep.lua)

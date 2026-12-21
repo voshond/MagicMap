@@ -179,10 +179,12 @@ local function Pin(id)
 	end
 end
 
--- The map to it: its pin, at the zoom you have, else its zone whole.
+-- The map to it: fitted to where it's done (its objectives' spots, or once complete where it's turned in: Atlas's) and
+-- its pin; else its pin at the zoom you have; else its zone whole.
 local function Fly(q)
 	local e = Pin(q.id)
 	local p = e and e.pos
+	if UI.QuestPreview.FlyTo(q.id, q.complete, p) then return end
 	if p and p.col then
 		Motion.SetFollow(false)
 		Camera.inst = p.inst
@@ -830,21 +832,16 @@ function QuestLog.Room(w)
 	return QuestLog.on and Fits(w) and Width() + Chrome.RAIL or 0
 end
 
--- The toggle: a chevron at the map's top right, on the zoom buttons' centre line, against the panel (Blizzard's spellbook page arrows): right, ">",
--- puts the panel away; left, "<", brings it out. The same setting as Settings' (questlog.sidebar). Shown on the big
+-- The toggle: a map button (ui/Controls.lua) at the map's top right, on the zoom buttons' centre line: the panel shut
+-- puts it away, the panel opened brings it out. The same setting as Settings' (questlog.sidebar). Shown on the big
 -- map once grown, where the window has room for the panel.
-local CHEVRON = "Interface\\Buttons\\UI-SpellbookIcon-%sPage-%s"
-local TOGGLE = 26
-local toggle = CreateFrame("Button", nil, Chrome.overlay)
-toggle:SetSize(TOGGLE, TOGGLE)
+local TOGGLE = 20
+local toggle = UI.Controls.Button(Chrome.overlay, "panel_right_close", TOGGLE)
 toggle:SetPoint("CENTER", Chrome.overlay, "TOPRIGHT", -UI.Controls.COLUMN, -2 - TOGGLE / 2) -- (on the zoom buttons' line)
 toggle:Hide()
 QuestLog.toggle = toggle
 local function ToggleLook()
-	local way = QuestLog.on and "Next" or "Prev"
-	toggle:SetNormalTexture(CHEVRON:format(way, "Up"))
-	toggle:SetPushedTexture(CHEVRON:format(way, "Down"))
-	toggle:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+	UI.Controls.SetSymbol(toggle, QuestLog.on and "panel_right_close" or "panel_right_open")
 	toggle.on = QuestLog.on
 end
 ToggleLook()

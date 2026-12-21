@@ -33,11 +33,10 @@ def test_bench_regions():
 
 
 def test_check_art():
-    """As on Forever: the mode button's chains are there by their fallbacks (no `-c60` atlas), the
-    fonts by SetFont (GetFileIDFromPath knows none); a chain with none of it is one miss, its first."""
+    """As on Forever: a chain is there by its fallback (no `-c60` atlas), the fonts by SetFont
+    (GetFileIDFromPath knows none); a chain with none of it is one miss, its first."""
     L, sim, ns = boot()
-    art, normal = ns.UI.Art, ns.UI.Controls.mode.GetNormalTexture(ns.UI.Controls.mode)
-    assert sim.atlases["redbutton-expand-c60"] is None and normal.GetAtlas(normal) == "redbutton-expand"
+    art = ns.UI.Art
     art.atlases[len(art.atlases) + 1] = L.table("no-such-atlas", "nor-this")
     art.fonts[len(art.fonts) + 1] = "Fonts\\NOPE.TTF"
     traced = lambda: [e.d for e in ns.Runtime.TraceCopy().values() if e.k == "art"]  # noqa: E731

@@ -167,6 +167,15 @@ def test_chain_in_quest_log():
     sim.FireEvent("QUEST_TURNED_IN", 61)
     sim.Run(0.3)
     assert steps(ns)[1][0].startswith("|TInterface\\RaidFrame\\ReadyCheck-Ready")
+    # Its chevron: the quest's details, one not in your log as a preview; the quest itself has none.
+    assert not steps(ns)[0][1].more.IsShown(steps(ns)[0][1].more)
+    sim.Click(steps(ns)[1][1].more)
+    sim.Run(0.3)
+    assert ns.UI.QuestDetails.Opened() == 61 and ns.UI.QuestPreview.Shown() == 61
+    sim.Click(ns.UI.QuestDetails.back)
+    sim.Run(0.3)
+    sim.Click(candles)
+    sim.Run(0.3)
     # A step not in your log, clicked: the Chain tab around it.
     sim.Click(steps(ns)[1][1])
     sim.Run(0.3)
@@ -214,4 +223,56 @@ def test_chain_tab():
     sim.FireScript(f, "OnClick", "LeftButton", False)
     sim.Run(0.5)
     assert ql.page == "quests" and ns.UI.QuestDetails.Opened() == 60
+    assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
+
+
+def test_chain_details_preview():
+    """A chain box's chevron opens the quest's details, whatever its state: one not in your log as a preview (what
+    Atlas knows: who gives it, needs level), its giver and taker on the map and the map flown to them; Back clears them."""
+    stub = CHAIN_STUB.replace('[62] = { name = "Candle Run", level = 9, requiredLevel = 30, preQuestSingle = { 61 } }',
+                              '[62] = { name = "Candle Run", level = 9, requiredLevel = 30, preQuestSingle = { 61 }, '
+                              'startedBy = { npcs = { 9301 } }, finishedBy = { npcs = { 9301 } } }')
+    stub += """
+local spawned = Data
+function Data()
+    spawned()
+    local npc = ns.Atlas.Npc
+    ns.Atlas.Npc = function(id)
+        if id == 9301 then return { name = "Candle Taker", spawns = { [0] = { 31.9, 49.6 } } } end
+        return npc(id)
+    end
+end"""
+    L, sim, ns, G = client([CANDLES, FRONTIER, LOVERS], before=stub)
+    L.execute(DETAILS, sim)
+    sim.FireEvent("QUEST_LOG_UPDATE")
+    sim.Run(1.5)
+    big(sim)
+    ql, qc, qd, qp = ns.UI.QuestLog, ns.UI.QuestChain, ns.UI.QuestDetails, ns.UI.QuestPreview
+    ql.ShowChain(61)
+    sim.Run(0.3)
+    g = qc.diagram.GetGraph(qc.diagram)
+    run = next(n for n in g.nodes.values() if n.quest.name == "Candle Run")
+    f = qc.diagram.GetNodeFrame(qc.diagram, run.id)
+    assert f.more.IsShown(f.more)
+    sim.Click(f.more)
+    sim.Run(0.5)
+    assert ql.page == "quests" and qd.Opened() == 62 and qp.Shown() == 62
+    texts = shown_texts(ns)
+    assert any(t.startswith("Not in your log") and t.endswith("needs level 30") for t in texts)
+    assert "Given by" in texts and "Turned in to" in texts
+    pins = list(qp.List().values())
+    assert {p.look for p in pins} == {"giver", "taker"} and ns.UI.Camera.inst == pins[0].pos.inst
+    assert qd.track.GetText(qd.track) == "Path to" and not qd.abandon.IsEnabled(qd.abandon)
+    sim.Click(qd.back)
+    sim.Run(0.3)
+    assert qp.Shown() is None and len(list(qp.List().values())) == 0
+    # One in your log: its details as before, nothing previewed.
+    ql.ShowChain(61)
+    sim.Run(0.3)
+    g = qc.diagram.GetGraph(qc.diagram)
+    candles = next(n for n in g.nodes.values() if n.quest.name == "Kobold Candles")
+    f = qc.diagram.GetNodeFrame(qc.diagram, candles.id)
+    sim.Click(f.more)
+    sim.Run(0.5)
+    assert qd.Opened() == 60 and qp.Shown() is None
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))

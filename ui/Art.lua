@@ -18,19 +18,11 @@ local Art = {
 		"vignettekill",                                            -- ui/Menus.lua: the Rares & treasures row's icon
 		"UI-Frame-Metal-CornerBottomLeft", "UI-Frame-Metal-CornerBottomRight", -- ui/Chrome.lua: the border
 		"_UI-Frame-Metal-EdgeBottom", "!UI-Frame-Metal-EdgeLeft", "!UI-Frame-Metal-EdgeRight",
-		-- ui/Controls.lua: the mode button's chains. Forever draws the
-		-- second of each: GetAtlasInfo takes an element's name, and redbutton-expand-c60 is only a
-		-- member of element redbutton-expand (an art variant, as -2x is: UiTextureAtlasMember 38936).
-		{ "redbutton-expand-c60", "redbutton-expand" },
-		{ "redbutton-expand-pressed-c60", "redbutton-expand-pressed" },
-		{ "redbutton-highlight-c60", "redbutton-highlight" },
-		"redbutton-condense", "redbutton-condense-pressed",        -- the mode button on the big map (the world map's pair)
-		"uitools-icon-close",                                      -- the quest pill's x
+		"uitools-icon-close",                                      -- ui/Controls.lua: the quest pill's x
+		-- The quest pill: Forever's progress bar. Forever draws the second of each chain: GetAtlasInfo takes an element's
+		-- name, and a `-c60` name is only a member of its element (an art variant, as -2x is: UiTextureAtlasMember 38936).
 		{ "legacy-progressbar-bg-c60", "legacy-progressbar-bg" }, { "widgetstatusbar-fill-white", "ui-frame-bar-fill-white" },
-		{ "legacy-progressbar-frame-c60", "legacy-progressbar-frame" }, -- the quest pill: Forever's progress bar
-		{ "transmog-icon-revert", "talents-button-undo", "common-icon-undo", "uitools-icon-refresh", "UI-RefreshButton" }, -- the reset
-		"ui-hud-minimap-zoom-in", "ui-hud-minimap-zoom-in-down", "ui-hud-minimap-zoom-in-mouseover", -- the zoom buttons
-		"ui-hud-minimap-zoom-out", "ui-hud-minimap-zoom-out-down", "ui-hud-minimap-zoom-out-mouseover",
+		{ "legacy-progressbar-frame-c60", "legacy-progressbar-frame" },
 		"deathrecap-icon-tombstone", "UI-QuestPoi-QuestNumber",       -- ui/You.lua: your corpse on the quest pins' disc
 		"Waypoint-MapPin-Tracked",                                 -- ui/You.lua: your waypoint
 		"questnormal", "questturnin",                              -- ui/Quests.lua: quests to pick up ("!"), turn-ins ("?")
@@ -60,7 +52,6 @@ local Art = {
 		"Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down",
 		"Interface\\Tooltips\\UI-Tooltip-Border",             -- ui/Chrome.lua: the Tooltip border, its edge
 		"Interface\\Tooltips\\UI-Tooltip-Background",         -- and the dark behind it
-		"Interface\\WorldMap\\Gear_64",                           -- ui/Controls.lua: the gear
 		"Interface\\CharacterFrame\\TempPortraitAlphaMask",       -- CIRCLE: ui/Chrome.lua, ui/Pins.lua (dots); game/Button.lua
 		"Interface\\HUD\\UIMinimap2xC60", "Interface\\Icons\\INV_Misc_Map_01", -- game/Button.lua: ring, icon
 		"Interface\\Minimap\\ROTATING-MINIMAPGUIDEARROW",        -- ui/Path.lua: the edge arrow; ui/Guide.lua: Track's

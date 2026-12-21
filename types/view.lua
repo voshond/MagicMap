@@ -53,6 +53,9 @@
 ---                              (pixels per tile) and width: where the overlay spike lays Blizzard's Minimap; false: not on it
 ---@field floors? boolean       the big map shows a dungeon's floor map (ui/Floors.lua): ours, not Blizzard's minimap, in there
 ---@field pathing? boolean      a path's line is drawn (ui/Path.lua: Path.drawing): the overlay steps aside, our zoom the map's
+---@field pathlab? { inst: MM.Inst, col: number, row: number, title?: string }|false  the goal Game hands the PathLab
+---                              addon (game/Pathlab.lua), owned as "MagicMap": the target while its line shows and
+---                              Settings > Tracking > Route finds the way with PathLab; false: none (a goal of ours cleared)
 ---@field trackedOnly? boolean  only tracked quests on the map (ui/Quests.lua's setting): Game borrows no other addon's
 ---                              icons for a quest in your log that isn't in Blizzard's tracker (Questie's untracked rule)
 ---@field minimapZoom? integer  Blizzard's Minimap's zoom (0 widest .. 5) where it shows as itself, over a blank map (an

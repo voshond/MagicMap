@@ -1,5 +1,6 @@
 -- The window's buttons: on the band, right-aligned on the title's line,
--- the gear (the world map's) and the mode button (its red expand, and on the big map its condense: ui/BigMap.lua);
+-- the AddOns button, the gear and the mode button (grow, and on the big map shrink: ui/BigMap.lua), each a FramesUI
+-- icon button with its gold symbol (MapButton);
 -- inside the map, bottom left the quest pill (what you track: its name, progress, yards and time to it over a faint
 -- fill of how far you've come), bottom right the zoom buttons, above them the
 -- reset while the map is off its default (not following you, or not at the default zoom). They and
@@ -32,147 +33,76 @@ local function FirstAtlas(...)
 	end
 end
 
--- A button from art = { atlas = {names...}, pushed = {...}, highlight = {...} } (the first each
--- client has), else from file = path with optional coords / pushedCoords into it:
--- a client without the atlas gets a blank button.
-local function ArtButton(parent, w, h, art)
-	local b = CreateFrame("Button", nil, parent)
-	b:SetSize(w, h)
-	local atlas = art.atlas and FirstAtlas(unpack(art.atlas))
-	if atlas then
-		b:SetNormalAtlas(atlas)
-		local pushed = art.pushed and FirstAtlas(unpack(art.pushed))
-		if pushed then b:SetPushedAtlas(pushed) end
-		b:SetHighlightAtlas(art.highlight and FirstAtlas(unpack(art.highlight)) or atlas, "ADD")
-	else
-		b:SetNormalTexture(art.file)
-		b:SetPushedTexture(art.file)
-		b:SetHighlightTexture(art.file, "ADD")
-		if art.coords then
-			b:GetNormalTexture():SetTexCoord(unpack(art.coords))
-			b:GetHighlightTexture():SetTexCoord(unpack(art.coords))
-			b:GetPushedTexture():SetTexCoord(unpack(art.pushedCoords or art.coords))
-		end
-	end
+-- A map button: FramesUI's bare icon button showing one of its gold symbols, size px square, in MagicMap's own map
+-- variant (ui/Kit.lua: near full gold at rest, full under the mouse, amber while pressed or selected), and under the
+-- mouse a copy of the symbol added over it (a glow). Its frame, with .widget.
+local GLOW = 0.5
+local function MapButton(parent, symbol, size)
+	local w = Kit:IconButton(parent, { symbol = symbol, variant = "map", height = size, iconSize = size })
+	local b = w:GetFrame()
+	local glow = b:CreateTexture(nil, "HIGHLIGHT")
+	glow:SetAllPoints(w.icon)
+	glow:SetBlendMode("ADD")
+	glow:SetAlpha(GLOW)
+	Kit.Pieces.SetSymbol(glow, symbol)
+	b.widget, b.glow, b.symbol = w, glow, symbol
 	return b
 end
-
-local function ZoomArt(name)
-	return { atlas = { name }, pushed = { name .. "-down" }, highlight = { name .. "-mouseover" } }
+-- Another symbol on a map button, in its gold or "plain" (white, shaded the same way).
+local function SetSymbol(b, symbol, finish)
+	if b.symbol == symbol and b.finish == finish then return end
+	b.symbol, b.finish = symbol, finish
+	Kit.Pieces.SetSymbol(b.widget.icon, symbol, finish)
+	Kit.Pieces.SetSymbol(b.glow, symbol, finish)
 end
+-- A map button that comes and goes with the map's state (the reset, the pin): shown always, seen and taking the mouse
+-- only while on. A FramesUI widget restyles as it's shown (its OnShow: Apply, ~20 KB), and the reset shows the frame
+-- a drag begins (R-P7).
+local function SetOn(b, on)
+	if b.on == on then return end
+	b.on = on
+	b:SetAlpha(on and 1 or 0)
+	b:EnableMouse(on)
+end
+Controls.Button, Controls.SetSymbol = MapButton, SetSymbol
 
 -- The band's: placed by the title (ui/Title.lua: above the map, or below at the screen's top).
--- The mode button's chains: Forever draws the second of each; its `-c60` names are art variants of the element, not atlas names (ui/Art.lua).
-local mode = ArtButton(Chrome.band, HEADER_ICON, HEADER_ICON, {
-	atlas = { "redbutton-expand-c60", "redbutton-expand" },
-	pushed = { "redbutton-expand-pressed-c60", "redbutton-expand-pressed" },
-	highlight = { "redbutton-highlight-c60", "redbutton-highlight" },
-})
-local gear = ArtButton(Chrome.band, HEADER_ICON + 4, HEADER_ICON + 4, {
-	file = "Interface\\WorldMap\\Gear_64", coords = { 0, 0.5, 0, 0.5 }, pushedCoords = { 0, 0.5, 0.5, 1 },
-})
-gear:SetPoint("RIGHT", mode, "LEFT", -6, 0)
--- The AddOns button, left of the gear: the minimap's buttons the takeover hides (ui/Menus.lua's AddOns), in the
--- round gold-ringed look of an addon's minimap button (LibDBIcon's: its 31 px button's ring and icon, scaled to
--- this size). Shown only while you point at the map (Reveal), whatever Buttons at rest.
-local ADDONS = HEADER_ICON + 2
-local addons = CreateFrame("Button", nil, Chrome.band)
-addons:SetSize(ADDONS, ADDONS)
+local mode = MapButton(Chrome.band, "maximize_2", HEADER_ICON)
+local gear = MapButton(Chrome.band, "settings", HEADER_ICON)
+gear:SetPoint("RIGHT", mode, "LEFT", -4, 0)
+-- The AddOns button, left of the gear: the minimap's buttons the takeover hides (ui/Menus.lua's AddOns). Shown only
+-- while you point at the map (Reveal), whatever Buttons at rest.
+local addons = MapButton(Chrome.band, "puzzle", HEADER_ICON)
 addons:SetPoint("RIGHT", gear, "LEFT", -4, 0)
-do
-	local k = ADDONS / 31 -- /: a named constant (LibDBIcon's button size)
-	local bg = addons:CreateTexture(nil, "BACKGROUND")
-	bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
-	bg:SetSize(20 * k, 20 * k)
-	bg:SetPoint("TOPLEFT", 7 * k, -5 * k)
-	local icon = addons:CreateTexture(nil, "ARTWORK")
-	icon:SetTexture("Interface\\Icons\\INV_Gizmo_02")
-	icon:SetSize(17 * k, 17 * k)
-	icon:SetPoint("TOPLEFT", 7 * k, -6 * k)
-	icon:SetTexCoord(0.05, 0.95, 0.05, 0.95)
-	local mask = addons:CreateMaskTexture()
-	mask:SetTexture(Chrome.CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-	mask:SetAllPoints(icon)
-	icon:AddMaskTexture(mask)
-	local ring = addons:CreateTexture(nil, "OVERLAY")
-	ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-	ring:SetSize(53 * k, 53 * k)
-	ring:SetPoint("TOPLEFT")
-	addons:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
-end
 Controls.mode, Controls.gear, Controls.addons = mode, gear, addons
 
-local zoomOut = ArtButton(Chrome.controls, 20, 11, ZoomArt("ui-hud-minimap-zoom-out"))
+-- The zoom buttons, bottom right, a column of ZOOM px squares 2 px apart: - at the bottom, + over it.
+local ZOOM, ZOOM_GAP, ZOOM_Y = 20, 2, 6 -- px; ZOOM_Y: the -'s lift over the pill's bottom line (clear of the grip)
+local zoomOut = MapButton(Chrome.controls, "minus", ZOOM)
 -- The quest pill's gap from the window's left and bottom borders is one: the border's insets differ, so its
--- bottom offset makes up the difference (bottomY), and the zoom buttons drop by as much (clear of the grip). Set from
--- the border shown (Chrome.OnInsets, below the pill's Place).
+-- bottom offset makes up the difference (bottomY), and the zoom buttons drop by as much. Set from the border shown
+-- (Chrome.OnInsets, below the pill's Place).
 local function BottomY(insets) return math.max(2, PAD + insets[1] - insets[4]) end
 local bottomY = BottomY(Chrome.border.insets)
-zoomOut:SetPoint("BOTTOMRIGHT", -PAD, bottomY + 6)
-local zoomIn = ArtButton(Chrome.controls, 20, 20, ZoomArt("ui-hud-minimap-zoom-in"))
-zoomIn:SetPoint("BOTTOM", zoomOut, "TOP", 0, 2)
+zoomOut:SetPoint("BOTTOMRIGHT", -PAD, bottomY + ZOOM_Y)
+local zoomIn = MapButton(Chrome.controls, "plus", ZOOM)
+zoomIn:SetPoint("BOTTOM", zoomOut, "TOP", 0, ZOOM_GAP)
 Controls.zoomIn, Controls.zoomOut = zoomIn, zoomOut
 
--- Reset: above the zoom in (the gap the + and - keep), shown only while the map is off its default: not following you,
--- or the zoom isn't the default (UI.DefaultZoom(), ui/View.lua); a click flies back to you at that zoom (Motion.Reset).
--- A gold circular arrow as the + and - are gold glyphs: the first of Blizzard's the client has (greyed and tinted the
--- zoom buttons' gold: Forever's revert arrow is orange), else its refresh button's arrows (RefreshButtonTemplate's UI-RefreshButton, else its file).
-local GOLD_ARROWS = { "transmog-icon-revert", "talents-button-undo" }
-local WHITE_ARROWS = { "common-icon-undo", "uitools-icon-refresh" }
-local ZOOM_GOLD = { 1, 0.86, 0.25 }
-local zoomReset = CreateFrame("Button", nil, Chrome.controls)
-zoomReset:SetSize(20, 20) -- (the + and -'s)
-zoomReset:SetPoint("BOTTOM", zoomIn, "TOP", 0, 2)
-do
-	local gold, white = FirstAtlas(unpack(GOLD_ARROWS)), FirstAtlas(unpack(WHITE_ARROWS))
-	local refresh = not (gold or white) and FirstAtlas("UI-RefreshButton")
-	for _, layer in ipairs({ "ARTWORK", "HIGHLIGHT" }) do
-		local arrows = zoomReset:CreateTexture(nil, layer)
-		local atlas = gold or white or refresh
-		if atlas then arrows:SetAtlas(atlas) else arrows:SetTexture("Interface\\Buttons\\UI-RefreshButton") end
-		if gold or white then -- (orange or white: greyed, then the + and -'s gold)
-			arrows:SetDesaturated(true)
-			arrows:SetVertexColor(unpack(ZOOM_GOLD))
-		end
-		arrows:SetSize(18, 18)
-		arrows:SetPoint("CENTER", zoomIn, "CENTER", 0, 22) -- (the + and -'s centre line, a step above the +)
-		if layer == "HIGHLIGHT" then arrows:SetBlendMode("ADD") end
-	end
-end
-zoomReset:Hide()
+-- Reset: above the +, shown only while the map is off its default: not following you, or the zoom isn't the default
+-- (UI.DefaultZoom(), ui/View.lua); a click flies back to you at that zoom (Motion.Reset).
+local zoomReset = MapButton(Chrome.controls, "navigation", ZOOM)
+zoomReset:SetPoint("BOTTOM", zoomIn, "TOP", 0, ZOOM_GAP)
+SetOn(zoomReset, false)
 Controls.zoomReset = zoomReset
 
 -- Pin: above the reset, on the small map while it would go back by itself (Return to default on: Motion's idle return)
 -- and is off its default, or is pinned. A click holds this view till it's clicked again (Motion.Pin; till a reload, a
--- reset, Track or Path to). Blizzard's pin, greyed and the + and -'s gold at rest, its yellow one while pinned.
-local zoomPin = CreateFrame("Button", nil, Chrome.controls)
-zoomPin:SetSize(20, 20)
-zoomPin:SetPoint("BOTTOM", zoomReset, "TOP", 0, 2)
-do
-	local atlas = FirstAtlas("friendslist-recentallies-pin")
-	local lit = FirstAtlas("friendslist-recentallies-pin-yellow") or atlas
-	for _, layer in ipairs({ "ARTWORK", "HIGHLIGHT" }) do
-		local t = zoomPin:CreateTexture(nil, layer)
-		if atlas then t:SetAtlas(atlas) else t:SetTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up") end
-		t:SetSize(18, 18)
-		t:SetPoint("CENTER", zoomIn, "CENTER", 0, 44)
-		if layer == "HIGHLIGHT" then t:SetBlendMode("ADD") else zoomPin.art = t end
-	end
-	function zoomPin.Lit(on)
-		local t = zoomPin.art
-		if on and lit then
-			t:SetAtlas(lit)
-			t:SetDesaturated(false)
-			t:SetVertexColor(1, 1, 1)
-		else
-			if atlas then t:SetAtlas(atlas) end
-			t:SetDesaturated(true)
-			t:SetVertexColor(unpack(ZOOM_GOLD))
-		end
-	end
-	zoomPin.Lit(false)
-end
-zoomPin:Hide()
+-- reset, Track or Path to). Selected while pinned.
+local zoomPin = MapButton(Chrome.controls, "pin", ZOOM)
+zoomPin:SetPoint("BOTTOM", zoomReset, "TOP", 0, ZOOM_GAP)
+function zoomPin.Lit(on) zoomPin.widget:SetSelected(on) end
+SetOn(zoomPin, false)
 Controls.zoomPin = zoomPin
 
 ---------------------------------------------------------------------------
@@ -516,15 +446,13 @@ local function Place()
 	line:ClearAllPoints()
 	line:SetPoint("BOTTOMLEFT", PAD / sc, bottomY / sc) -- /: never 0 (the scale's least is 0.8)
 end
--- The zoom buttons' line as you see it, px in from the map's right edge: their centre (zoomOut's: PAD in, 20 wide), plus
--- GLYPH_LEFT, as far left of it as Blizzard's + and - are drawn in their buttons (measured in the client: ~1 px). What
--- lines up on it: the quest log's chevron (ui/QuestLog.lua), whose art is centred in its file.
-local GLYPH_LEFT = 1
-Controls.COLUMN = PAD + 20 / 2 + GLYPH_LEFT
+-- The zoom buttons' centre line, px in from the map's right edge: what lines up on it, the quest log's toggle
+-- (ui/QuestLog.lua).
+Controls.COLUMN = PAD + ZOOM / 2
 Chrome.OnInsets(function(insets)
 	bottomY = BottomY(insets)
 	zoomOut:ClearAllPoints()
-	zoomOut:SetPoint("BOTTOMRIGHT", -PAD, bottomY + 6)
+	zoomOut:SetPoint("BOTTOMRIGHT", -PAD, bottomY + ZOOM_Y)
 	Place()
 end)
 
@@ -553,20 +481,11 @@ local function SetPill(key, v)
 	Reveal()
 end
 
--- The mode button points the way it goes: Blizzard's expand on the small map, its condense on the big one (the
--- world map's own pair: MaximizeMinimizeButtonFrameTemplate).
-local EXPAND = { atlas = { "redbutton-expand-c60", "redbutton-expand" },
-	pushed = { "redbutton-expand-pressed-c60", "redbutton-expand-pressed" } }
-local CONDENSE = { atlas = { "redbutton-condense" }, pushed = { "redbutton-condense-pressed" } }
-local modeBig = false
+-- The mode button points the way it goes: grow on the small map; on the big one shrink, or a cross when shrinking
+-- closes it (the minimap not replaced: ui/BigMap.lua's Toggle).
 local function ModeLook()
 	local big = UI.BigMap.big == true
-	if big == modeBig then return end
-	modeBig = big
-	local art = big and CONDENSE or EXPAND
-	local a, p = FirstAtlas(unpack(art.atlas)), FirstAtlas(unpack(art.pushed))
-	if a then mode:SetNormalAtlas(a) end
-	if p then mode:SetPushedAtlas(p) end
+	SetSymbol(mode, not big and "maximize_2" or UI.Replace.Get("minimap") and "minimize_2" or "x")
 end
 
 ---------------------------------------------------------------------------
@@ -575,18 +494,17 @@ end
 ---------------------------------------------------------------------------
 
 local resetShown, pinShown, pinLit, past = false, false, false, nil
-local PAST = { 0.45, 0.75, 1 } -- the zoom buttons' tint past Blizzard's Minimap's zooms (its blips not shown)
 local function ResetLook()
 	local off = UI.Motion.OffDefault()
 	if off ~= resetShown then
 		resetShown = off
-		zoomReset:SetShown(off)
+		SetOn(zoomReset, off)
 	end
 	local pinned = UI.Motion.pinned
 	local pin = pinned or (off and UI.Motion.Returns() and not UI.View().window.big)
 	if pin ~= pinShown then
 		pinShown = pin
-		zoomPin:SetShown(pin)
+		SetOn(zoomPin, pin)
 	end
 	if pinned ~= pinLit then
 		pinLit = pinned
@@ -595,10 +513,8 @@ local function ResetLook()
 	local p = UI.Motion.PastBlips()
 	if p ~= past then
 		past = p
-		for _, b in ipairs({ zoomIn, zoomOut }) do
-			local t = b:GetNormalTexture()
-			if t then t:SetVertexColor(p and PAST[1] or 1, p and PAST[2] or 1, p and PAST[3] or 1) end
-		end
+		SetSymbol(zoomIn, "plus", p and "plain" or nil) -- (white, not gold: past Blizzard's Minimap's zooms)
+		SetSymbol(zoomOut, "minus", p and "plain" or nil)
 	end
 end
 
