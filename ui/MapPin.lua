@@ -8,36 +8,22 @@ local _, ns = ...
 local UI, Runtime = ns.UI, ns.Runtime
 local Window, Chrome = UI.Window, UI.Chrome
 
-local SIZE = 24 -- px
-local GAP = 4 -- px between it and the chevron
-local CHEVRON = 26 -- ui/QuestLog.lua's TOGGLE
-local ARTS = { "Waypoint-MapPin-ButtonToggle", "Waypoint-MapPin-Untracked" } -- Forever's, the first it has
-local PLAIN = "Interface\\Icons\\INV_Misc_Map_01"
-local LIT = { 1, 0.86, 0.25 } -- armed: the zoom buttons' gold
+local SIZE = 20 -- px (the zoom buttons')
+local GAP = 4 -- px between it and the quest log's toggle
+local TOGGLE = 20 -- ui/QuestLog.lua's
 local TIP = "Map Pin"
 local TIP_HELP = "Click the map to place a waypoint (or Ctrl-click any time)"
 
 local MapPin = { armed = false }
 UI.MapPin = MapPin
 
-local button = CreateFrame("Button", nil, Chrome.overlay)
-button:SetSize(SIZE, SIZE)
-button:SetPoint("CENTER", Chrome.overlay, "TOPRIGHT", -(UI.Controls.COLUMN + (CHEVRON + SIZE) / 2 + GAP), -2 - CHEVRON / 2) -- (the chevron's line)
+-- A map button (ui/Controls.lua), selected while armed.
+local button = UI.Controls.Button(Chrome.overlay, "map_pin_plus", SIZE)
+button:SetPoint("CENTER", Chrome.overlay, "TOPRIGHT", -(UI.Controls.COLUMN + (TOGGLE + SIZE) / 2 + GAP), -2 - TOGGLE / 2) -- (the toggle's line)
 button:Hide()
 MapPin.button = button
 
-local art
-for _, name in ipairs(ARTS) do
-	if not art and C_Texture.GetAtlasInfo(name) then art = name end
-end
-if art then button:SetNormalAtlas(art) else button:SetNormalTexture(PLAIN) end
-button:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-
-local function Look()
-	local c = MapPin.armed and LIT or { 1, 1, 1 }
-	button:GetNormalTexture():SetVertexColor(c[1], c[2], c[3], 1)
-	if MapPin.armed then button:LockHighlight() else button:UnlockHighlight() end
-end
+local function Look() button.widget:SetSelected(MapPin.armed) end
 Look()
 
 local function Arm(on)

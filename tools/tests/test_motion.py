@@ -81,14 +81,14 @@ def test_click_drag_idle():
     pin = ns.UI.Controls.zoomPin
     pan()
     sim.Run(0.5)
-    assert pin.IsShown(pin)
+    assert pin.on
     sim.Click(pin)
     sim.Run(8)
-    assert m.pinned and not c.follow and pin.IsShown(pin)
+    assert m.pinned and not c.follow and pin.on
     sim.Click(pin)
     sim.cursorX, sim.cursorY = 5, 5
     sim.Run(4)
-    assert not m.pinned and c.follow and not pin.IsShown(pin)
+    assert not m.pinned and c.follow and not pin.on
     pan()
     m.Pin(True)
     L.execute("(...).UI.Track.Start({ kind = 'place', key = 'lake', name = 'Lakeshire', "
