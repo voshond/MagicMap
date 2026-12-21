@@ -167,6 +167,15 @@ def test_chain_in_quest_log():
     sim.FireEvent("QUEST_TURNED_IN", 61)
     sim.Run(0.3)
     assert steps(ns)[1][0].startswith("|TInterface\\RaidFrame\\ReadyCheck-Ready")
+    # Its chevron: the quest's details, one not in your log as a preview; the quest itself has none.
+    assert not steps(ns)[0][1].more.IsShown(steps(ns)[0][1].more)
+    sim.Click(steps(ns)[1][1].more)
+    sim.Run(0.3)
+    assert ns.UI.QuestDetails.Opened() == 61 and ns.UI.QuestPreview.Shown() == 61
+    sim.Click(ns.UI.QuestDetails.back)
+    sim.Run(0.3)
+    sim.Click(candles)
+    sim.Run(0.3)
     # A step not in your log, clicked: the Chain tab around it.
     sim.Click(steps(ns)[1][1])
     sim.Run(0.3)

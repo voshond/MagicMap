@@ -166,7 +166,14 @@ local StepClicked = Runtime.Wrap("map: quest details chain", function(self)
 	if e.state == "log" then QuestDetails.Open(e.id) else QuestLog.ShowChain(e.id) end
 end, Runtime.FRAME_MS)
 
--- A chain quest's line: its mark, its level and name; the quest itself in gold.
+-- A chain quest's chevron (its line's right): its details, one not in your log as a preview.
+local StepMore = Runtime.Wrap("map: quest details chain details", function(w)
+	local e = w:GetFrame():GetParent().entry
+	if e and not e.this then QuestDetails.Open(e.id, true) end
+end, Runtime.FRAME_MS)
+
+-- A chain quest's line: its mark, its level and name, and (not the quest itself) a chevron to its details; the quest
+-- itself in gold.
 local function Step(e)
 	stepN = stepN + 1
 	local b = steps[stepN]
@@ -176,7 +183,12 @@ local function Step(e)
 		b.text = Font(b:CreateFontString(nil, "ARTWORK"), "body")
 		b.text:SetJustifyH("LEFT")
 		b.text:SetWordWrap(false)
-		b.text:SetAllPoints()
+		local more = Kit:IconButton(b, { symbol = "lucide_chevron_right", finish = "plain", variant = "icon",
+			height = STEP_H, iconSize = STEP_H - 4, tooltip = "Details", onClick = StepMore })
+		more:SetPoint("RIGHT", b, "RIGHT", 0, 0)
+		b.more = more:GetFrame()
+		b.text:SetPoint("TOPLEFT")
+		b.text:SetPoint("BOTTOMRIGHT", b.more, "BOTTOMLEFT", -2, 0)
 		local hl = b:CreateTexture(nil, "HIGHLIGHT")
 		hl:SetAllPoints()
 		hl:SetColorTexture(1, 1, 1, 0.06)
@@ -184,6 +196,7 @@ local function Step(e)
 		steps[stepN] = b
 	end
 	b.entry = e
+	b.more:SetShown(not e.this)
 	b:ClearAllPoints()
 	b:SetPoint("TOPLEFT", body, "TOPLEFT", PAD, -y)
 	b:SetWidth(TEXT_W)
