@@ -86,6 +86,7 @@ game\Observe.lua
 game\Oracles.lua
 game\Minimap.lua
 game\QuestiePaths.lua
+game\Pathlab.lua
 game\AddonPins.lua
 game\Watch.lua
 game\Tracking.lua
@@ -146,6 +147,7 @@ game\parts\Skills.lua
 game\parts\Buttons.lua
 game\parts\Clock.lua
 game\parts\Ride.lua
+game\parts\Pathlab.lua
 
 # FramesUI-1.0 (Libs/ is fetched, never committed: scripts/fetch-framesui.sh)
 Libs\FramesUI\Libs\LibStub\LibStub.lua

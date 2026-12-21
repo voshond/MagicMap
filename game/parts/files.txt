@@ -23,3 +23,4 @@ game/parts/Skills.lua
 game/parts/Buttons.lua
 game/parts/Clock.lua
 game/parts/Ride.lua
+game/parts/Pathlab.lua

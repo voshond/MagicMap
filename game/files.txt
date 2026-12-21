@@ -7,6 +7,7 @@ game/Observe.lua
 game/Oracles.lua
 game/Minimap.lua
 game/QuestiePaths.lua
+game/Pathlab.lua
 game/AddonPins.lua
 game/Watch.lua
 game/Tracking.lua

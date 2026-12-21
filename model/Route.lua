@@ -19,6 +19,9 @@
 -- way all the way, it ends where it got nearest, then straight on. The same table while the way is
 -- the same: its first point is Model.you (moved in place), its last the target's pos. Same
 -- instance only: yours and the target's.
+-- PathLab (an addon: obs.pathlab, game/parts/Pathlab.lua, while its goal is ours): its route is the way while it
+-- has one to this target, its walking legs on your instance up to its first ride (a flight, a boat: partial, straight
+-- on from there); no search of ours meanwhile. Ours while it plans, finds no way on foot or isn't there.
 
 local _, ns = ...
 local Atlas, Model, Runtime = ns.Atlas, ns.Model, ns.Runtime
@@ -143,6 +146,27 @@ end
 
 local function Show(way) out, cut.pts = way, nil end
 
+-- PathLab's route to dest (its goal within GOAL_SLACK chunks of it), as a route of ours; nil: none. The same table
+-- while obs.pathlab is.
+local lab, labRoute -- obs.pathlab as last seen; the route made of it
+local function Lab(inst, dest, goal)
+	if not (lab and lab.state == "route" and lab.goal.inst == dest.inst)
+		or Moved(lab.goal.col, lab.goal.row, dest.col, dest.row, GOAL_SLACK) then return nil end
+	if not (labRoute and labRoute.from == lab) then
+		local pts, partial = {}, false
+		for _, leg in ipairs(lab.legs) do
+			if leg.kind ~= "walk" or leg.inst ~= inst then
+				partial = true
+				break
+			end
+			for _, p in ipairs(leg.pts) do pts[#pts + 1] = p end
+		end
+		labRoute = #pts >= 2 and { pts = pts, inst = inst, partial = partial, from = lab, lab = true } or nil
+	end
+	if labRoute then labRoute.goal = goal end
+	return labRoute
+end
+
 -- No route wanted now: its search stopped (begun again when it is),
 -- what was found kept.
 local function Pause()
@@ -151,7 +175,8 @@ local function Pause()
 	Show(nil)
 end
 
-Model.Part(function()
+Model.Part(function(obs)
+	if obs.pathlab ~= nil then lab = obs.pathlab or nil end
 	local t, you, f = Model.Target(), Model.you, Model.focus
 	if not (t and you.col and not you.stale) then
 		route, failed = nil, nil
@@ -170,9 +195,16 @@ Model.Part(function()
 	end
 	local inst, pc, pr, dest = you.inst, you.col, you.row, t.pos
 	local goal = math.floor(dest.col * CHUNKS) * SPAN + math.floor(dest.row * CHUNKS) * PARTS
-	if not (For(route, inst, goal, GOAL_SLACK) and Kept(route, pc, pr)) and not For(job, inst, goal, GOAL_SLACK)
-		and not (For(failed, inst, goal, GOAL_SLACK) and Kept(failed, pc, pr)) then
-		Start(inst, goal, pc, pr, dest.col, dest.row)
+	local x = Lab(inst, dest, goal)
+	if x then
+		if job then Runtime.Cancel(job.run) end
+		job, route, failed = nil, x, nil
+	else
+		if route and route.lab then route.old = true end -- (PathLab's no more: ours found, PathLab's shown till then)
+		if not (For(route, inst, goal, GOAL_SLACK) and Kept(route, pc, pr)) and not For(job, inst, goal, GOAL_SLACK)
+			and not (For(failed, inst, goal, GOAL_SLACK) and Kept(failed, pc, pr)) then
+			Start(inst, goal, pc, pr, dest.col, dest.row)
+		end
 	end
 	if job then -- (the view moving: queued, its turn waits; the old way still shown for this goal: no hurry)
 		job.run.budget = f.moving and 0 or For(route, inst, goal, KEEP_SHOWN) and REROUTE_MS or SLICE_MS
