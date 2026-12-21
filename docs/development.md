@@ -77,7 +77,8 @@ AddOns folder (one `ssh host python3 -`) and rsyncs the staged, stamped build th
 needs python3 and rsync.
 
 It writes the TOC from the folders' `files.txt` (`--toc`: only that), then copies the TOC, its
-files and Textures/ into `Interface/AddOns/MagicMap`. That is 1.0's folder too: while 1.0 is there it stops,
+files and Textures/ into `Interface/AddOns/MagicMap`, and the FramesUI addons MagicMap depends on (`.framesui/`, at
+`.framesui-version`) beside it, unless the client has a newer FramesUI or a symlink to a checkout. That is 1.0's folder too: while 1.0 is there it stops,
 and `--replace-spike` moves 1.0 to `MagicMap.spike-backup` first (its saved data isn't
 read: docs/decisions/0007-v2-storage-names.md). Log in (it says when files are new to the client:
 restart it, not `/reload`), then:
@@ -218,10 +219,10 @@ Atlases and Interface file IDs come from the library's client tables plus MagicM
 `tests/proof/atlases.lua` and `tests/proof/files.lua` (`tests/proof/setup.lua` adds both with `ClientData.Add`). The file
 table lets Forever-only files such as `Interface\WorldMap\Gear_64`, which the art mirror lacks, come from CASC by their
 file ID. A new atlas name or `Interface\` path in the addon needs a regeneration (after `scripts/fetch-framesui.sh`, so
-FramesUI's names are scanned too):
+the FramesUI addons' names in `.framesui/` are scanned too):
 
 ```sh
-python3 -B .wut/scripts/atlas_catalog.py --fetch --output tests/proof/atlases.lua --scan 'atlas/**/*.lua' 'ui/**/*.lua' 'game/**/*.lua' 'runtime/**/*.lua' 'model/**/*.lua' 'Libs/FramesUI/**/*.lua'
+python3 -B .wut/scripts/atlas_catalog.py --fetch --output tests/proof/atlases.lua --scan 'atlas/**/*.lua' 'ui/**/*.lua' 'game/**/*.lua' 'runtime/**/*.lua' 'model/**/*.lua' '.framesui/**/*.lua'
 python3 -B .wut/scripts/file_tables.py --fetch --scan 'ui/**/*.lua' --output tests/proof/files.lua
 ```
 

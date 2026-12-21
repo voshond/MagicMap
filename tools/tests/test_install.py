@@ -1,6 +1,7 @@
 """tools/install.py: the local install, and --host with ssh and rsync stubbed. The stub runs the ssh command
 with the local sh (so the quoting of a spaced WoW folder is really tested) and rsync without the host."""
 import os
+import shutil
 import subprocess
 import sys
 
@@ -20,7 +21,9 @@ def wow(tmp_path, monkeypatch):
     monkeypatch.setattr(install, "existing_toc_files", lambda: list(FILES))
     monkeypatch.setattr(install, "toc_files", lambda: list(FILES))
     monkeypatch.setattr(install, "texture_files", lambda: [TEXTURE])
-    monkeypatch.setattr(install, "fetch_libs", lambda: None)  # (Libs/ fetched already: tools/check.sh)
+    monkeypatch.setattr(install, "fetch_libs", lambda: None)
+    framesui(tmp_path / "framesui", 53)
+    monkeypatch.setattr(install, "FRAMESUI", str(tmp_path / "framesui"))
     for name in ("MAGICMAP_WOW", "MAGICMAP_HOST", "MAGICMAP_HOST_WOW"):
         monkeypatch.delenv(name, raising=False)
     return root
@@ -47,6 +50,15 @@ def host(monkeypatch):
     monkeypatch.setattr(subprocess, "run", run)
     monkeypatch.setattr(subprocess, "call", call)
     return calls
+
+
+def framesui(folder, minor):
+    """FramesUI's two addons in folder, as scripts/fetch-framesui.sh fetches them (the core's MINOR minor)."""
+    for name in install.FRAMESUI_ADDONS:
+        (folder / name).mkdir(parents=True, exist_ok=True)
+        (folder / name / f"{name}.toc").write_text(f"## Title: {name}\n")
+    (folder / "FramesUI" / "Core").mkdir(exist_ok=True)
+    (folder / "FramesUI" / "Core" / "Init.lua").write_text(f'local MAJOR, MINOR = "FramesUI-1.0", {minor}\n')
 
 
 def addons(wow):
@@ -92,6 +104,8 @@ def test_install_then_reload(wow, monkeypatch, capsys, request, remote):
     out = install_(monkeypatch, capsys, *args)
     rev = stamped(dest)
     assert f"installed MagicMap {rev} " in out and f"into {where}{dest}\n" in out
+    assert f"installed FramesUI (MINOR 53: FramesUI, FramesUI_Widgets) into {where}{addons(wow)}\n" in out
+    assert (addons(wow) / "FramesUI" / "Core" / "Init.lua").exists() and (addons(wow) / "FramesUI_Widgets").is_dir()
     assert "restart the client (not /reload)" in out
     assert f"{where}{other} (MagicMap 1.9) loads too" in out
     assert sorted(os.listdir(dest)) == ["MagicMap.toc", "Textures", "atlas", "runtime"]
@@ -103,7 +117,27 @@ def test_install_then_reload(wow, monkeypatch, capsys, request, remote):
     if remote:
         assert {c[0] for c in calls} == {"ssh", "rsync"}
         assert all(c[2] == "python3 -" for c in calls if c[0] == "ssh")
-        assert [c[5] for c in calls if c[0] == "rsync"] == [f"arch:{dest}/"] * 2
+        assert [c[5] for c in calls if c[0] == "rsync"] == [f"arch:{dest}/", f"arch:{addons(wow) / 'FramesUI'}/",
+                                                           f"arch:{addons(wow) / 'FramesUI_Widgets'}/"] * 2
+
+
+@pytest.mark.parametrize("remote", [False, True])
+def test_framesui_kept(wow, monkeypatch, capsys, request, remote):
+    """The client's own FramesUI stays when it's newer than the pin (another addon's) or a symlink (a checkout)."""
+    if remote:
+        request.getfixturevalue("host")
+    args = ["--wow", str(wow)] + (["--host", "arch"] if remote else [])
+    where = "arch:" if remote else ""
+    core = addons(wow) / "FramesUI"
+    framesui(addons(wow), 54)
+    out = install_(monkeypatch, capsys, *args)
+    assert f"{where}{core}: MINOR 54, newer than the pin's 53, left as is" in out
+    assert "FramesUI-1.0\", 54" in (core / "Core" / "Init.lua").read_text()
+
+    shutil.rmtree(core)
+    core.symlink_to(addons(wow) / "FramesUI_Widgets")
+    out = install_(monkeypatch, capsys, *args)
+    assert f"{where}{core}: a symlink (a checkout), left as is" in out and core.is_symlink()
 
 
 @pytest.mark.parametrize("remote", [False, True])

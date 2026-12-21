@@ -22,5 +22,7 @@ demo/ai/
 promo/
 /demo/walkquads/
 
-# FramesUI (scripts/fetch-framesui.sh at .framesui-version): fetched, never committed
+# FramesUI's two addons (scripts/fetch-framesui.sh at .framesui-version): fetched, never committed
+/.framesui/
+# (the embedded copy older checkouts fetched)
 /Libs/

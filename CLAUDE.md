@@ -17,7 +17,10 @@ docs/walk.md. Data formats: docs/atlas-data.md. Frame budgets: docs/runtime.md.
   (tools/walk_smooth.py, walk_scorecard.py for the route; `/mm perf` and tools/telemetry.py in game).
 - Comments say what a value means and why a choice was made (often a client behaviour). No history, milestone ids
   or citations of old files.
-- UI primitives come from FramesUI (frames-ui-lib, pinned in `.framesui-version`, fetched into `Libs/`). A new
+- UI primitives come from FramesUI (frames-ui-lib): the FramesUI addon MagicMap depends on (`## Dependencies`), never
+  embedded or shipped. `.framesui-version` pins the release the specs and the dev install use (fetched into
+  `.framesui/`). Its widgets load on demand, so MagicMap makes them on the window's first show (`Window.OnBuild`),
+  never at load or login. A new
   capability (a widget option, a hover or halo, a theme token, a performance fix in a component) goes into
   frames-ui-lib first, then MagicMap pins the release that has it. Compositions only MagicMap uses (the quest row,
   the quest log's layout) stay here, built from those primitives.

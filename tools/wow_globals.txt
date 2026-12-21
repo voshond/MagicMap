@@ -25,7 +25,7 @@ CreateFrame debugstack geterrorhandler
 [ui]
 # Widgets, templates, fonts, colours, texture atlases
 CreateFrame UIParent CreateColor CreateVector2D C_Texture GetFileIDFromPath
-# FramesUI-1.0, the quest log's widgets (ui/Kit.lua: Libs/FramesUI registers it)
+# FramesUI-1.0, the window's widgets (ui/Kit.lua: the FramesUI addon MagicMap depends on registers it)
 LibStub
 ButtonFrameTemplate_HideButtonBar ButtonFrameTemplate_HidePortrait
 GameFontNormal GameFontNormalSmall GameFontNormalLarge GameFontHighlight GameFontHighlightSmall

@@ -14,6 +14,7 @@ function T.Boot(saved)
 	sim.Counted()
 	local line = CreateFrame("Frame"):CreateLine() -- (T.Anchors: the class's methods)
 	T.simFrames = #sim.Frames()
+	assert(sim.LoadAddOn("FramesUI"), "no .framesui/FramesUI: run bash scripts/fetch-framesui.sh")
 	local ns = {}
 	for _, path in ipairs(files) do -- what exists (test_luacheck flags what's missing)
 		local chunk, err = loadfile(path)

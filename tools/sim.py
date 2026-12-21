@@ -115,6 +115,8 @@ def load(saved=None, data=True, lua=False, reload=False, unknown=()):
         sim.unknownEvents[event] = True
     if lua:
         L.execute(LUA_PRICE, sim, "@" + luacheck.ROOT, LUA_NS, LUA_EVERY)
+    if sim.LoadAddOn("FramesUI") is not True:  # (MagicMap's ## Dependencies: wowsim's Sim.LoadAddOn)
+        raise RuntimeError("no .framesui/FramesUI: run bash scripts/fetch-framesui.sh")
     ns = L.table()
     run = L.eval("""function(path, ns)
         local chunk, err = loadfile(path)

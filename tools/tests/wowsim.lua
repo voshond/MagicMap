@@ -2055,13 +2055,44 @@ C_AddOns = { -- (the bare GetNumAddOns and GetAddOnInfo: gone from Forever's cli
 		end
 	end,
 	IsAddOnLoaded = function(i)
+		if Sim.loaded[i] then return true, true end
 		for j, a in ipairs(Sim.addons) do
 			if j == i or a[1] == i then return true, true end
 		end
 		return false, false
 	end,
+	LoadAddOn = function(name) return Sim.LoadAddOn(name) end,
 	GetAddOnMetadata = function(name, field) return field == "Version" and "0.1.0" or nil end,
 }
+-- The addons MagicMap depends on, as the client has them beside it: FramesUI's two (.framesui/, fetched by
+-- scripts/fetch-framesui.sh). Sim.LoadAddOn(name) loads one's TOC files once, then its ADDON_LOADED: FramesUI at
+-- login before MagicMap (sim.py, harness.lua), FramesUI_Widgets when a context makes its first widget (load on
+-- demand: C_AddOns.LoadAddOn). One not fetched: false, "MISSING".
+local REPO = debug.getinfo(1, "S").source:match("^@(.*)/tools/tests/[^/]+$") or "."
+Sim.addonTocs = {
+	FramesUI = REPO .. "/.framesui/FramesUI/FramesUI.toc",
+	FramesUI_Widgets = REPO .. "/.framesui/FramesUI_Widgets/FramesUI_Widgets.toc",
+}
+Sim.loaded = {}
+function Sim.LoadAddOn(name)
+	if Sim.loaded[name] then return true end
+	local toc = Sim.addonTocs[name]
+	local file = toc and io.open(toc)
+	if not file then return false, "MISSING" end
+	local dir, ns = toc:match("^(.*)/"), {}
+	for line in file:lines() do
+		line = line:match("^%s*(.-)%s*$")
+		if line ~= "" and not line:find("^#") then
+			local chunk, err = loadfile(dir .. "/" .. line:gsub("\\", "/"))
+			if not chunk then error(err, 0) end
+			Sim.Call("loading " .. name .. "/" .. line, chunk, name, ns)
+		end
+	end
+	file:close()
+	Sim.loaded[name] = true
+	Sim.FireEvent("ADDON_LOADED", name)
+	return true
+end
 Enum.AddOnProfilerMetric = { SessionAverageTime = 0, RecentAverageTime = 1, EncounterAverageTime = 2, LastTime = 3, PeakTime = 4 }
 C_AddOnProfiler = {
 	IsEnabled = function() return true end,

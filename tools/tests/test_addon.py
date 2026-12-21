@@ -57,6 +57,24 @@ def test_smoke():
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
 
 
+def test_framesui_on_demand():
+    """MagicMap depends on the FramesUI addon (## Dependencies: FramesUI, no copy of its own) and makes its widgets on
+    the window's first show (ui/Window.lua's OnBuild): a login with the map hidden loads FramesUI's core alone, never
+    FramesUI_Widgets (load on demand: the first widget a context makes loads it). The first open loads them."""
+    with open(luacheck.TOC, encoding="utf-8") as f:
+        toc = f.read()
+    assert "\n## Dependencies: FramesUI\n" in toc and "lib.xml" not in toc and "FramesUI\\" not in toc
+    L, sim, ns = boot()
+    sim.Run(1)
+    assert sim.loaded.FramesUI and not sim.loaded.FramesUI_Widgets
+    assert ns.UI.Chrome.split is None and ns.UI.Controls.gear is None and ns.UI.QuestLog.panel is None
+    sim.Slash("/mm toggle")
+    sim.Run(1)
+    assert sim.loaded.FramesUI_Widgets and ns.UI.Chrome.split is not None and ns.UI.Controls.gear is not None
+    assert ns.UI.Window.view.GetWidth(ns.UI.Window.view) > 0  # (placed in the split's map pane)
+    assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
+
+
 def test_spike_saved():
     """D9 (ADR 0007): installed over the spike, the client runs its SavedVariables file (MagicMapDB with a full blipLog,
     MagicMapLandmarks with 300 blips and 25 rares on two maps) before ours loads. Nothing reads it: MagicMap2DB starts
