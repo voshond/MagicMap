@@ -11,7 +11,13 @@ local UI = ns.UI
 local FUI = LibStub("FramesUI-1.0")
 if not FUI.mediaPath then FUI:SetMediaPath("Interface\\AddOns\\" .. ADDON .. "\\Libs\\FramesUI") end
 
-local Kit = FUI:New(ADDON, { preset = "bagsmith" })
+-- buttons.map: the map's buttons (ui/Controls.lua's MapButton), bare as FramesUI's icon variant, but their gold symbols
+-- near full at rest (the icon variant shades them textMuted: over the map they all but vanished), full under the mouse
+-- (with a glow of their own), amber pressed or selected.
+local MAP_REST, MAP_HOVER = { 0.9, 0.9, 0.9, 1 }, { 1, 1, 1, 1 }
+local Kit = FUI:New(ADDON, { preset = "bagsmith", buttons = { map = { bare = true,
+	normal = { text = MAP_REST }, hover = { text = MAP_HOVER }, pressed = { text = "accent" }, selected = { text = "accent" },
+	disabled = { text = "textDisabled" } } } })
 UI.Kit = Kit
 Kit.Pieces = FUI.Pieces -- (its art helpers: a symbol on a texture of our own)
 -- The theme's faces (Roboto Condensed) as font files, for MagicMap's own text: the header, the quest line, the map's names.

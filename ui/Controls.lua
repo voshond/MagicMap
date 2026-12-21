@@ -33,12 +33,19 @@ local function FirstAtlas(...)
 	end
 end
 
--- A map button: FramesUI's bare icon button (its icon variant) showing one of its gold symbols, size px square: the
--- symbol shaded muted at rest, full gold under the mouse, amber while pressed or selected. Its frame, with .widget.
+-- A map button: FramesUI's bare icon button showing one of its gold symbols, size px square, in MagicMap's own map
+-- variant (ui/Kit.lua: near full gold at rest, full under the mouse, amber while pressed or selected), and under the
+-- mouse a copy of the symbol added over it (a glow). Its frame, with .widget.
+local GLOW = 0.5
 local function MapButton(parent, symbol, size)
-	local w = Kit:IconButton(parent, { symbol = symbol, variant = "icon", height = size, iconSize = size })
+	local w = Kit:IconButton(parent, { symbol = symbol, variant = "map", height = size, iconSize = size })
 	local b = w:GetFrame()
-	b.widget, b.symbol = w, symbol
+	local glow = b:CreateTexture(nil, "HIGHLIGHT")
+	glow:SetAllPoints(w.icon)
+	glow:SetBlendMode("ADD")
+	glow:SetAlpha(GLOW)
+	Kit.Pieces.SetSymbol(glow, symbol)
+	b.widget, b.glow, b.symbol = w, glow, symbol
 	return b
 end
 -- Another symbol on a map button, in its gold or "plain" (white, shaded the same way).
@@ -46,6 +53,7 @@ local function SetSymbol(b, symbol, finish)
 	if b.symbol == symbol and b.finish == finish then return end
 	b.symbol, b.finish = symbol, finish
 	Kit.Pieces.SetSymbol(b.widget.icon, symbol, finish)
+	Kit.Pieces.SetSymbol(b.glow, symbol, finish)
 end
 -- A map button that comes and goes with the map's state (the reset, the pin): shown always, seen and taking the mouse
 -- only while on. A FramesUI widget restyles as it's shown (its OnShow: Apply, ~20 KB), and the reset shows the frame
