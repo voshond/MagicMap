@@ -4,6 +4,8 @@
 -- those need, the quest itself, what it opens and what those open (Model.QuestDiagram), a box each, joined by lines.
 -- A box: its state's mark (done, in your log, to pick up, not yet: ui/QuestDetails.lua's), its level and name; the
 -- quest itself outlined in gold. A click on one in your log opens its details; on any other, the diagram around it.
+-- The chevron at its right opens its details whatever its state: one not in your log as a preview, its places on the
+-- map (ui/QuestDetails.lua, ui/QuestPreview.lua).
 -- Over the diagram, how many quests come before and after; under it, what the marks mean.
 -- Its quest: the one asked for (QuestChain.Show: a quest's Chain button or menu), else the details' quest, else the
 -- one you follow, else the log's first. Drawn again when the chains' states change (Model.chainRev) while it shows.
@@ -18,6 +20,7 @@ local CAPTION, LEGEND = 26, 24 -- the line over the diagram, and the one under i
 local NODE_W, NODE_H, SLOT_GAP, LEVEL_GAP = 132, 26, 14, 30
 local WRAP_FROM, WRAP_ACROSS = 5, 3 -- so many quests with nothing beyond them stand in rows of three
 local MARK_X = 8
+local MORE, MORE_ICON = 20, 14 -- the chevron's button and its symbol
 local THIS_EDGE = { 1, 0.82, 0 } -- the quest itself's name
 local STATE_WORDS = { done = "Done", log = "In your log", open = "To pick up", later = "Not yet" }
 local STATE_ORDER = { "done", "log", "open", "later" }
@@ -56,12 +59,21 @@ local laidId, laidChain -- the quest drawn, and the chains' rev it was drawn at 
 -- A box: its mark, level and name, in its state's colour; its edge gold for the quest itself
 ---------------------------------------------------------------------------
 
+local MoreClicked = Runtime.Wrap("map: quest chain details", function(w)
+	local e = w:GetFrame():GetParent().quest
+	if e then QuestDetails.Open(e.id, true) end
+end, Runtime.FRAME_MS)
+
 local function CreateNode(f)
+	local more = Kit:IconButton(f, { symbol = "lucide_chevron_right", finish = "plain", variant = "icon", height = MORE,
+		iconSize = MORE_ICON, tooltip = "Details", onClick = MoreClicked })
+	more:SetPoint("RIGHT", f, "RIGHT", -2, 0)
+	f.more = more:GetFrame()
 	f.text = Font(f:CreateFontString(nil, "OVERLAY"), "small")
 	f.text:SetJustifyH("LEFT")
 	f.text:SetWordWrap(false)
 	f.text:SetPoint("LEFT", MARK_X, 0)
-	f.text:SetPoint("RIGHT", -4, 0)
+	f.text:SetPoint("RIGHT", f.more, "LEFT", 0, 0)
 end
 
 -- A box (FramesUI's: the diagram draws it, the quest itself selected): its mark, level and name in its state's colour.

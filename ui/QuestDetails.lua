@@ -11,6 +11,9 @@
 --   * a bar: Abandon, Share (while the quest can be shared: you're in a group), Track or Untrack, Chain
 -- Opened by a click on a quest in the list, shown once Game has read it; back to the list on Back, when the quest leaves
 -- the log, or the panel is put away.
+-- A quest not in your log (a chain box's chevron: ui/QuestChain.lua) opens as a preview instead: what Atlas knows of it
+-- (ui/QuestPreview.lua's Details: no description or rewards; who gives it and takes it in), its places on the map
+-- while it's open, and Path to its giver in Track's place (Abandon and Share off).
 
 local _, ns = ...
 local UI, Model, Runtime = ns.UI, ns.Model, ns.Runtime
@@ -72,11 +75,14 @@ QuestDetails.scroll, QuestDetails.body = view, body
 -- The bar: what you can do with the quest
 ---------------------------------------------------------------------------
 
+local preview -- the open quest's details when it's not in your log (QuestPreview.Details), nil: Game's
+local function Current() return preview or Model.questdetails end
+
 local slot = PAD
 local function Action(label, fn)
 	local b = Kit:Button(details, { text = label, size = "sm", width = BUTTON_W,
 		onClick = Runtime.Wrap("map: quest details " .. label, function()
-			local d = Model.questdetails
+			local d = Current()
 			if d then fn(d) end
 		end, Runtime.FRAME_MS) })
 	b:SetPoint("BOTTOMLEFT", details, "BOTTOMLEFT", slot, (BAR - b:GetHeight()) / 2)
@@ -94,7 +100,19 @@ QuestLog.OnSize(function(w, h)
 end)
 local abandon = Action("Abandon", function(d) Command({ kind = "questabandon", quest = d.id }) end)
 local share = Action("Share", function(d) Command({ kind = "questshare", quest = d.id }) end)
-local track = Action("Untrack", function(d) Command({ kind = "questwatch", quest = d.id, on = not d.watched }) end)
+-- Track or Untrack; a preview's: Path to its first giver.
+local function PathToGiver(d)
+	for _, e in ipairs(UI.QuestPreview.List()) do
+		if e.look == "giver" then
+			UI.Track.Start({ kind = "place", key = "preview:" .. d.id, name = e.name, pos = e.pos }, true)
+			return
+		end
+	end
+end
+local track = Action("Untrack", function(d)
+	if d.preview then return PathToGiver(d) end
+	Command({ kind = "questwatch", quest = d.id, on = not d.watched })
+end)
 local chain = Action("Chain", function(d) QuestLog.ShowChain(d.id) end)
 QuestDetails.abandon, QuestDetails.share, QuestDetails.track, QuestDetails.chain = abandon, share, track, chain
 
@@ -268,6 +286,12 @@ local function Fill(d)
 	y, textN, stepN, itemN = PAD, 0, 0, 0
 	band:SetText(d.title)
 	Text(d.title, "h2", GOLD)
+	if d.preview then
+		Text("Not in your log" .. (d.requiredLevel and d.requiredLevel > 0 and (" · needs level " .. d.requiredLevel) or ""),
+			"label", BODY)
+		if d.givers ~= "" then Heading("Given by"); Text(d.givers, "body", WHITE) end
+		if d.takers ~= "" then Heading("Turned in to"); Text(d.takers, "body", WHITE) end
+	end
 	if d.objectivesText ~= "" or #d.objectives > 0 then
 		Heading("Quest Objectives")
 		Paragraphs(d.objectivesText)
@@ -294,7 +318,7 @@ local function Fill(d)
 	laidId = d.id
 	abandon:SetEnabled(d.canAbandon)
 	share:SetEnabled(d.canShare)
-	track:SetText(d.watched and "Untrack" or "Track")
+	track:SetText(d.preview and "Path to" or d.watched and "Untrack" or "Track")
 end
 
 ---------------------------------------------------------------------------
@@ -307,7 +331,8 @@ function QuestDetails.Close()
 	for _, b in ipairs(items) do
 		if GameTooltip:IsOwned(b) then GameTooltip:Hide() end
 	end
-	opened, seen, laidRev, laidId = nil, false, nil, nil
+	opened, seen, laidRev, laidId, preview = nil, false, nil, nil, nil
+	UI.QuestPreview.Clear()
 	details:Hide()
 	QuestLog.SetListShown(true)
 	Command({ kind = "questdetails", quest = false })
@@ -316,10 +341,22 @@ end
 function Relayout() laidRev = nil end -- (the step lays it out again)
 
 -- Ask Game for quest id's details: shown in the list's place once they're read.
-function QuestDetails.Open(id)
+-- orPreview (a chain box's chevron): a quest not in your log as its preview (Atlas hasn't it: the Chain tab around it
+-- instead).
+function QuestDetails.Open(id, orPreview)
+	if opened == id then return QuestLog.Page("quests") end
+	if orPreview and Model.QuestState(id) ~= "log" then
+		local d = UI.QuestPreview.Details(id)
+		if not d then return QuestLog.ShowChain(id) end
+		QuestLog.Page("quests")
+		if opened and not preview then Command({ kind = "questdetails", quest = false }) end
+		opened, seen, laidRev, preview = id, true, nil, d
+		UI.QuestPreview.Show(id)
+		return
+	end
 	QuestLog.Page("quests")
-	if opened == id then return end
-	opened, seen, laidRev = id, false, nil
+	UI.QuestPreview.Clear()
+	opened, seen, laidRev, preview = id, false, nil, nil
 	Command({ kind = "questdetails", quest = id })
 end
 
@@ -330,7 +367,7 @@ QuestLog.panel:HookScript("OnHide", Runtime.Wrap("map: quest details hidden", Qu
 
 Runtime.Step("ui", "map: quest details", function()
 	if not opened then return end
-	local d = Model.questdetails
+	local d = Current()
 	if not (d and d.id == opened) then
 		if seen then QuestDetails.Close() end
 		return

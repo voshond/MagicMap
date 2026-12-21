@@ -231,6 +231,7 @@ ui\Resources.lua
 ui\Rares.lua
 ui\Floors.lua
 ui\Markers.lua
+ui\QuestPreview.lua
 ui\Places.lua
 ui\Vessels.lua
 ui\QuestTooltip.lua

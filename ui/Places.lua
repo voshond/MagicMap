@@ -104,11 +104,12 @@ local function Rev()
 	end
 	local v = LayerOn("vignettes")
 	local p, q = select(2, Model.Known("places")), select(2, Model.Known("vignettes"))
-	local m, f = UI.Markers.rev, UI.Floors.rev
-	if on.vignettes ~= v or last.places ~= p or last.vignettes ~= q or last.markers ~= m or last.floors ~= f then
+	local m, f, pv = UI.Markers.rev, UI.Floors.rev, UI.QuestPreview.rev
+	if on.vignettes ~= v or last.places ~= p or last.vignettes ~= q or last.markers ~= m or last.floors ~= f
+		or last.preview ~= pv then
 		changed = true
 	end
-	on.vignettes, last.places, last.vignettes, last.markers, last.floors = v, p, q, m, f
+	on.vignettes, last.places, last.vignettes, last.markers, last.floors, last.preview = v, p, q, m, f, pv
 	if changed then rev = rev + 1 end
 	return rev
 end
@@ -155,6 +156,7 @@ end
 local function Lines(e)
 	if e.kind == "vignettes" then return e.name, VIGNETTE.line end
 	if e.kind == "markers" then return e.name, "Your marker" end
+	if e.kind == "preview" then return e.name, e.text end
 	if e.kind == "floors" then return UI.Floors.Lines(e) end
 	if e.place == "pier" then return Pier(e) end
 	if e.place == "dungeon" then return e.name, e.icon.atlas == "raid" and "Raid" or "Dungeon", e.text end
@@ -169,6 +171,8 @@ UI.Places = Pins.Layer("places", LEVEL, function(put, inst)
 		elseif on[e.place] and not (e.place == "flight" and on.blips) then put(e, Look(e.place, k.size, e, k.color or FACTION[e.faction] or GOLD)) end
 	end
 	for _, e in ipairs(UI.Markers.List()) do put(e, UI.Markers.LOOK) end
+	local looks = UI.QuestPreview.LOOKS
+	for _, e in ipairs(UI.QuestPreview.List()) do put(e, looks[e.look]) end -- (a previewed quest's: ui/QuestPreview.lua)
 	local floor = UI.Floors.Pins(inst) -- (a floor map's: ui/Floors.lua)
 	for i = 1, #floor, 2 do put(floor[i], floor[i + 1]) end
 	if not on.vignettes then return end
