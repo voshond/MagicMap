@@ -426,3 +426,32 @@ def test_questlog_untracked_off_the_map():
     assert pins() == ["quest:52", "quest:60"]
     assert UI.View().trackedOnly is False
     assert not errors(sim, ns), "\n\n".join(errors(sim, ns))
+
+
+def test_questlog_fly_fits():
+    """A quest clicked: the big map fitted to where it's done (its objectives' spots, Atlas's; a far one left out),
+    not its zone whole, nor its pin at the zoom you had."""
+    L, sim, ns, G = client([CANDLES, FRONTIER], before="""local Sim, ns = ...
+local data = Data
+function Data()
+    data()
+    local npc = ns.Atlas.Npc
+    ns.Atlas.Npc = function(id)
+        if id == 9001 then
+            return { name = "Candle Thief", spawns = { [0] = { 33.0, 50.0, 33.2, 50.1, 33.1, 50.3, 45.0, 40.0 } } }
+        end
+        return npc(id)
+    end
+end""")
+    sim.FireEvent("QUEST_LOG_UPDATE")
+    sim.Run(1.5)
+    big(sim)
+    UI = ns.UI
+    UI.Motion.SetZoom(20)
+    sim.Run(0.5)
+    sim.Click(row(ns, "[7] Kobold Candles"))
+    sim.Run(1.5)
+    c = UI.Camera.cam
+    assert UI.Camera.inst == 0 and 31.5 < c.cx < 33.5 and 49.0 < c.cy < 50.5, (c.cx, c.cy)  # (the pin and the cluster)
+    assert c.zoom > 60, c.zoom  # (fitted in: not the zone, nor the zoom you had)
+    assert not errors(sim, ns), "\n\n".join(errors(sim, ns))

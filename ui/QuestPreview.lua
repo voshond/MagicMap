@@ -69,11 +69,10 @@ end
 -- The pins of quest id; the map with most of them, and their rect on it.
 local function Pins(id)
 	local q = Atlas.Quest(id)
-	local out, count = {}, {}
+	local out = {}
 	local function Put(kind, name, line, inst, col, row)
 		out[#out + 1] = { key = "preview:" .. #out, kind = "preview", look = kind, name = name, text = line, live = false,
 			pos = { inst = inst, col = col, row = row } }
-		count[inst] = (count[inst] or 0) + (kind == "giver" and 1000 or 1) -- (the givers' map first)
 	end
 	local s, f = q.startedBy or NONE, q.finishedBy or NONE
 	for _, e in ipairs(Who(s.npcs, s.objects)) do
@@ -93,32 +92,74 @@ local function Pins(id)
 			end)
 		end
 	end
-	local best
-	for inst, n in pairs(count) do
-		if not best or n > count[best] then best = inst end
-	end
-	return out, best
+	return out
 end
 
--- Quest id's pins on the map, the big map flown to them. False: Atlas has nowhere for it.
-function QuestPreview.Show(id)
-	if shown == id then return true end
-	if not Atlas.Quest(id) then return false end
-	local pins, inst = Pins(id)
-	list, shown, QuestPreview.rev = pins, id, QuestPreview.rev + 1
-	if not inst then return false end
+-- The big map flown to fit points ({ pos } each, MM.Pos): on the map most of them are on (weight(e): what one counts,
+-- default 1), those within REACH tiles of their median (a mob found in three zones doesn't fit all three), at least
+-- MIN_SPAN tiles a side; titled name (nil: the zone at its middle). False: none.
+local REACH = 4
+local function Median(v)
+	table.sort(v)
+	return v[math.floor((#v + 1) / 2)]
+end
+local function Fit(points, name, weight)
+	local count, best = {}, nil
+	for _, e in ipairs(points) do
+		local inst = e.pos.inst
+		count[inst] = (count[inst] or 0) + (weight and weight(e) or 1)
+		if not best or count[inst] > count[best] then best = inst end
+	end
+	if not best then return false end
+	local cs, rs = {}, {}
+	for _, e in ipairs(points) do
+		if e.pos.inst == best then cs[#cs + 1], rs[#rs + 1] = e.pos.col, e.pos.row end
+	end
+	local mc, mr = Median(cs), Median(rs)
 	local c0, r0, c1, r1
-	for _, e in ipairs(pins) do
+	for _, e in ipairs(points) do
 		local p = e.pos
-		if p.inst == inst then
+		if p.inst == best and math.abs(p.col - mc) <= REACH and math.abs(p.row - mr) <= REACH then
 			c0, r0 = math.min(c0 or p.col, p.col), math.min(r0 or p.row, p.row)
 			c1, r1 = math.max(c1 or p.col, p.col), math.max(r1 or p.row, p.row)
 		end
 	end
 	local pc, pr = math.max(0, MIN_SPAN - (c1 - c0)) / 2, math.max(0, MIN_SPAN - (r1 - r0)) / 2
-	UI.Camera.inst = inst
-	Motion.FlyToRect(c0 - pc, r0 - pr, c1 + pc, r1 + pr, Atlas.Quest(id).name)
+	if not name then -- (the zone at its middle, as a zone fitted is named)
+		local z = Atlas.ZoneAt(best, (c0 + c1) / 2, (r0 + r1) / 2)
+		name = z and z.name
+	end
+	UI.Camera.inst = best
+	Motion.FlyToRect(c0 - pc, r0 - pr, c1 + pc, r1 + pr, name)
 	return true
+end
+local function GiversFirst(e) return e.look == "giver" and 1000 or 1 end
+
+-- Quest id's pins on the map, the big map flown to them (the givers' map first). False: Atlas has nowhere for it.
+function QuestPreview.Show(id)
+	if shown == id then return true end
+	if not Atlas.Quest(id) then return false end
+	local pins = Pins(id)
+	list, shown, QuestPreview.rev = pins, id, QuestPreview.rev + 1
+	return Fit(pins, Atlas.Quest(id).name, GiversFirst)
+end
+
+-- A quest in your log (ui/QuestLog.lua's Fly): the big map flown to fit where it's done, its objectives' spots, or
+-- once complete where it's turned in (the spots too while Atlas has no one to turn it in to), and pos (its pin's,
+-- MM.Pos: on its map first). False: Atlas has nowhere for it.
+function QuestPreview.FlyTo(id, complete, pos, name) -- (name: the title's; nil: the zone's)
+	if not Atlas.Quest(id) then return false end
+	local points = {}
+	for _, e in ipairs(Pins(id)) do
+		if e.look == (complete and "taker" or "spot") then points[#points + 1] = e end
+	end
+	if complete and #points == 0 then
+		for _, e in ipairs(Pins(id)) do
+			if e.look == "spot" then points[#points + 1] = e end
+		end
+	end
+	if pos and pos.col then points[#points + 1] = { pos = pos, pin = true } end
+	return Fit(points, name, function(e) return e.pin and 1000 or 1 end)
 end
 
 -- Its pins off the map (the map stays where it is).

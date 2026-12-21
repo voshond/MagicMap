@@ -179,10 +179,12 @@ local function Pin(id)
 	end
 end
 
--- The map to it: its pin, at the zoom you have, else its zone whole.
+-- The map to it: fitted to where it's done (its objectives' spots, or once complete where it's turned in: Atlas's) and
+-- its pin; else its pin at the zoom you have; else its zone whole.
 local function Fly(q)
 	local e = Pin(q.id)
 	local p = e and e.pos
+	if UI.QuestPreview.FlyTo(q.id, q.complete, p) then return end
 	if p and p.col then
 		Motion.SetFollow(false)
 		Camera.inst = p.inst
